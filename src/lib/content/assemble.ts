@@ -7,7 +7,7 @@ import { IMAGES } from "@/content/images";
 import { publicUrl } from "@/lib/media";
 import type { Project } from "@/content/projects";
 import { toVideoSpec } from "@/lib/video";
-import { resolveTechCategories } from "@/content/technologies";
+import { effectiveTechCategories } from "@/content/technologies";
 import { resolveClientProjects } from "./links";
 import type { Technology } from "@/content/technologies";
 import type { Person } from "@/content/team";
@@ -79,7 +79,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
 
   const sRow = byType.setting.find((x) => x.slug === "site");
   const sd: D = sRow?.data ?? {};
-  const techCategories = resolveTechCategories(sd.technology_categories);
+  const techCategories = effectiveTechCategories(initialised.has("setting"), sd);
   // A missing, deleted or unknown category is left empty: the technology stays public under "All" and is never filed under another category.
   const catOf = (v: unknown) => { const k = str(v); return k && techCategories.some((c) => c.key === k) ? k : ""; };
   const mapPlaces: MapPlaceInput[] = [];

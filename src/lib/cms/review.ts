@@ -15,8 +15,10 @@ export interface ReviewContext {
   refs?: Partial<Record<ContentType, RefOption[]>>;
   /** Sector text of the OTHER projects. */
   sectors?: string[];
-  /** The current technology categories (Site settings). */
+  /** The technology categories in the working copy of Site settings (may include unpublished edits). Guidance only. */
   categories?: { key: string; label: string }[];
+  /** The categories the public site uses now (published settings, or the built-in list). This is the list that decides what may go live. */
+  publishedCategories?: { key: string; label: string }[];
   /** Extra map locations from Site settings. */
   mapPlaces?: { id: string; name: string; aliases?: string[] }[];
   /** Ids of the public images in the media library. Absent: every id is assumed usable. */
@@ -72,10 +74,15 @@ export function reviewNotes(def: Pick<TypeDef, "type" | "fields">, item: { title
     else if (m.cover.kind !== "image") out.push({ field: "video_poster", level: "info", text: `The card cover relies on the ${m.cover.kind === "youtube" ? "YouTube" : "Google Drive"} thumbnail, an external address that is not checked here. Choose a poster image for a dependable cover.` });
   }
 
-  if (def.type === "technology" && ctx.categories) {
+  if (def.type === "technology" && (ctx.categories || ctx.publishedCategories)) {
+    // What may go live is decided by the PUBLISHED list alone. The working copy of Site settings only shapes the wording.
     const cat = s(d.category);
+    const live = ctx.publishedCategories, working = ctx.categories;
+    const inLive = !!live?.some((c) => c.key === cat), inWorking = !!working?.some((c) => c.key === cat);
     if (!cat) out.push({ field: "category", level: "warn", text: "No category yet. You can keep saving this draft; choose a category before publishing." });
-    else if (!ctx.categories.some((c) => c.key === cat)) out.push({ field: "category", level: "block", text: `The category "${cat}" is no longer in the category list (Site settings, Technology categories). Choose a current category; this technology cannot be published or updated live until then.` });
+    else if (live && !inLive && inWorking) out.push({ field: "category", level: "block", text: `The category "${working!.find((c) => c.key === cat)!.label}" is in Site settings but has not been published, so the public site does not have it yet. Publish Site settings first, then publish this technology.` });
+    else if (live ? !inLive : !inWorking) out.push({ field: "category", level: "block", text: `The category "${cat}" is not in the published category list (Site settings, Technology categories). Choose a current category; this technology cannot be published or updated live until then.` });
+    else if (live && working && !inWorking) out.push({ field: "category", level: "warn", text: `The category "${live.find((c) => c.key === cat)!.label}" is removed in unpublished Site settings changes. When those are published this technology will be listed under All only; choose another category before then.` });
   }
   return out;
 }

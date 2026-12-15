@@ -9,6 +9,7 @@ import { resolveTechCategories, TECH_CATEGORIES } from "@/content/technologies";
 import { ContentEditor } from "@/components/admin/ContentEditor";
 import type { RefMap } from "@/components/admin/fields/types";
 import type { ReviewContext } from "@/lib/cms/review";
+import { liveTechCategories, type PublishCheckClient } from "@/lib/cms/publish-check";
 import { sectorOptions } from "@/lib/listing";
 import { slugify } from "@/lib/cms/schema";
 
@@ -46,6 +47,9 @@ export default async function EditItem({ params }: { params: Promise<{ type: str
     if (have && !options.some((o) => o.value === have)) options.push({ value: have, label: `${have} (no longer in the category list)` }); // never blank out an existing choice
     fields = def.fields.map((f) => f.optionsFrom === "tech_categories" ? { ...f, options } : f);
     review.categories = cats.map((c) => ({ key: c.key, label: c.label }));
+    // The list that decides what may go live is the published one. If it cannot be read the editor still guides from the working copy; publishing itself re-reads it and refuses on a failed read.
+    const live = sb ? await liveTechCategories(sb as unknown as PublishCheckClient) : null;
+    if (live?.ok) review.publishedCategories = live.value.map((c) => ({ key: c.key, label: c.label }));
   }
   if (def.type === "project") {
     const sb = await supabaseUser();

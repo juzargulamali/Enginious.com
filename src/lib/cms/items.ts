@@ -4,6 +4,7 @@ import { TYPE_DEFS, type ContentType } from "./schema";
 import { projectMediaState, reviewNotes, type ReviewContext } from "./review";
 import { resolveTechCategories } from "@/content/technologies";
 import { CLIENTS } from "@/content/clients";
+import { liveTechCategories, type PublishCheckClient } from "./publish-check";
 
 export type Status = "draft" | "published" | "archived";
 
@@ -161,7 +162,9 @@ export async function missingContent(): Promise<MissingItem[]> {
 
   // Review notes per record: links to items that no longer exist, technologies without a valid category, title and Year that disagree.
   const site0 = of("setting").find((x) => x.slug === "site");
+  const liveCats = await liveTechCategories(sb as unknown as PublishCheckClient);
   const ctx: ReviewContext = {
+    publishedCategories: liveCats.ok ? liveCats.value.map((c) => ({ key: c.key, label: c.label })) : undefined,
     refs: Object.fromEntries((Object.keys(TYPE_DEFS) as ContentType[]).map((t) => [t, of(t).map((r) => ({ slug: r.slug, title: r.title, status: r.status }))])),
     categories: resolveTechCategories(site0?.draft.technology_categories).map((c) => ({ key: c.key, label: c.label })),
   };

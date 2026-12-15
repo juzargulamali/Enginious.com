@@ -2,7 +2,7 @@
 // every published project/technology has a page, drafts stay private, SEO metadata. Video playback of real YouTube is NOT covered here (stubs elsewhere).
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path");
-const { adoptAll } = require("./lib-adopt.cjs");
+const { adoptAll, importDrafts, reviewAndPublish } = require("./lib-adopt.cjs");
 const BASE = process.argv[2] || "http://localhost:3300";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
@@ -14,7 +14,49 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   const b = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
   const login = async (email) => { const c = await b.newContext({ viewport: { width: 1440, height: 1000 } }); const p = await c.newPage(); await p.goto(BASE + "/admin/login", { waitUntil: "load" }); await p.fill("#email", email); await p.fill("#password", "correct-horse-battery"); await p.click('button[type="submit"]'); await p.waitForURL(/\/admin\/?$/); return { c, p }; };
   const admin = await login("admin@test.local");
-  await adoptAll(admin.p, BASE, ["project", "technology", "setting", "solution", "region", "page_seo"]);
+  // ===== PUBLISH RULES (correction pass). What may go live is decided by the PUBLISHED category list (or the built-in list while Site
+  // settings are still starter content), never by an unpublished Site settings draft. Checked for single publish and the bulk reviewed import.
+  { const p = admin.p; const PROBE = "Draft Only Probe";
+    const openSettings = async () => { await p.goto(BASE + "/admin/content/setting", { waitUntil: "load" }); await p.locator("table.adm-table a.t").first().click(); await p.waitForSelector("#ed-title"); };
+    const openTech = async () => { await p.goto(BASE + "/admin/content/technology?sort=created", { waitUntil: "load" }); await p.locator("table.adm-table a.t").first().click(); await p.waitForSelector("#ed-title"); };
+    const saveDraft = async () => { await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d\d:\d\d/.test(document.body.innerText), null, { timeout: 15000 }); await sleep(400); };
+    const cats = p.locator('[data-field="technology_categories"]'); const sel = p.locator('[data-field="category"] select');
+    const addProbe = async () => { await openSettings(); await cats.locator("button", { hasText: /^Add technology categor/ }).click(); await sleep(200); await cats.locator(".adm-rep-row").last().locator("input").first().fill(PROBE); };
+    const dropProbe = async () => { await openSettings(); await cats.locator(".adm-rep-row", { has: p.locator(`input[value="${PROBE}"]`) }).getByRole("button", { name: "Remove" }).click(); await sleep(200); };
+    const tryPublish = async () => { await p.getByRole("button", { name: /Save and (publish|update live page)/ }).click(); await p.waitForFunction(() => document.querySelector(".adm-alert-error") || /Published\. The public page/.test(document.body.innerText), null, { timeout: 25000 }); await sleep(500); return p.locator("body").innerText(); };
+    const blockNote = () => p.locator('[data-review="block"][data-review-field="category"]');
+
+    // --- before adoption: Site settings and technologies exist only as imported drafts; the live list is the built-in one
+    await importDrafts(p, BASE, "setting"); await importDrafts(p, BASE, "technology");
+    await addProbe(); await saveDraft();
+    await openTech(); const title = await p.inputValue("#ed-title"); const original = await sel.inputValue();
+    await sel.selectOption({ label: PROBE }); await saveDraft(); await p.reload({ waitUntil: "load" }); await p.waitForSelector("#ed-title");
+    ok("a category that exists only in a Site settings draft is offered to the editor, with a note that it is not published yet", /has not been published/.test(await blockNote().innerText().catch(() => "")));
+    let body = await tryPublish();
+    ok("single publish is refused for a draft-only category (imported settings never published)", !/Published\. The public page/.test(body) && (await p.locator(".adm-alert-error").count()) >= 1);
+    await p.goto(BASE + "/admin/content/technology", { waitUntil: "load" });
+    await p.getByRole("button", { name: "Review and publish imported content" }).click(); await p.getByLabel(/I have opened and reviewed every imported item/).check(); await p.getByRole("button", { name: "Publish reviewed content" }).click();
+    await p.waitForFunction(() => /Nothing was published|Published \d+ reviewed item/.test(document.body.innerText), null, { timeout: 40000 });
+    const bulk = await p.locator(".adm-err").first().innerText().catch(() => "");
+    ok("bulk reviewed import is refused as a whole and names the record and the reason", /Nothing was published/.test(bulk) && bulk.includes(title) && /not in the published category list|has not been published/.test(bulk), bulk.slice(0, 300));
+    await p.reload({ waitUntil: "load" });
+    ok("nothing went live: the technologies are still waiting for the reviewed publishing step", (await p.getByRole("button", { name: "Review and publish imported content" }).count()) === 1 && (await get("/technologies")).status === 200 && !(await get("/technologies")).text.includes(PROBE));
+    await openTech(); await sel.selectOption(original); await saveDraft(); await dropProbe(); await saveDraft();
+    await adoptAll(p, BASE, ["project"]); await reviewAndPublish(p, BASE, "technology"); await reviewAndPublish(p, BASE, "setting");
+    ok("with valid categories the bulk reviewed import still publishes", true);
+    await adoptAll(p, BASE, ["solution", "region", "page_seo"]);
+
+    // --- after adoption: the live list is the published Site settings
+    await addProbe(); await saveDraft();
+    await openTech(); await sel.selectOption({ label: PROBE });
+    body = await tryPublish();
+    ok("after adoption, a category saved only as a Site settings draft still cannot go live on a technology", !/Published\. The public page/.test(body) && !(await get("/technologies")).text.includes(PROBE), body.slice(0, 200));
+    await openSettings(); await publish(p);
+    await openTech(); await p.waitForSelector(`[data-field="category"] select`); ok("the unpublished choice was kept as a draft, not lost", (await sel.locator("option:checked").innerText()) === PROBE);
+    await publish(p);
+    ok("once Site settings are published with the category, the same technology publishes and the public page shows it", (await get("/technologies")).text.includes(PROBE));
+    await openTech(); await sel.selectOption(original); await publish(p); await dropProbe(); await publish(p);
+    ok("clean-up: the probe category is gone from the public page", !(await get("/technologies")).text.includes(PROBE)); }
   const { p } = await login("editor@test.local");
   const sharp = require("sharp");
   const create = async (type, title) => { await p.goto(BASE + `/admin/content/${type}/new`, { waitUntil: "load" }); await sleep(300); await p.fill("#title", title); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(new RegExp(`/admin/content/${type}/[0-9a-f-]{36}$`)); };
@@ -238,6 +280,22 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
     ok(`P1-01 ${label}: Europe, See the map lands on the map section (not the closing call to action)`, top >= 60 && top <= 100, `top ${top}`);
     await pg.mouse.wheel(0, -700); await sleep(900); const after = await pg.evaluate(() => Math.round(document.getElementById("global").getBoundingClientRect().top));
     ok(`P1-01 ${label}: after the visitor scrolls, the page is not pulled back`, after > top + 300, `top ${after}`);
+    // Back/Forward between two anchors of the same page, on a fresh tab: AnchorSettle must leave whatever position the browser restores.
+    // (Measured on a plain static page in this Chromium: an entry left by Back/Forward is restored to where the visitor had scrolled;
+    // that is the case that can tell a wrong re-alignment apart, so both directions are checked on entries left that way.)
+    { const pg = await cx.newPage(); const topOf = (id) => pg.evaluate((id) => Math.round(document.getElementById(id).getBoundingClientRect().top), id); const y = () => pg.evaluate(() => Math.round(window.scrollY));
+      const near = (t) => t >= 60 && t <= 100;
+      await pg.goto(BASE + "/#clients", { waitUntil: "load" }); const c0 = await stable(pg, "clients");
+      await pg.evaluate(() => { location.hash = "#global"; }); const g0 = await stable(pg, "global");
+      ok(`P1-01 ${label}: an ordinary same-page anchor navigation is still corrected (lands below the header)`, near(c0) && near(g0), `clients ${c0}, global ${g0}`);
+      await pg.mouse.wheel(0, -500); await sleep(900); const yGlobal = await y(); const gAway = await topOf("global");
+      await pg.goBack(); await sleep(1500); await pg.mouse.wheel(0, 300); await sleep(900); const yClients = await y(); const cAway = await topOf("clients");
+      await pg.goForward(); await sleep(1500); const yFwd = await y(); const gFwd = await topOf("global");
+      ok(`P1-01 ${label}: Forward to an anchor the visitor had scrolled away from restores that position, not the anchor`, /#global$/.test(pg.url()) && !near(gAway) && Math.abs(yFwd - yGlobal) <= 8 && !near(gFwd), `left at ${yGlobal}, restored ${yFwd}, global top ${gFwd}`);
+      await pg.goBack(); await sleep(1500); const yBack = await y(); const cBack = await topOf("clients");
+      ok(`P1-01 ${label}: Back does the same for the other anchor`, /#clients$/.test(pg.url()) && !near(cAway) && Math.abs(yBack - yClients) <= 8 && !near(cBack), `left at ${yClients}, restored ${yBack}, clients top ${cBack}`);
+      await sleep(1200); ok(`P1-01 ${label}: and it stays there (no late re-alignment)`, Math.abs((await y()) - yBack) <= 2);
+      await pg.close(); }
     await pg.goBack(); await pg.waitForURL(/\/europe$/); ok(`P1-01 ${label}: Back returns to the Europe page`, /Europe/i.test(await pg.locator("h1").innerText()));
     await pg.goto(BASE + "/", { waitUntil: "load" });
     const caps = await pg.locator("#capabilities a.pc2").evaluateAll((a) => a.map((x) => x.getAttribute("href")));

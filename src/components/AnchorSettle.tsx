@@ -10,7 +10,8 @@ import { useEffect, useRef } from "react";
  * fonts and data-dependent sections change height after the first jump, so the browser's single jump to "/#global" can end
  * somewhere else. Instead of timers or a scroll listener, this watches section sizes (ResizeObserver) and re-aligns the target
  * only when a size change has actually moved it. It stops for good the moment the visitor scrolls, taps or presses a key,
- * and it never runs for back/forward, where the browser restores the previous position.
+ * and it never runs for back/forward (to another page or between two anchors of the same page), where the browser restores the
+ * position the visitor left.
  */
 export function AnchorSettle() {
   const pathname = usePathname();
@@ -40,13 +41,26 @@ export function AnchorSettle() {
     };
 
     const fromLocation = () => start(decodeURIComponent(window.location.hash.slice(1)));
+    // Back/Forward between two anchors of the same page fires popstate and then hashchange. The browser has already restored where the
+    // visitor was in that history entry (which may be scrolled away from the anchor), so that hashchange must not re-align anything.
+    const onHash = () => { const restored = traversing.current; traversing.current = false; if (!restored) fromLocation(); };
     const onClick = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      traversing.current = false; // a click is a new navigation, never a restore (a Back that changed only ?query leaves the mark set)
       if (!a || a.target === "_blank" || e.defaultPrevented) return;
       const url = new URL(a.href, window.location.href);
-      if (url.origin === window.location.origin && url.pathname === window.location.pathname && url.hash.length > 1) start(decodeURIComponent(url.hash.slice(1)));
+      if (url.origin === window.location.origin && url.pathname === window.location.pathname && url.hash.length > 1) { clicked = url.hash !== window.location.hash; start(decodeURIComponent(url.hash.slice(1))); }
     };
-    const onPop = () => { traversing.current = true; stop(); };
+    // popstate is not only Back/Forward: browsers also fire it for a new same-page #anchor navigation. The Navigation API names the
+    // kind of navigation; without it, a real traversal is one that neither followed an anchor click nor grew the history.
+    const navigation = (window as unknown as { navigation?: EventTarget }).navigation;
+    let kind: string | null = null, clicked = false, entries = window.history.length;
+    const onNavigate = (e: Event) => { kind = (e as Event & { navigationType?: string }).navigationType ?? null; };
+    const onPop = () => {
+      const traversal = kind ? kind === "traverse" : !clicked && window.history.length === entries;
+      kind = null; clicked = false; entries = window.history.length;
+      if (traversal) { traversing.current = true; stop(); }
+    };
 
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
     const restored = first.current ? nav?.type === "back_forward" : traversing.current;
@@ -54,9 +68,10 @@ export function AnchorSettle() {
     traversing.current = false;
     if (!restored) fromLocation();
     document.addEventListener("click", onClick);
-    window.addEventListener("hashchange", fromLocation);
+    window.addEventListener("hashchange", onHash);
     window.addEventListener("popstate", onPop);
-    return () => { stop(); document.removeEventListener("click", onClick); window.removeEventListener("hashchange", fromLocation); window.removeEventListener("popstate", onPop); };
+    navigation?.addEventListener("navigate", onNavigate);
+    return () => { stop(); document.removeEventListener("click", onClick); window.removeEventListener("hashchange", onHash); window.removeEventListener("popstate", onPop); navigation?.removeEventListener("navigate", onNavigate); };
   }, [pathname]);
 
   return null;

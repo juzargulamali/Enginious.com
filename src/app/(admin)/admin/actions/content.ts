@@ -3,11 +3,10 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { supabaseUser } from "@/lib/supabase/server";
 import { AuthError, assertAdministrator, assertStaff } from "@/lib/cms/auth";
-import { cleanData, SLUG_RE, slugify, typeDef, validateForPublish, type Data } from "@/lib/cms/schema";
+import { cleanData, SLUG_RE, slugify, typeDef, type Data } from "@/lib/cms/schema";
 import { fail, friendlyDbError, type ActionResult } from "@/lib/cms/result";
 import { getItem } from "@/lib/cms/items";
-import { publishBlocks, reviewNotes } from "@/lib/cms/review";
-import { resolveTechCategories } from "@/content/technologies";
+import { publishErrors, type PublishCheckClient } from "@/lib/cms/publish-check";
 
 const authFail = (e: unknown) => {
   if (e instanceof AuthError) return fail(e.kind === "unauthenticated" ? "Your session has expired. Sign in again." : "You do not have permission to do that.", e.kind);
@@ -98,14 +97,10 @@ export async function publishItem(id: string): Promise<ActionResult<{ version: n
   const item = await getItem(id);
   if (!item) return fail("That item no longer exists.", "not_found");
   const def = typeDef(item.type)!;
-  const { data, errors: formatErrors } = cleanData(def, item.draft);
-  const errors = { ...formatErrors, ...validateForPublish(def, item.title, data) };
-  if (def.type === "technology" && !errors.category) {
-    // A category that was removed or renamed in Site settings must be replaced before the technology goes (or stays) live with it.
-    const { data: site } = await sb.from("content_items").select("draft").eq("type", "setting").eq("slug", "site").maybeSingle();
-    const categories = resolveTechCategories((site?.draft as Record<string, unknown> | undefined)?.technology_categories);
-    Object.assign(errors, publishBlocks(reviewNotes(def, { title: item.title, data }, { categories })));
-  }
+  // Same rules as the bulk reviewed-import publish. A technology's category is checked against the PUBLISHED category list.
+  const checked = await publishErrors(sb as unknown as PublishCheckClient, def, item.title, item.draft);
+  if (!checked.ok) return fail(checked.error, "unavailable");
+  const { errors } = checked.value;
   if (Object.keys(errors).length) return fail("This cannot be published yet. Fix the highlighted fields first.", "validation", errors);
   const { data: res, error } = await sb.rpc("cms_publish", { p_id: id });
   if (error) { const f = friendlyDbError(error); return fail(f.error, f.code); }

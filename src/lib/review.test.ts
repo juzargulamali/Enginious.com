@@ -4,6 +4,8 @@ import { sectorKey, sectorOptions, titleYearConflict, coverFor } from "./listing
 import { reviewNotes, publishBlocks, projectMediaState } from "./cms/review.ts";
 import { TYPE_DEFS } from "./cms/schema.ts";
 import { resolveClientProjects } from "./content/links.ts";
+import { liveTechCategories, publishErrors, type PublishCheckClient } from "./cms/publish-check.ts";
+import { effectiveTechCategories, TECH_CATEGORIES } from "../content/technologies.ts";
 
 test("sector spellings that differ only by case or spacing are one filter option", () => {
   const fixture = ["Sport & Entertainment", "Sport & Entertainment", "Sport &  entertainment ", "Healthcare", "Health care", "", undefined];
@@ -50,6 +52,45 @@ test("review notes: stale and unpublished links, year, sector spelling, map and 
   assert.deepEqual(publishBlocks(tech("kinetic")), {});
   assert.deepEqual(tech(undefined).map((n) => n.level), ["warn"]);
   assert.deepEqual(Object.keys(publishBlocks(tech("retired"))), ["category"]);
+});
+
+test("a technology's category is judged against the PUBLISHED list; the working copy of Site settings only changes the wording", () => {
+  const published = [{ key: "kinetic", label: "Kinetic" }, { key: "ai", label: "AI" }];
+  const working = [{ key: "kinetic", label: "Kinetic" }, { key: "holo", label: "Holographic" }]; // "holo" added and "ai" removed, neither published
+  const notes = (category: string, withWorking = true) => reviewNotes(TYPE_DEFS.technology, { title: "T", data: { category } }, { publishedCategories: published, ...(withWorking ? { categories: working } : {}) });
+  assert.deepEqual(notes("kinetic"), []);
+  assert.match(publishBlocks(notes("holo")).category, /"Holographic" is in Site settings but has not been published/, "a draft-only category cannot go live");
+  assert.match(publishBlocks(notes("holo", false)).category, /not in the published category list/, "the server (published list only) refuses it too");
+  assert.deepEqual(publishBlocks(notes("ai")), {}, "a category that is still published stays publishable");
+  assert.deepEqual(notes("ai").map((n) => n.level), ["warn"], "but its pending removal is pointed out");
+  assert.match(publishBlocks(notes("gone")).category, /not in the published category list/);
+});
+
+test("the live category list follows the public pipeline's fallback rules, and a failed settings read is an explicit refusal", async () => {
+  const custom = { technology_categories: [{ label: "Holographic" }] };
+  assert.deepEqual(effectiveTechCategories(false, custom), TECH_CATEGORIES, "settings not served from the CMS: the built-in list, whatever the row says");
+  assert.deepEqual(effectiveTechCategories(true, custom).map((c) => c.key), ["holographic"]);
+  assert.deepEqual(effectiveTechCategories(true, { technology_categories: [] }), TECH_CATEGORIES, "an empty published list falls back to the built-in one");
+  assert.deepEqual(effectiveTechCategories(true, null), TECH_CATEGORIES);
+
+  const client = (init: { data: unknown; error: unknown }, site: { data: unknown; error: unknown } | "throw"): PublishCheckClient => ({
+    rpc: async () => init,
+    from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => { if (site === "throw") throw new Error("network"); return site; } }) }) }) }) }),
+  });
+  const ok = { data: ["setting", "technology"], error: null };
+  const keys = async (c: PublishCheckClient) => { const r = await liveTechCategories(c); return r.ok ? r.value.map((x) => x.key) : r.error; };
+  assert.deepEqual(await keys(client({ data: ["technology"], error: null }, { data: { data: custom }, error: null })), TECH_CATEGORIES.map((c) => c.key));
+  assert.deepEqual(await keys(client(ok, { data: { data: custom }, error: null })), ["holographic"]);
+  assert.deepEqual(await keys(client(ok, { data: null, error: null })), TECH_CATEGORIES.map((c) => c.key), "adopted but no published settings row: built-in list, as on the public site");
+  for (const broken of [client({ data: null, error: { message: "x" } }, { data: null, error: null }), client(ok, { data: null, error: { message: "x" } }), client(ok, "throw")]) {
+    assert.match(String(await keys(broken)), /could not be read, so this was not published/);
+    const r = await publishErrors(broken, TYPE_DEFS.technology, "T", { category: "kinetic", summary: "S" });
+    assert.equal(r.ok, false, "publishing is refused, not waved through, when the list cannot be read");
+  }
+  const good = await publishErrors(client(ok, { data: { data: custom }, error: null }), TYPE_DEFS.technology, "T", { category: "kinetic", summary: "S" });
+  assert.ok(good.ok && /not in the published category list/.test(good.value.errors.category), "a built-in category that the published list dropped is refused");
+  const fine = await publishErrors(client(ok, { data: { data: custom }, error: null }), TYPE_DEFS.technology, "T", { category: "holographic", summary: "S" });
+  assert.ok(fine.ok && Object.keys(fine.value.errors).length === 0);
 });
 
 test("client links resolve only to published projects: exact slug, else one unambiguous redirect; never by name", () => {

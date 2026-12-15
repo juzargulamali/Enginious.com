@@ -14,7 +14,11 @@
 
 ## Future phases (backlog only: do not start without the owner's go-ahead)
 ### Phase 2: CMS workflow and media controls
-- [ ] Run the category check inside the bulk reviewed-import publish (needs a migration to `cms_publish_reviewed_import`).
+- [x] Bulk reviewed-import publish runs the same publish check as single publish, in the server action (correction pass; no migration).
+- [x] Technology publication is validated against the published category list, with settings-read errors refused explicitly (correction pass).
+- [x] Back/Forward between two anchors of one page keeps the browser's restored position (correction pass).
+- [ ] Database backstop for the publish rules: repeat the category check inside `cms_publish` and `cms_publish_reviewed_import` (needs a migration, written and reviewed but applied only with owner approval). Until then the rule holds only through the admin screens.
+- [ ] Check Back/Forward between anchors on real Safari and Firefox (only emulated Chromium was run).
 - [ ] Guard Back/Forward for unsaved edits; larger uploads (signed direct-to-storage); verified-thumbnail check for external video covers.
 ### Phase 3: approved content
 - [ ] Owner-approved copy, client relationships and attributions, project media, leadership messages (`docs/content-todo.md`).

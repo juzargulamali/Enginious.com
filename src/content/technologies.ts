@@ -31,6 +31,15 @@ export function resolveTechCategories(records: unknown): TechCategoryDef[] {
   return out.length ? out : TECH_CATEGORIES;
 }
 
+/**
+ * The categories the public site uses: the published Site settings list once Settings are served from the CMS, otherwise the built-in
+ * list (the starter settings carry none). One rule for the public pipeline (assemble.ts) and for publish validation (publish-check.ts).
+ */
+export function effectiveTechCategories(settingsFromCms: boolean, publishedSiteData: unknown): TechCategoryDef[] {
+  const d = settingsFromCms && typeof publishedSiteData === "object" && publishedSiteData !== null ? (publishedSiteData as Record<string, unknown>) : {};
+  return resolveTechCategories(d.technology_categories);
+}
+
 export interface Technology {
   slug: string;
   name: string;
