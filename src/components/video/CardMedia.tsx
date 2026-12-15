@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Photo } from "@/components/Photo";
 import { useContent } from "@/components/ContentProvider";
-import { parseVideoUrl, type VideoSpec } from "@/lib/video";
-import { coverFor } from "@/lib/listing";
+import { cardCover, parseVideoUrl, type VideoSpec } from "@/lib/video";
 import { loadYouTubeApi } from "@/lib/youtubeApi";
 import { usePreview } from "./PreviewProvider";
 import { DriveThumb } from "./DriveThumb";
@@ -21,16 +20,19 @@ import "./video.css";
  * the player's seek, so a short pause at each restart is normal. Limiting playback to a segment does not limit what the browser downloads.
  * Sound is never enabled here. Sources: YouTube via the official IFrame API (iframe at least 200 px high, never extracted), or a direct video file.
  *
+ * The chosen cover is its own prop: it must not travel inside `video`, which does not exist for a record without a video (that lost the
+ * poster of every project without one). No video means no Preview button and no player, whatever the cover is.
+ *
  * COVER: one shared decision (coverFor in src/lib/listing.ts, also used by the CMS dashboard): the chosen poster, then the first usable image,
  * then the video's own thumbnail. When `panel` is given the frame is always drawn at the same height and a branded text panel (real sector and
  * location, never stripes) sits underneath, so it is what shows when there is no cover or the picture fails to load.
  */
-type Props = { id: string; title: string; video?: VideoSpec; media?: string[]; panel?: { eyebrow?: string; text: string } };
+type Props = { id: string; title: string; video?: VideoSpec; /** Chosen card cover (media id). Works with or without a video. */ cover?: string; media?: string[]; panel?: { eyebrow?: string; text: string } };
 
 const DWELL_MS = 250;
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function CardMedia({ id, title, video, media, panel }: Props) {
+export function CardMedia({ id, title, video, cover: chosen, media, panel }: Props) {
   const { imageById } = useContent();
   const { active, activate, deactivate } = usePreview();
   const root = useRef<HTMLDivElement>(null);
@@ -41,7 +43,7 @@ export function CardMedia({ id, title, video, media, panel }: Props) {
   const main = video ? parseVideoUrl(video.url) : null;
   const previewFile = video?.previewUrl ? parseVideoUrl(video.previewUrl) : null;
   const source = previewFile?.kind === "file" ? previewFile : main?.kind === "drive" ? null : main; // Drive cannot loop a muted preview: poster only
-  const cover = coverFor({ poster: video?.poster, media, parsed: main }, (x) => !!imageById(x));
+  const cover = cardCover({ cover: chosen, video, media }, (x) => !!imageById(x));
 
   // Automatic preview on desktop hover / keyboard focus of the whole card (never for reduced motion, never for touch).
   useEffect(() => {

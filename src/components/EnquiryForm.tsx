@@ -17,8 +17,8 @@ const ALLOWED_EXT = /\.(pdf|jpe?g|png|webp)$/i;
 const isRegion = (v: string | null): v is RegionKey => v === "uae" || v === "ksa" || v === "europe";
 
 // Card text defaults (the CMS region record can override title and subtitle) and the built-in photograph slot for each office.
-const CARD: Record<RegionKey, { title: string; sub: string; slot: string }> = { uae: { title: "Dubai", sub: "Global Headquarters", slot: "regionUae" }, ksa: { title: "Riyadh", sub: "Saudi Arabia Branch", slot: "regionKsa" }, europe: { title: "Poznań, Poland", sub: "Europe", slot: "regionEurope" } };
-const LABEL: Record<RegionKey, string> = { uae: "Global Headquarters", ksa: "Saudi Arabia Branch", europe: "Branch serving Europe" };
+const CARD: Record<RegionKey, { title: string; sub: string; slot: string }> = { uae: { title: "Dubai", sub: "Global Headquarters", slot: "regionUae" }, ksa: { title: "Riyadh", sub: "Saudi Arabia Branch", slot: "regionKsa" }, europe: { title: "Poznań, Poland", sub: "European Branch", slot: "regionEurope" } };
+const LABEL: Record<RegionKey, string> = { uae: "Global Headquarters", ksa: "Saudi Arabia Branch", europe: "European Branch" };
 // Abstract crystalline forms, one per region (illustrations, not landmarks).
 const SHARDS: Record<RegionKey, React.ReactNode> = {
   uae: <svg viewBox="0 0 100 120" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M50 4 L60 110 H40 Z" /><path d="M72 40 L82 110 H64 Z" opacity=".7" /><path d="M28 56 L38 110 H18 Z" opacity=".6" /></svg>,

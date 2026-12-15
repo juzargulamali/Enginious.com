@@ -14,7 +14,7 @@ export function RegionProjects({ projects, all }: { projects: Project[]; all: st
       <ul className="tech-grid" style={{ ["--min" as string]: "300px", marginTop: 28 }}>
         {projects.map((p) => (
           <li key={p.slug} className="panel tech-item" style={{ padding: 14 }} data-vcard>
-            <CardMedia id={`region-${p.slug}`} title={p.title} video={p.video} media={p.media} panel={{ eyebrow: p.sector || undefined, text: p.location || p.title }} />
+            <CardMedia id={`region-${p.slug}`} title={p.title} video={p.video} cover={p.cover} media={p.media} panel={{ eyebrow: p.sector || undefined, text: p.location || p.title }} />
             <p className="eyebrow" style={{ marginTop: 14 }}>{p.location}{p.year ? ` · ${p.year}` : ""}</p>
             <h3 style={{ marginTop: 6 }}><Link href={`/work/${p.slug}`}>{p.title}</Link></h3>
             {p.client && <p className="muted" style={{ fontSize: "0.85rem", marginTop: 4 }}>Client: {p.client}</p>}

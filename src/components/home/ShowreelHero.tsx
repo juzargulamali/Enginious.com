@@ -206,7 +206,7 @@ export function ShowreelHero({ cfg }: { cfg: ShowreelConfig }) {
         <span className="rs-l" aria-hidden="true"><em /></span>
         <Link href="/saudi-arabia" className="rs-n"><i aria-hidden="true" /><b>Riyadh</b><span>Saudi Arabia Branch</span></Link>
         <span className="rs-l" aria-hidden="true"><em /></span>
-        <Link href="/europe" className="rs-n"><i aria-hidden="true" /><b>Poland</b><span>Europe</span></Link>
+        <Link href="/europe" className="rs-n"><i aria-hidden="true" /><b>Poznań, Poland</b><span>European Branch</span></Link>
       </nav>
 
       <div className="rh-ctrl">

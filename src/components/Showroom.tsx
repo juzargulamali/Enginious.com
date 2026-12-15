@@ -329,7 +329,7 @@ export function Showroom() {
         <ul className="tech-grid">
           {list.map((t) => (
             <li key={t.slug} id={`cat-${t.category}-${t.slug}`} className="panel tech-item" data-vcard>
-              <CardMedia id={`tech-${t.slug}`} title={t.name} video={t.video} media={t.media} />
+              <CardMedia id={`tech-${t.slug}`} title={t.name} video={t.video} cover={t.cover} media={t.media} />
               <p className="eyebrow">{catLabel(t.category) ?? "Technology"}</p>
               <h3 style={{ marginTop: 6 }}>
                 <Link href={`/technologies/${t.slug}`} className="accent">{t.name}</Link>

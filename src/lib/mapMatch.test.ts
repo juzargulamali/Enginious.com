@@ -5,6 +5,7 @@ import { PROJECTS } from "../content/projects.ts";
 import { norm, mentions, projectsAt, matchLevel } from "../content/mapMatch.ts";
 import { selectionFor, viewFor, type ViewKey, type Rect } from "../content/mapView.ts";
 import { MAP } from "../content/map.ts";
+import { mapPoint } from "../content/mapProject.ts";
 
 const placesOf = (slug: string) => {
   const proj = PROJECTS.map((p) => ({ slug: p.slug, location: p.location }));
@@ -25,6 +26,16 @@ test("common city-name variants find the same place", () => {
     ["madinah", "Medina, Saudi Arabia"], ["madinah", "Al-Madinah"], ["madinah", "Madina"], ["doha", "Qatar"], ["doha", "Doha, Qatar"],
     ["muscat", "Muscat, Oman"], ["brazil", "Belém, Brazil"], ["brazil", "Belem"], ["hannover", "Hanover, Germany"], ["vienna", "Wien"], ["poland", "Poznań"],
   ] as const) assert.ok(at(id, loc), `${id} should match "${loc}"`);
+});
+
+test("the European branch office is Poznań, a city-level office marker at the city's coordinates", () => {
+  const o = PLACES_DATA.find((p) => p.id === "poland")!;
+  assert.deepEqual([o.name, o.country, o.precision, o.office?.label, o.office?.region, o.office?.note, o.project], ["Poznań", "Poland", "city", "European Branch", "europe", undefined, undefined]);
+  assert.deepEqual(PLACES_DATA.filter((p) => p.office).map((p) => `${p.name}: ${p.office!.label}`), ["Dubai: Global Headquarters", "Riyadh: Saudi Arabia Branch", "Poznań: European Branch"]);
+  const [x, y] = mapPoint(16.9252, 52.4064); const [px, py] = MAP.points.poland; // Poznań, 52.4064 N 16.9252 E
+  assert.ok(Math.abs(x - px) < 0.01 && Math.abs(y - py) < 0.01, `marker ${px},${py} should be at ${x.toFixed(3)},${y.toFixed(3)}`);
+  assert.equal(matchLevel(o, "Poznań, Poland"), "place"); assert.equal(matchLevel(o, "Poznan"), "place");
+  assert.equal(matchLevel(o, "Warsaw, Poland"), "country", "another Polish city is country-level evidence, never shown as Poznań");
 });
 
 test("matching is whole word: no false matches", () => {

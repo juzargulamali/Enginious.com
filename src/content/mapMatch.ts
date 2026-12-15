@@ -20,7 +20,7 @@ export const ALIASES: Record<string, string[]> = {
   miami: ["Miami Beach"],
   "las-vegas": ["Vegas"],
   brazil: ["Brasil", "Belem"],
-  poland: ["Polska", "Poznan"],
+  poland: ["Poznan", "Posen"],
   shanghai: [],
 };
 
@@ -28,7 +28,7 @@ export const ALIASES: Record<string, string[]> = {
  * Country names that are recorded against a city pin because the map has no country-level marker for them. A project whose Location
  * names only the country ("Qatar") is listed under that pin as COUNTRY-LEVEL evidence and labelled so; it is never presented as the city.
  */
-export const COUNTRY_TERMS: Record<string, string[]> = { doha: ["Qatar"], muscat: ["Oman"] };
+export const COUNTRY_TERMS: Record<string, string[]> = { doha: ["Qatar"], muscat: ["Oman"], poland: ["Poland", "Polska"] };
 
 const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Whole-word match of any term inside a location. */

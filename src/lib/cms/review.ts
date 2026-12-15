@@ -4,7 +4,7 @@
 import type { ContentType, Data, Field, TypeDef } from "./schema.ts";
 import { TYPE_DEFS } from "./schema.ts";
 import { sectorKey, sectorOptions, titleYearConflict, coverFor } from "../listing.ts";
-import { parseVideoUrl } from "../video.ts";
+import { coverIdOf, parseVideoUrl } from "../video.ts";
 import { PLACES_DATA } from "../../content/places.ts";
 import { matchLevel } from "../../content/mapMatch.ts";
 
@@ -45,7 +45,7 @@ function refNotes(fields: Field[], data: Data, ctx: ReviewContext, out: ReviewNo
 /** What a project's card and page can show, in the three ways the dashboard reports separately. */
 export function projectMediaState(data: Data, hasImage: (id: string) => boolean = () => true) {
   const video = s(data.video_url);
-  const cover = coverFor({ poster: s(data.video_poster) || undefined, media: strs(data.media), parsed: video ? parseVideoUrl(video) : null }, hasImage);
+  const cover = coverFor({ poster: coverIdOf(data), media: strs(data.media), parsed: video ? parseVideoUrl(video) : null }, hasImage);
   return { photos: strs(data.media).length, cover, video: !!video };
 }
 
@@ -70,8 +70,8 @@ export function reviewNotes(def: Pick<TypeDef, "type" | "fields">, item: { title
       else if (levels.every((x) => x.level === "country")) out.push({ field: "location", level: "info", text: `This Location names only a country, so the map lists the project under ${levels.map((x) => x.p.name).join(", ")} marked "country level". Add the city if it is known.` });
     }
     const m = projectMediaState(d, ctx.publicImages ? (id) => ctx.publicImages!.includes(id) : undefined);
-    if (m.cover.kind === "none") out.push({ field: "video_poster", level: "info", text: "No cover source: no poster, no usable project photo and no video. The Work card shows the branded text panel instead of a picture." });
-    else if (m.cover.kind !== "image") out.push({ field: "video_poster", level: "info", text: `The card cover relies on the ${m.cover.kind === "youtube" ? "YouTube" : "Google Drive"} thumbnail, an external address that is not checked here. Choose a poster image for a dependable cover.` });
+    if (m.cover.kind === "none") out.push({ field: "video_poster", level: "info", text: "No cover source: no card cover, no usable project photo and no video. The Work card shows the branded text panel instead of a picture." });
+    else if (m.cover.kind !== "image") out.push({ field: "video_poster", level: "info", text: `The card cover relies on the ${m.cover.kind === "youtube" ? "YouTube" : "Google Drive"} thumbnail, an external address that is not checked here. Choose a Card cover / Video poster image for a dependable cover.` });
   }
 
   if (def.type === "technology" && (ctx.categories || ctx.publishedCategories)) {

@@ -54,6 +54,8 @@ export interface Technology {
   useCases?: string[];
   specs?: { label: string; value: string }[];
   media?: string[];
+  /** Media id of the chosen card cover (CMS field "Card cover / Video poster"). Independent of `video`: it applies with or without one. */
+  cover?: string;
   /** One video for the card preview and the full player on the technology page. */
   video?: import("@/lib/video").VideoSpec;
   /** CMS media id of a transparent-background image shown in the homepage showroom instead of the line drawing. */

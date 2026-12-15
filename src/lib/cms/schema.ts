@@ -104,7 +104,7 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "video_url", label: "Main video (YouTube, Google Drive or direct video file)", type: "url", video: true, group: "Video", help: "One link used for both the card preview and the full player on the page. YouTube (public or unlisted), a Google Drive file link (shared as Anyone with the link; plays in the full player on the page, cards show the poster and no automatic preview unless you add a separate preview file), or a direct https link to a .mp4 / .webm file. SharePoint and OneDrive sharing pages do not work. Leave empty for no video." },
       { key: "video_preview_start", label: "Card preview start (seconds)", type: "number", min: 0, max: 36000, group: "Video", help: "Where the card preview begins. Default 0. The full player is not affected." },
       { key: "video_preview_seconds", label: "Card preview length (seconds)", type: "number", min: 3, max: 60, group: "Video", help: "How long the preview plays before it repeats. Default 10. Note: this limits what is shown, not what the browser may download." },
-      { key: "video_poster", label: "Video poster image", type: "media", mediaKind: "image", group: "Video", help: "Optional. Shown before play. If empty, the first project/technology image is used, then the YouTube thumbnail." },
+      { key: "video_poster", label: "Card cover / Video poster", type: "media", mediaKind: "image", group: "Video", help: "Optional. The picture on the listing card, and the still shown before the video plays. It works without a video: a record with no Main video still shows this picture on its card (with no Play button). The image must be public in Media. If empty, the first public image in the media list is used, then the YouTube or Google Drive thumbnail, then the branded text panel." },
       { key: "video_preview_url", label: "Separate preview video (advanced, optional)", type: "url", video: "file", group: "Video", help: "Optional. A short direct video file used only for the card preview (never required)." },
       { key: "media", label: "Project media", type: "mediaList", mediaKind: "image", group: "Media", help: "Only authentic project media. Concepts and previews are labelled as such." },
       { key: "outcomes", label: "Verified outcomes", type: "records", group: "Outcomes", help: "Only results the client has confirmed. An outcome must be marked verified to publish.",
@@ -141,7 +141,7 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "video_url", label: "Main video (YouTube, Google Drive or direct video file)", type: "url", video: true, group: "Video", help: "One link used for both the card preview and the full player on the page. YouTube (public or unlisted), a Google Drive file link (shared as Anyone with the link; plays in the full player on the page, cards show the poster and no automatic preview unless you add a separate preview file), or a direct https link to a .mp4 / .webm file. SharePoint and OneDrive sharing pages do not work. Leave empty for no video." },
       { key: "video_preview_start", label: "Card preview start (seconds)", type: "number", min: 0, max: 36000, group: "Video", help: "Where the card preview begins. Default 0. The full player is not affected." },
       { key: "video_preview_seconds", label: "Card preview length (seconds)", type: "number", min: 3, max: 60, group: "Video", help: "How long the preview plays before it repeats. Default 10. Note: this limits what is shown, not what the browser may download." },
-      { key: "video_poster", label: "Video poster image", type: "media", mediaKind: "image", group: "Video", help: "Optional. Shown before play. If empty, the first project/technology image is used, then the YouTube thumbnail." },
+      { key: "video_poster", label: "Card cover / Video poster", type: "media", mediaKind: "image", group: "Video", help: "Optional. The picture on the listing card, and the still shown before the video plays. It works without a video: a record with no Main video still shows this picture on its card (with no Play button). The image must be public in Media. If empty, the first public image in the media list is used, then the YouTube or Google Drive thumbnail, then the branded text panel." },
       { key: "video_preview_url", label: "Separate preview video (advanced, optional)", type: "url", video: "file", group: "Video", help: "Optional. A short direct video file used only for the card preview (never required)." },
       { key: "media", label: "Media", type: "mediaList", mediaKind: "image", group: "Media" },
       ...seo(),
@@ -188,7 +188,7 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
   },
   region: {
     type: "region", label: "Region", plural: "Regions and offices", titleLabel: "Office name",
-    description: "Dubai headquarters, Riyadh branch and Poland serving Europe. Slugs are fixed: uae, ksa, europe.",
+    description: "Dubai headquarters, Riyadh branch and the European branch in Poznań, Poland. Slugs are fixed: uae, ksa, europe.",
     path: null, orderable: true, featurable: false, seo: false, fixedSlugs: ["uae", "ksa", "europe"], listKeys: ["role_label"],
     fields: [
       { key: "role_label", label: "Role", type: "text", required: true, max: 80, group: "Basics", placeholder: "Global headquarters" },

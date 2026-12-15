@@ -23,6 +23,8 @@ export interface Project {
   experience?: string;
   outcomes?: { label: string; value: string; source?: string }[];
   media?: string[];
+  /** Media id of the chosen card cover (CMS field "Card cover / Video poster"). Independent of `video`: it applies with or without one. */
+  cover?: string;
   /** One video for the card preview and the full player on the case study. */
   video?: import("@/lib/video").VideoSpec;
   featured?: boolean;

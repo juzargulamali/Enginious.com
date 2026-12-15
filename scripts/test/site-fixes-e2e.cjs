@@ -210,6 +210,22 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   ok("pasting a Drive link into the picker explains that it is a sharing page and points to Media", /sharing page, not an image file/.test(await p.getByRole("dialog").innerText()));
   await p.getByRole("dialog").getByRole("searchbox").fill("https://example.com/photo.jpg"); await sleep(200);
   ok("pasting any other image link says photographs cannot be added by link", /cannot be added by link/.test(await p.getByRole("dialog").innerText()));
+  // Card cover without a video (final QA): the poster is its own field and must reach the public card through the published content.
+  ok("the field is labelled Card cover / Video poster and says it works without a video", /Card cover \/ Video poster/.test(await p.locator('[data-field="video_poster"]').innerText()) && /works without a video/.test(await p.locator('[data-field="video_poster"]').innerText()));
+  await p.getByRole("dialog").getByRole("searchbox").fill("Probe showroom cut-out"); await sleep(300); await p.getByRole("dialog").locator("button.adm-mcard").first().click(); await sleep(300);
+  await p.fill("textarea >> nth=0", "Poster only, no video."); await pub(p);
+  { const cx6 = await b.newContext({ viewport: { width: 1280, height: 900 } }); const pg = await cx6.newPage(); const errs = []; pg.on("pageerror", (e) => errs.push(String(e)));
+    await pg.goto(BASE + "/work", { waitUntil: "load" }); await sleep(1200);
+    const card = pg.locator("[data-vcard]", { hasText: "Photo Message Probe" }); await card.scrollIntoViewIfNeeded(); await sleep(1200);
+    const st = await card.evaluate((el) => { const p = el.querySelector(".vc-poster"), img = p && p.querySelector("img"); return { cover: p && p.dataset.cover, media: p && p.dataset.media, img: !!img && img.complete && img.naturalWidth > 0, btn: el.querySelectorAll(".vc-btn").length, video: el.querySelector(".vc").dataset.video || "" }; });
+    ok("a published project with a card cover and no video shows that picture on its Work card", st.cover === "image" && st.img && st.media !== "failed", JSON.stringify(st));
+    ok("and the card has no Preview button and no player", st.btn === 0 && st.video === "" && (await card.locator(".vc-layer, iframe, video").count()) === 0, JSON.stringify(st));
+    await card.hover(); await sleep(700); ok("hovering it starts nothing", (await card.locator(".vc").getAttribute("data-state")) === "idle" && (await card.locator(".vc-layer").count()) === 0);
+    await pg.goto(BASE + "/work/photo-message-probe", { waitUntil: "load" }); await sleep(600);
+    ok("its project page has no video player, no Play button and no Video chapter", (await pg.locator(".vp, .vp-play, #video").count()) === 0 && errs.length === 0, errs.join(" | "));
+    const drive = pg; await drive.goto(BASE + "/work", { waitUntil: "load" }); await sleep(800);
+    ok("a video without a chosen cover keeps its own fallback (Drive thumbnail cover and no change to its button rules)", (await pg.locator("[data-vcard]", { hasText: "Drive Poster Probe" }).locator(".vc-poster").getAttribute("data-cover")) === "drive");
+    await cx6.close(); }
 
 
   // =====================================================================================================================
@@ -331,13 +347,13 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
     await pg.getByRole("button", { name: "UAE", exact: true }).click(); await sleep(1300);
     ok(`P1-02 ${label}: Hannover then UAE shows Dubai, not Germany (panel, list and marker agree)`, (await h3()) === "Dubai" && (await pressedList()) === "Dubai" && (await inFrame("Dubai")) && !/Germany/.test(await pg.locator(".pm-panel").innerText()), `${await h3()} / ${await pressedList()}`);
     await pg.getByRole("button", { name: "Europe", exact: true }).click(); await sleep(1300);
-    ok(`P1-02 ${label}: Dubai then Europe moves to the office in view (Poland), not Dubai`, (await h3()) === "Poland" && (await pressedList()) === "Poland" && (await inFrame("Poland")), await h3());
+    ok(`P1-02 ${label}: Dubai then Europe moves to the office in view (Poznań), not Dubai`, (await h3()) === "Poznań" && (await pressedList()) === "Poznań" && (await inFrame("Poznań")) && /European Branch/.test(await pg.locator(".pm-panel").innerText()) && !/country level|not shown yet/i.test(await pg.locator(".pm-panel").innerText()), await h3());
     await pg.locator(".pm-list .pm-li", { hasText: "Riyadh" }).first().click(); await sleep(1300);
     ok(`P1-02 ${label}: a list choice outside the zoom brings its pin into view`, (await h3()) === "Riyadh" && (await pressedView()) === "Gulf" && (await inFrame("Riyadh")));
     await pg.getByRole("button", { name: "Europe", exact: true }).click(); await sleep(400); await pg.getByRole("button", { name: /Offices$/ }).click(); await sleep(700);
     ok(`P1-02 ${label}: with offices switched off in Europe the panel is a neutral overview, with nothing pressed`, (await pg.locator(".pm-panel[data-overview]").count()) === 1 && (await pressedList()) === "");
-    await pg.locator(".pm-list .pm-li", { hasText: "Poland" }).click(); await sleep(900);
-    ok(`P1-02 ${label}: choosing an office from the list switches its layer back on`, (await h3()) === "Poland" && (await inFrame("Poland")));
+    await pg.locator(".pm-list .pm-li", { hasText: "Poznań" }).click(); await sleep(900);
+    ok(`P1-02 ${label}: choosing an office from the list switches its layer back on`, (await h3()) === "Poznań" && (await inFrame("Poznań")));
     await pg.locator(".pm-list .pm-li", { hasText: "Abu Dhabi" }).focus(); await pg.keyboard.press("Enter"); await sleep(1200);
     ok(`P1-02 ${label}: the list works from the keyboard`, (await h3()) === "Abu Dhabi" && (await inFrame("Abu Dhabi")));
     if (SHOTS) await pg.screenshot({ path: `${SHOTS}/map-${vw}.png` });

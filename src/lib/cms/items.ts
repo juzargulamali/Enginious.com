@@ -155,8 +155,8 @@ export async function missingContent(): Promise<MissingItem[]> {
   const liveProjects = of("project").filter((p) => p.status === "published").map((p) => ({ p, m: projectMediaState(p.draft, (id) => publicImages.has(id)) }));
   const group = (list: typeof liveProjects, label: (n: number) => string, detail: string) => { if (list.length) out.push({ label: label(list.length), detail, href: "/admin/content/project", records: list.map((x) => rec(x.p)) }); };
   const pl = (n: number) => `${n} published project${n === 1 ? "" : "s"}`;
-  group(liveProjects.filter((x) => x.m.cover.kind === "none"), (n) => `${pl(n)} with no cover source`, "No poster, no public project photo and no video: the Work card shows the branded text panel. Add a photo in Project media or choose a Video poster image.");
-  group(liveProjects.filter((x) => x.m.cover.kind === "youtube" || x.m.cover.kind === "drive"), (n) => `${pl(n)} whose cover is an external video thumbnail`, "The card uses the YouTube or Google Drive thumbnail. That address is not checked here and may not always answer; choose a Video poster image for a dependable cover.");
+  group(liveProjects.filter((x) => x.m.cover.kind === "none"), (n) => `${pl(n)} with no cover source`, "No poster, no public project photo and no video: the Work card shows the branded text panel. Add a photo in Project media or choose a Card cover / Video poster image (it works without a video).");
+  group(liveProjects.filter((x) => x.m.cover.kind === "youtube" || x.m.cover.kind === "drive"), (n) => `${pl(n)} whose cover is an external video thumbnail`, "The card uses the YouTube or Google Drive thumbnail. That address is not checked here and may not always answer; choose a Card cover / Video poster image for a dependable cover.");
   group(liveProjects.filter((x) => x.m.photos === 0), (n) => `${pl(n)} with no uploaded photos`, "Nothing is chosen under Project media. Add authentic project photos when approved.");
   group(liveProjects.filter((x) => !x.m.video), (n) => `${pl(n)} with no full video`, "No Main video link, so there is no card preview and no player on the project page.");
 

@@ -49,7 +49,7 @@ const DEFAULTS: Record<RegionKey, Defaults> = {
     slot: "regionKsa",
   },
   europe: {
-    eyebrow: "Poland · Branch serving Europe",
+    eyebrow: "Poznań, Poland · European Branch",
     h1: <>Engineered for experiences. Connected to <span className="accent">Europe.</span></>,
     lede: "Our Poland branch connects European projects with Enginious's global creative and engineering capabilities.",
     storyTitle: "Poznań, connected to the world.",

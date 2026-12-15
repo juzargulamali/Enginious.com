@@ -177,3 +177,11 @@ These limits are enforced by the database (row level security and function check
 - **History.** Every saved draft and every published version is kept; *Restore* puts an old version back as the new draft (the live page does not change until you publish).
 - **Slug changes.** Publishing a new slug adds a 301 redirect from the old address automatically (the redirect list refreshes in the background within about a minute).
 - **Order and featured.** Set in the editor or with the arrows in the list; *Apply order to live site* publishes only order/featured, not text edits.
+
+## Field note: Card cover / Video poster (Projects and Technologies)
+- Where: the record's Video group. Stored as `video_poster` (the name is historical; the field does not need a video).
+- What it does: the picture on the listing card (Work, Technologies, regional project lists) and the still shown before the video plays.
+- It works without a video. A record with a cover and no Main video shows the picture on its card, with no Preview or Play button.
+- The image must be **public** in Media. A private image is ignored and the next source is used.
+- If empty, the card uses, in order: the first public image in the record's media list, the YouTube or Google Drive thumbnail of the Main video, then the branded text panel.
+- The Dashboard ("Missing content and review") and the editor notes use the same rule as the public card.
