@@ -1,5 +1,30 @@
 # Backlog (tracked so nothing disappears between milestones)
 
+## Phase 1: repair visitor journeys and project memory (ACTIVE: built, awaiting owner review)
+- [x] P1-00 Project memory: `CLAUDE.md` session rule, `docs/SITE-MAP.md`, `docs/HANDOVER.md` current state, this list.
+- [x] P1-01 Anchors (`/#global`, `/#clients`, Solutions sections) land on their target; capability cards open Solutions sections.
+- [x] P1-02 Map: zoom, markers, details and list stay in step; country-only Locations shown as country level.
+- [x] P1-03 Work: one filter per sector whatever the case or spacing; zero state and reset; CMS sector suggestions and title/Year warning.
+- [x] P1-04 Clients: links resolved by published slug or redirect; unlinked clients are plain names; stale links flagged in the CMS.
+- [x] P1-05 Card media: shared cover decision, branded text panel, equal heights; dashboard separates photos / cover / video.
+- [x] P1-06 Categories and showroom: no empty filters, no misfiling, category guidance, publish blocked for an obsolete category.
+- [x] P1-07 Regional enquiry: address, cards, office shown and payload agree; Back/Forward and refresh restore the choice.
+- [ ] **Owner:** review the preview and do the CMS repairs in `docs/content-todo.md` (section "Phase 1").
+- [ ] Follow-up found in Phase 1 (not done): sharper UAE basemap and country-level pins for Qatar and Oman via `scripts/build-map.mjs`; card eyebrow shows "· 0" when a project has no Location or Year; a separate Solutions section for permanent installations (content).
+
+## Future phases (backlog only: do not start without the owner's go-ahead)
+### Phase 2: CMS workflow and media controls
+- [ ] Run the category check inside the bulk reviewed-import publish (needs a migration to `cms_publish_reviewed_import`).
+- [ ] Guard Back/Forward for unsaved edits; larger uploads (signed direct-to-storage); verified-thumbnail check for external video covers.
+### Phase 3: approved content
+- [ ] Owner-approved copy, client relationships and attributions, project media, leadership messages (`docs/content-todo.md`).
+### Phase 4: visual storytelling and global presence
+### Phase 5: Inside the Build, experience finder and brief configurator
+### Phase 6: regional SEO, launch, and separately approved Arabic / RTL
+
+---
+*Everything below is historical (Milestones 1 and 2, October 2026). Open boxes there that still matter have been carried into the phases above or remain valid as written.*
+
 ## Milestone 1 (review): done
 Home + Living Canvas, technologies showroom + Tri-Helix page, Work index + WHX case study, team gallery + leadership, Europe, contact + enquiry API/migration, noindex/robots/sitemap.
 

@@ -48,6 +48,14 @@ export default async function Home() {
   const byFeatured = c.projects.filter((p) => p.featured);
   const picks = [...byFeatured, ...REEL_SLUGS.map((s) => c.projects.find((p) => p.slug === s)).filter((p): p is NonNullable<typeof p> => !!p)];
   const REEL = [...new Map(picks.map((p) => [p.slug, p])).values()].slice(0, 6);
+  // Capability cards open the matching Solutions section. Only anchors that exist in the published services are used;
+  // experience centres and permanent installations share one service until each has its own (docs/content-todo.md).
+  const solutionHref = (...slugs: string[]) => { const hit = slugs.find((s) => c.solutions.some((x) => x.slug === s)); return hit ? `/solutions#${hit}` : "/solutions"; };
+  const capHref = {
+    events: solutionHref("events-exhibitions-and-activations"),
+    centres: solutionHref("experience-centres", "experience-centres-and-permanent-installations"),
+    permanent: solutionHref("permanent-installations", "experience-centres-and-permanent-installations"),
+  };
   const techName = (s: string) => c.technologies.find((t) => t.slug === s)?.name;
   return (
     <>
@@ -70,9 +78,9 @@ export default async function Home() {
               </p>
             </SceneHead>
             <div className="cap-grid" data-trace-scope>
-              <PortalCard n="01" title="Events, exhibitions & activations" blurb="Technology and content for stands, roadshows and brand moments, built to draw a crowd and keep it." tags={["Experience design", "Interactive applications", "Digital content"]} form="kinetic-wall-ceiling" href="/solutions" edge="perimeter" slot="capEvents" />
-              <PortalCard n="02" title="Experience centres" blurb="Immersive, interactive spaces that explain a brand, product or place." tags={["Immersive rooms", "Interactive tables", "Touch & Throw"]} form="immersive-room" href="/solutions" edge="left" slot="capCentres" />
-              <PortalCard n="03" title="Permanent installations" blurb="Experiential spaces tailored to your needs, with maintenance and support that keeps them running." tags={["Kinetic displays", "Content", "Maintenance & support"]} form="tri-helix" href="/solutions" edge="bottom-right" slot="capPermanent" />
+              <PortalCard n="01" title="Events, exhibitions & activations" blurb="Technology and content for stands, roadshows and brand moments, built to draw a crowd and keep it." tags={["Experience design", "Interactive applications", "Digital content"]} form="kinetic-wall-ceiling" href={capHref.events} edge="perimeter" slot="capEvents" />
+              <PortalCard n="02" title="Experience centres" blurb="Immersive, interactive spaces that explain a brand, product or place." tags={["Immersive rooms", "Interactive tables", "Touch & Throw"]} form="immersive-room" href={capHref.centres} edge="left" slot="capCentres" />
+              <PortalCard n="03" title="Permanent installations" blurb="Experiential spaces tailored to your needs, with maintenance and support that keeps them running." tags={["Kinetic displays", "Content", "Maintenance & support"]} form="tri-helix" href={capHref.permanent} edge="bottom-right" slot="capPermanent" />
             </div>
             <ul className="cap-more">
               <li><TechForm slug="touch-and-throw" size={52} /><span><b>Interactive software &amp; content</b>Unity and Unreal applications, 2D and 3D content.</span></li>
@@ -147,7 +155,7 @@ export default async function Home() {
         <section id="clients" className="scene home-sec" aria-labelledby="cl-h">
           <div className="container">
             <SceneHead eyebrow="Clients" title="Connected through experience." id="cl-h">
-              <p className="lede" style={{ marginTop: "1.1rem" }}>Select a name to see the work we delivered together.</p>
+              {c.clients.some((x) => x.projects.length > 0) && <p className="lede" style={{ marginTop: "1.1rem" }}>Select a highlighted name to see the work we delivered together.</p>}
             </SceneHead>
             <ClientsField />
           </div>

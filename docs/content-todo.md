@@ -86,3 +86,15 @@
 - Showroom images must be PNG or WebP with a transparent background and Visibility set to Public.
 - Technologies page showroom now uses the showroom animation, size and height offset, and the homepage interactions. Check it with the real product images (wide products may need Showroom size set below 100).
 - Site settings shows a notice when the saved Technology categories lack a built-in one (for example Interactive Digital Games), with an "Add it" button. The Technologies list warns when a technology uses a category that is no longer in the list.
+
+## Phase 1 (December): owner actions in the CMS
+Nothing below was changed for you: no content was edited, reclassified or published by the Phase 1 work. The Dashboard card "Missing content and review" lists the affected records with links.
+- **Etihad Airways client link.** The client record points at `f1-etihad`; the project's address is now `f1-f1-etihad-airways-abu-dhabi-grand-prix-2025`. If the project was renamed after it was published, the automatic redirect already keeps the link working. Otherwise: Clients > Etihad Airways > Related projects: remove the old entry, add the current project, save, then publish when the client set is approved. Consider shortening the project's slug (Projects > the project > Slug).
+- **Clients are still starter data.** American Hospital, MWAN, Pure Storage and others show as plain names where their built-in project link does not match a published project. To repair: Clients > Import starter content as drafts, fix Related projects on each, confirm relationships and wording, then Review and publish. Do not bulk-publish before review.
+- **Aldar Wilds 2025 has Year 2020.** Projects > Aldar Wilds 2025 > Year. Decide which is right (the editor shows a warning; nothing is corrected automatically).
+- **Sector spellings.** "Sport & Entertainment" and "Sport & entertainment" now share one Work filter. Projects > Sector: use one spelling (the box suggests existing ones).
+- **Technology categories.** Technologies without a category (23 drafts at the audit) and the pending edit on Basketball Batak set to "Not set": open each > Category. "Interactive Games" sits under Interactive while "Interactive Digital Games" is empty (and therefore hidden publicly): move it if that is where it belongs.
+- **Project media.** Dashboard lists, separately: projects with no cover source (the card shows the branded text panel), projects whose cover is an unverified YouTube/Drive thumbnail (choose Video > Video poster image), projects with no uploaded photos (Media > Project media) and projects with no full video.
+- **Country-only Locations** (for example "Qatar", "Oman"): shown on the map as country level under Doha / Muscat. Add the city in Projects > Location if known.
+- **Solutions content gap.** "Experience centres" and "Permanent installations" on the home page both open the one shared Solutions section. For separate targets, add a Solutions item with the slug `experience-centres` and/or `permanent-installations`; the cards pick them up automatically.
+

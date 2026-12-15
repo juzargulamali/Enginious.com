@@ -23,8 +23,9 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   // ===== 0. an empty category cannot crash the Technologies showroom
   { const cx = await b.newContext({ viewport: { width: 1280, height: 900 } }); const pg = await cx.newPage(); const errs = []; pg.on("pageerror", (e) => errs.push(String(e)));
     await pg.goto(BASE + "/technologies", { waitUntil: "load" }); await sleep(800);
-    await pg.locator(".showroom .chip", { hasText: /^Interactive Digital Games$/ }).click(); await sleep(500);
-    ok("an empty category shows a clear message and disabled arrows", (await pg.locator(".exh-empty").count()) === 1 && (await pg.getByRole("button", { name: /Guided tour|Next exhibit/ }).isDisabled()) && (await pg.locator('button[aria-label="Previous exhibit"]').isDisabled()));
+    // P1-06: a category with no published technology is not offered at all (showroom or list filter), so there is no empty filter to land on
+    ok("an empty category is not offered in the showroom or the list filter", (await pg.locator(".showroom .chip", { hasText: /^Interactive Digital Games$/ }).count()) === 0 && (await pg.locator("#browse .chip", { hasText: /^Interactive Digital Games$/ }).count()) === 0 && (await pg.locator("#browse .chip", { hasText: /^All$/ }).count()) === 1);
+    ok("the two controls are labelled apart (Showroom / Filter the list) and no development copy about future artwork is shown", (await pg.getByRole("group", { name: "Showroom category" }).count()) === 1 && (await pg.getByRole("group", { name: "Filter the list by category" }).count()) === 1 && !/will be matched to actual equipment/.test(await pg.locator("main").innerText()) && /illustrations, not the actual equipment/i.test(await pg.locator(".showroom").innerText()));
     await pg.locator(".stage").hover(); await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowLeft"); await pg.mouse.move(100, 400); await pg.mouse.move(1180, 400); await sleep(1500);
     await pg.locator(".showroom .chip", { hasText: /^Kinetic$/ }).click(); await sleep(400); await pg.getByRole("button", { name: /Guided tour|Next exhibit/ }).click(); await sleep(300);
     ok("keys, steering and switching back to a full category all work afterwards, with no page error", (await pg.locator('.exhibit[aria-pressed="true"]').count()) === 1 && errs.length === 0, errs.join(" | "));
@@ -167,6 +168,132 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   ok("pasting a Drive link into the picker explains that it is a sharing page and points to Media", /sharing page, not an image file/.test(await p.getByRole("dialog").innerText()));
   await p.getByRole("dialog").getByRole("searchbox").fill("https://example.com/photo.jpg"); await sleep(200);
   ok("pasting any other image link says photographs cannot be added by link", /cannot be added by link/.test(await p.getByRole("dialog").innerText()));
+
+
+  // =====================================================================================================================
+  // PHASE 1 REPAIRS (P1-01 .. P1-06). Local stand-ins only. Results are what a visitor or editor sees, not that a control exists.
+  // =====================================================================================================================
+  // ----- CMS fixtures and editor review notes (P1-03, P1-04, P1-06)
+  for (const [title, sector] of [["Sector Probe A", "Probe Sector"], ["Sector Probe B", "Probe Sector"], ["Sector Probe C", "probe   sector"]]) {
+    await create("project", title); await p.fill("textarea >> nth=0", "A sector probe."); await p.locator('[data-field="sector"] input').fill(sector);
+    if (title.endsWith("C")) {
+      ok("P1-03 CMS: the Sector box offers the spelling other projects use, and a non-blocking note points out the different spelling", (await p.locator('[data-field="sector"] datalist option[value="Probe Sector"]').count()) === 1 && /Other projects spell this sector "Probe Sector"/.test(await p.locator('[data-review-field="sector"]').innerText()));
+    }
+    await pub(p);
+  }
+  await create("project", "Year Probe 2025"); await p.fill("textarea >> nth=0", "A year probe."); await p.locator('[data-field="year"] input').fill("2020");
+  ok("P1-03 CMS: a title that states 2025 with Year 2020 shows a warning, and the Year is left as typed", /title says 2025 but Year is 2020/.test(await p.locator('[data-review-field="year"]').innerText()) && (await p.locator('[data-field="year"] input').inputValue()) === "2020");
+  await pub(p);
+  ok("P1-03 CMS: the mismatch is only a warning: the project published", (await get("/work/year-probe-2025")).status === 200);
+  await p.locator('[data-field="year"] input').fill("2025"); await sleep(200);
+  ok("P1-03 CMS: the warning goes when the two agree", (await p.locator('[data-review-field="year"]').count()) === 0);
+
+  await create("technology", "No Category Probe"); await p.fill("textarea >> nth=0", "A technology with no category yet.");
+  ok("P1-06 CMS: a draft without a category shows what to do", /No category yet/.test(await p.locator('[data-review-field="category"]').innerText()));
+  await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 });
+  ok("P1-06 CMS: the incomplete draft saves", true);
+  await p.getByRole("button", { name: /Save and publish/ }).click(); await p.waitForFunction(() => /cannot be published yet/.test(document.body.innerText), null, { timeout: 15000 });
+  ok("P1-06 CMS: publishing it is refused with the Category field named", /Category is required to publish/.test(await p.locator('[data-field="category"]').innerText()) && (await get("/technologies/no-category-probe")).status === 404);
+
+  await create("project", "Stale Link Probe"); await p.fill("textarea >> nth=0", "Will be deleted."); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(900);
+  const staleUrl = p.url();
+  await create("client", "Stale Probe Client"); const clientUrl = p.url();
+  await p.locator('[data-field="projects"] select').selectOption({ label: "Stale Link Probe (draft)" });
+  ok("P1-04 CMS: a link to an unpublished project is explained (hidden until published)", /"Stale Link Probe" is not published/.test(await p.locator('[data-review-field="projects"]').innerText()));
+  await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 });
+  await admP.goto(staleUrl, { waitUntil: "load" }); admP.on("dialog", (d) => d.accept()); await admP.getByRole("button", { name: "Delete permanently" }).click(); await admP.waitForURL(/\/admin\/content\/project$/, { timeout: 15000 });
+  await p.goto(clientUrl, { waitUntil: "load" }); await p.waitForSelector("#ed-title");
+  ok("P1-04 CMS: after the project is deleted the client record names the stale link and the field to repair, and the draft still saves", /"stale-link-probe" does not match any current project/.test(await p.locator('[data-review-field="projects"]').innerText()) && /Related projects/.test(await p.locator("[data-review-summary]").innerText()));
+  await p.fill("#ed-title", "Stale Probe Client 2"); await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 });
+
+  // a renamed published project keeps its client link through the redirect the CMS writes; an unpublished project drops out
+  const openProject = async (name) => { await p.goto(BASE + "/admin/content/project?q=" + encodeURIComponent(name), { waitUntil: "load" }); await p.locator("table.adm-table a.t").first().click(); await p.waitForSelector("#ed-title"); };
+  await openProject("Etihad"); const etihadOld = await p.locator("#ed-slug").inputValue();
+  await p.fill("#ed-slug", etihadOld + "-renamed"); await pub(p);
+  await openProject("WHX"); p.once("dialog", (d) => d.accept()); await p.getByRole("button", { name: "Unpublish" }).click(); await p.waitForFunction(() => /Unpublished\./.test(document.body.innerText), null, { timeout: 15000 }); await sleep(600);
+
+  // ----- dashboard (P1-05): three different media states, each with its records
+  await admP.goto(BASE + "/admin", { waitUntil: "load" });
+  { const t = await admP.locator('section[aria-labelledby="missing-h"]').innerText();
+    ok("P1-05 dashboard: no cover source, external-thumbnail cover, no uploaded photos and no full video are reported separately", /with no cover source/.test(t) && /with no uploaded photos/.test(t) && /with no full video/.test(t) && !/projects? without media/.test(t), t.slice(0, 300));
+    const n = (re) => Number((t.match(re) || [])[1] || 0);
+    ok("P1-05 dashboard: a project with a video but no photos is not counted as having no cover", n(/(\d+) published projects? with no uploaded photos/) > n(/(\d+) published projects? with no cover source/), `${n(/(\d+) published projects? with no uploaded photos/)} vs ${n(/(\d+) published projects? with no cover source/)}`);
+    const li = admP.locator("[data-missing]", { hasText: "with no cover source" }); await li.locator("summary").click();
+    ok("P1-05 dashboard: the affected records are listed and link to their editors", (await li.locator('ul a[href^="/admin/content/project/"]').count()) >= 1);
+    ok("P1-04 dashboard: the client with the stale link is listed for repair", (await admP.locator("[data-missing]", { hasText: /client.* with a link to something that no longer exists/ }).locator("details a", { hasText: "Stale Probe Client 2" }).count()) === 1);
+    ok("P1-06 dashboard: technologies without a valid category are listed", (await admP.locator("[data-missing]", { hasText: "without a valid category" }).locator("details a", { hasText: "No Category Probe" }).count()) === 1); }
+
+  // ----- public pages, desktop and phone width (emulated viewports, not real devices)
+  const SHOTS = process.env.P1_SHOTS;
+  const stable = (pg, id) => pg.waitForFunction((id) => { const el = document.getElementById(id); if (!el) return false; const t = Math.round(el.getBoundingClientRect().top); const w = window; w.__st = w.__st && w.__st.t === t ? { t, n: w.__st.n + 1 } : { t, n: 0 }; return w.__st.n > 40 ? { t } : false; }, id, { polling: "raf", timeout: 20000 }).then((h) => h.jsonValue()).then((v) => v.t);
+  for (const [vw, vh, label] of [[1440, 900, "desktop"], [390, 844, "phone width"]]) {
+    const cx = await b.newContext({ viewport: { width: vw, height: vh }, hasTouch: vw < 500, reducedMotion: vw < 500 ? "reduce" : "no-preference" }); const pg = await cx.newPage(); const errs = []; pg.on("pageerror", (e) => errs.push(String(e)));
+    // P1-01 anchors
+    await pg.goto(BASE + "/#global", { waitUntil: "load" }); let top = await stable(pg, "global");
+    ok(`P1-01 ${label}: a direct link to /#global lands on the Global presence heading, below the header`, top >= 60 && top <= 100 && (await pg.locator("#glob-h").isVisible()) && !(await pg.locator(".final-box").first().boundingBox().then((bx) => bx && bx.y < vh * 0.5)), `top ${top}`);
+    if (SHOTS) await pg.screenshot({ path: `${SHOTS}/anchor-global-${vw}.png` });
+    await pg.goto(BASE + "/#clients", { waitUntil: "load" }); top = await stable(pg, "clients");
+    ok(`P1-01 ${label}: a direct link to /#clients lands on the Clients heading`, top >= 60 && top <= 100, `top ${top}`);
+    await pg.goto(BASE + "/europe", { waitUntil: "load" }); await pg.getByRole("link", { name: /See the map/ }).last().click(); await pg.waitForURL(/\/#global$/); top = await stable(pg, "global");
+    ok(`P1-01 ${label}: Europe, See the map lands on the map section (not the closing call to action)`, top >= 60 && top <= 100, `top ${top}`);
+    await pg.mouse.wheel(0, -700); await sleep(900); const after = await pg.evaluate(() => Math.round(document.getElementById("global").getBoundingClientRect().top));
+    ok(`P1-01 ${label}: after the visitor scrolls, the page is not pulled back`, after > top + 300, `top ${after}`);
+    await pg.goBack(); await pg.waitForURL(/\/europe$/); ok(`P1-01 ${label}: Back returns to the Europe page`, /Europe/i.test(await pg.locator("h1").innerText()));
+    await pg.goto(BASE + "/", { waitUntil: "load" });
+    const caps = await pg.locator("#capabilities a.pc2").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+    ok(`P1-01 ${label}: the capability cards open Solutions sections that exist (no card goes to the bare page top)`, caps.length === 3 && caps.every((h) => /^\/solutions#[a-z0-9-]+$/.test(h)) && caps[0] !== caps[1], caps.join(" "));
+    await pg.goto(BASE + caps[0], { waitUntil: "load" }); top = await stable(pg, caps[0].split("#")[1]);
+    ok(`P1-01 ${label}: that link lands on its Solutions section`, top >= 60 && top <= 100, `top ${top}`);
+
+    // P1-02 map
+    await pg.goto(BASE + "/#global", { waitUntil: "load" }); await stable(pg, "global");
+    const h3 = () => pg.locator(".pm-panel h3").innerText(); const pressedList = () => pg.locator('.pm-li[aria-pressed="true"]').allInnerTexts().then((a) => [...new Set(a.map((x) => x.split("\n")[0]))].join(",")); // an office that is also a project location is in both lists
+    const pressedView = () => pg.locator('.pm-bar [aria-label="Map view"] [aria-pressed="true"]').innerText();
+    const inFrame = (name) => pg.evaluate((name) => { const f = document.querySelector(".pm-frame").getBoundingClientRect(); const m = document.querySelector(`.pm-mk[aria-label^="${name}"]`); const r = m.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2; return getComputedStyle(m).visibility === "visible" && cx > f.left && cx < f.right && cy > f.top && cy < f.bottom; }, name);
+    await pg.locator(".pm-list .pm-li", { hasText: "Hannover" }).click(); await sleep(1300);
+    ok(`P1-02 ${label}: choosing Hannover zooms to Europe and shows Hannover`, (await h3()) === "Hannover" && (await pressedView()) === "Europe" && (await inFrame("Hannover")));
+    await pg.getByRole("button", { name: "UAE", exact: true }).click(); await sleep(1300);
+    ok(`P1-02 ${label}: Hannover then UAE shows Dubai, not Germany (panel, list and marker agree)`, (await h3()) === "Dubai" && (await pressedList()) === "Dubai" && (await inFrame("Dubai")) && !/Germany/.test(await pg.locator(".pm-panel").innerText()), `${await h3()} / ${await pressedList()}`);
+    await pg.getByRole("button", { name: "Europe", exact: true }).click(); await sleep(1300);
+    ok(`P1-02 ${label}: Dubai then Europe moves to the office in view (Poland), not Dubai`, (await h3()) === "Poland" && (await pressedList()) === "Poland" && (await inFrame("Poland")), await h3());
+    await pg.locator(".pm-list .pm-li", { hasText: "Riyadh" }).first().click(); await sleep(1300);
+    ok(`P1-02 ${label}: a list choice outside the zoom brings its pin into view`, (await h3()) === "Riyadh" && (await pressedView()) === "Gulf" && (await inFrame("Riyadh")));
+    await pg.getByRole("button", { name: "Europe", exact: true }).click(); await sleep(400); await pg.getByRole("button", { name: /Offices$/ }).click(); await sleep(700);
+    ok(`P1-02 ${label}: with offices switched off in Europe the panel is a neutral overview, with nothing pressed`, (await pg.locator(".pm-panel[data-overview]").count()) === 1 && (await pressedList()) === "");
+    await pg.locator(".pm-list .pm-li", { hasText: "Poland" }).click(); await sleep(900);
+    ok(`P1-02 ${label}: choosing an office from the list switches its layer back on`, (await h3()) === "Poland" && (await inFrame("Poland")));
+    await pg.locator(".pm-list .pm-li", { hasText: "Abu Dhabi" }).focus(); await pg.keyboard.press("Enter"); await sleep(1200);
+    ok(`P1-02 ${label}: the list works from the keyboard`, (await h3()) === "Abu Dhabi" && (await inFrame("Abu Dhabi")));
+    if (SHOTS) await pg.screenshot({ path: `${SHOTS}/map-${vw}.png` });
+
+    // P1-04 clients
+    await pg.goto(BASE + "/#clients", { waitUntil: "load" }); await stable(pg, "clients");
+    const cl = await pg.evaluate(() => ({ story: document.querySelector(".cl-story h3")?.textContent, links: [...document.querySelectorAll(".cl-story a")].map((a) => a.getAttribute("href")), staticNames: [...document.querySelectorAll(".cl-node[data-static]")].map((n) => n.textContent), staticFocusable: [...document.querySelectorAll(".cl-node[data-static]")].some((n) => n.tabIndex >= 0 || n.tagName === "BUTTON"), text: document.getElementById("clients").innerText }));
+    ok(`P1-04 ${label}: the section opens on a client with published work, linked to the project's current address after a rename`, cl.story === "Etihad Airways" && cl.links.length === 1 && cl.links[0] === `/work/${etihadOld}-renamed`, JSON.stringify([cl.story, cl.links]));
+    ok(`P1-04 ${label}: a client whose only project is unpublished is a plain name (not a control), and no "being added" copy is shown`, cl.staticNames.includes("American Hospital") && !cl.staticFocusable && !/being added/i.test(cl.text) && (await pg.locator('button.cl-node', { hasText: "American Hospital" }).count()) === 0, cl.staticNames.join(","));
+    if (vw > 500) { await pg.locator("button.cl-node[aria-pressed='true']").focus(); await pg.keyboard.press("ArrowRight"); await sleep(300);
+      const now = await pg.evaluate(() => ({ focus: document.activeElement?.textContent, story: document.querySelector(".cl-story h3")?.textContent, n: document.querySelectorAll(".cl-story a").length }));
+      ok("P1-04 desktop: arrow keys move between linked clients only, and the story follows", now.focus === now.story && now.story !== "Etihad Airways" && now.n >= 1, JSON.stringify(now)); }
+    if (SHOTS) await pg.locator("#clients").screenshot({ path: `${SHOTS}/clients-${vw}.png` });
+
+    // P1-03 and P1-05 Work
+    await pg.goto(BASE + "/work", { waitUntil: "load" }); await sleep(1200);
+    const chips = await pg.getByRole("group", { name: "Filter by sector" }).locator(".chip").allInnerTexts();
+    ok(`P1-03 ${label}: three projects whose sector differs only by case and spacing share one filter`, chips.filter((c) => /^probe\s+sector$/i.test(c)).length === 1 && chips.includes("Probe Sector"), chips.join("|"));
+    await pg.getByRole("group", { name: "Filter by sector" }).getByRole("button", { name: "Probe Sector", exact: true }).click(); await sleep(300);
+    ok(`P1-03 ${label}: choosing it lists all three`, (await pg.locator(".tech-grid > li").count()) === 3 && /^3 projects/.test(await pg.locator('p[role="status"]').innerText()) && (await pg.locator(".tech-grid > li h3").allInnerTexts()).every((t) => /^Sector Probe [ABC]$/.test(t)));
+    await pg.getByRole("group", { name: "Filter by region" }).getByRole("button", { name: "UAE", exact: true }).click(); await sleep(300);
+    ok(`P1-03 ${label}: a combination with no projects explains itself and offers a reset`, (await pg.locator(".tech-grid > li").count()) === 0 && /No projects match these filters/.test(await pg.locator("[data-empty]").innerText()));
+    await pg.locator("[data-empty]").getByRole("button", { name: /Show all \d+ projects/ }).click(); await sleep(300);
+    const cards = await pg.evaluate(() => [...document.querySelectorAll(".tech-grid > li")].map((li) => { const vc = li.querySelector(".vc"); const img = vc?.querySelector("img"); const shown = img && getComputedStyle(img).display !== "none"; return { h: vc ? Math.round(vc.getBoundingClientRect().height) : -1, w: vc ? Math.round(vc.getBoundingClientRect().width) : 0, panel: vc?.querySelector(".vc-fb b")?.textContent || "", broken: !!(shown && img.complete && img.naturalWidth === 0), stripes: li.querySelectorAll(".ph").length }; }));
+    ok(`P1-05 ${label}: the reset shows every project, each with a media frame of the same height, no striped placeholder`, cards.length > 20 && cards.every((c) => c.h > 0 && Math.abs(c.h - cards[0].h) <= 1 && c.stripes === 0), JSON.stringify(cards.slice(0, 3)));
+    await pg.evaluate(async () => { for (const img of document.querySelectorAll(".tech-grid img")) { img.loading = "eager"; } window.scrollTo(0, document.body.scrollHeight); }); await sleep(2500);
+    const after2 = await pg.evaluate(() => [...document.querySelectorAll(".tech-grid > li")].map((li) => { const vc = li.querySelector(".vc"); const imgs = [...vc.querySelectorAll("img")].filter((i) => getComputedStyle(i).display !== "none"); return { broken: imgs.some((i) => i.complete && i.naturalWidth === 0), covered: imgs.some((i) => i.complete && i.naturalWidth > 0), panel: vc.querySelector(".vc-fb b")?.textContent || "" }; }));
+    ok(`P1-05 ${label}: no card shows a broken image; a card without a working picture shows its branded panel with a real location or title`, after2.every((c) => !c.broken && (c.covered || c.panel.trim().length > 1)), JSON.stringify(after2.filter((c) => c.broken || !(c.covered || c.panel)).slice(0, 3)));
+    if (SHOTS) { await pg.evaluate(() => window.scrollTo(0, 300)); await sleep(300); await pg.screenshot({ path: `${SHOTS}/work-${vw}.png` }); }
+    ok(`Phase 1 ${label}: no page errors`, errs.length === 0, errs.join(" | "));
+    await cx.close();
+  }
 
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();

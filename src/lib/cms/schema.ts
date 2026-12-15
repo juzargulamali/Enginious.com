@@ -31,6 +31,8 @@ export interface Field {
   /** A video address: YouTube or a direct https video file (validated by parseVideoUrl). */
   video?: boolean | "file";
   options?: Option[];
+  /** Existing values offered while typing (free text stays allowed). Filled by the editor page. */
+  suggestions?: string[];
   refType?: ContentType;
   mediaKind?: "image" | "logo" | "document";
   fields?: Field[]; // for records

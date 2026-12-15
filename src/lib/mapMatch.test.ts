@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { PLACES_DATA } from "../content/places.ts";
 import { PROJECTS } from "../content/projects.ts";
-import { norm, mentions, projectsAt } from "../content/mapMatch.ts";
+import { norm, mentions, projectsAt, matchLevel } from "../content/mapMatch.ts";
+import { selectionFor, viewFor, type ViewKey, type Rect } from "../content/mapView.ts";
+import { MAP } from "../content/map.ts";
 
 const placesOf = (slug: string) => {
   const proj = PROJECTS.map((p) => ({ slug: p.slug, location: p.location }));
@@ -37,4 +39,37 @@ test("matching is whole word: no false matches", () => {
 test("a spelling added in Site settings is honoured", () => {
   const tabuk = { id: "cms-tabuk", name: "Tabuk" };
   assert.deepEqual(projectsAt(tabuk, [{ slug: "a", location: "Tabouk, KSA" }], ["Tabouk"]), ["a"]);
+});
+
+test("a country-only Location is country-level evidence, never the city itself", () => {
+  const place = (id: string) => PLACES_DATA.find((p) => p.id === id)!;
+  assert.equal(matchLevel(place("doha"), "Qatar"), "country");
+  assert.equal(matchLevel(place("doha"), "Doha, Qatar"), "place");
+  assert.equal(matchLevel(place("muscat"), "Oman"), "country");
+  assert.equal(matchLevel(place("muscat"), "Romania"), null);
+  assert.equal(matchLevel(place("dubai"), "UAE"), null);
+});
+
+test("view and layer changes keep a selection that is drawn, otherwise an office in view, otherwise none", () => {
+  const views = MAP.views as Record<ViewKey, Rect>, pos = MAP.points as unknown as Record<string, readonly [number, number]>;
+  const all = { offices: true, projects: true };
+  const after = (sel: string | null, view: ViewKey, layers = all) => selectionFor(sel, PLACES_DATA, pos, views[view], layers);
+  assert.equal(after("hannover", "uae"), "dubai", "Hannover then UAE must not keep showing Germany");
+  assert.equal(after("dubai", "europe"), "poland", "Dubai then Europe must not keep Dubai");
+  assert.equal(after("hannover", "europe"), "hannover");
+  assert.equal(after("abu-dhabi", "uae"), "abu-dhabi");
+  assert.equal(after("riyadh", "uae"), "dubai");
+  assert.equal(after("shanghai", "world"), "shanghai");
+  assert.equal(after("hannover", "gulf"), "dubai", "the headquarters is preferred over the Riyadh branch");
+  assert.equal(after("poland", "europe", { offices: false, projects: true }), null, "an office is not selected while offices are switched off");
+  assert.equal(after("paris", "europe", { offices: true, projects: false }), "poland");
+  assert.equal(after("dubai", "world", { offices: false, projects: false }), null);
+  assert.equal(selectionFor("dubai", [], {}, views.world, all), null, "no locations at all");
+  const to = (id: string, view: ViewKey) => viewFor(PLACES_DATA.find((p) => p.id === id)!, pos[id], view, views);
+  assert.equal(to("riyadh", "uae"), "gulf", "a list pick outside the zoom brings its pin into view");
+  assert.equal(to("dubai", "europe"), "gulf");
+  assert.equal(to("paris", "gulf"), "europe");
+  assert.equal(to("miami", "europe"), "world");
+  assert.equal(to("abu-dhabi", "uae"), "uae");
+  assert.equal(to("paris", "world"), "europe");
 });

@@ -8,6 +8,7 @@ import { publicUrl } from "@/lib/media";
 import type { Project } from "@/content/projects";
 import { toVideoSpec } from "@/lib/video";
 import { resolveTechCategories } from "@/content/technologies";
+import { resolveClientProjects } from "./links";
 import type { Technology } from "@/content/technologies";
 import type { Person } from "@/content/team";
 import type { LeaderInfo } from "@/content/leaders";
@@ -58,7 +59,7 @@ export function toImageAsset(m: MediaRow): ImageAsset | null {
   };
 }
 
-export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentType>, media: MediaRow[]): SiteContent {
+export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentType>, media: MediaRow[], redirects: { source_path: string; target: string }[] = []): SiteContent {
   const sources = {} as Record<ContentType, "cms" | "static">;
   const byType = {} as Record<ContentType, PublishedRow[]>;
   for (const t of CONTENT_TYPES) {
@@ -79,7 +80,8 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   const sRow = byType.setting.find((x) => x.slug === "site");
   const sd: D = sRow?.data ?? {};
   const techCategories = resolveTechCategories(sd.technology_categories);
-  const catOf = (v: unknown) => { const k = str(v); return k && techCategories.some((c) => c.key === k) ? k : techCategories[0].key; }; // a deleted or unknown category falls back to the first one
+  // A missing, deleted or unknown category is left empty: the technology stays public under "All" and is never filed under another category.
+  const catOf = (v: unknown) => { const k = str(v); return k && techCategories.some((c) => c.key === k) ? k : ""; };
   const mapPlaces: MapPlaceInput[] = [];
   for (const r of recs(sd.map_places)) {
     const name = str(r.name), lon = num(r.longitude), lat = num(r.latitude);
@@ -105,8 +107,11 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     }
   }
 
+  // A client's links are kept only when they reach a published project (directly, or through the redirect a renamed slug leaves behind).
+  const projectSlugs = new Set(projects.map((p) => p.slug));
+  const redirectMap = new Map(redirects.map((r) => [r.source_path, r.target]));
   const clients: Client[] = byType.client.map((r) => ({
-    id: r.slug, name: r.title, relationship: (str(r.data.relationship) as Client["relationship"]) ?? "unconfirmed", logo: str(r.data.logo), projects: strs(r.data.projects),
+    id: r.slug, name: r.title, relationship: (str(r.data.relationship) as Client["relationship"]) ?? "unconfirmed", logo: str(r.data.logo), projects: resolveClientProjects(strs(r.data.projects), projectSlugs, redirectMap),
     attribution: str(r.data.attribution), website: httpsUrl(r.data.website),
   }));
 

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Photo } from "@/components/Photo";
 import { useContent } from "@/components/ContentProvider";
 import { parseVideoUrl, type VideoSpec } from "@/lib/video";
+import { coverFor } from "@/lib/listing";
 import { loadYouTubeApi } from "@/lib/youtubeApi";
 import { usePreview } from "./PreviewProvider";
 import { DriveThumb } from "./DriveThumb";
@@ -19,13 +20,17 @@ import "./video.css";
  * activated; it is removed when the card is left, scrolled away, the tab hides or another card takes over. A YouTube segment loop is done with
  * the player's seek, so a short pause at each restart is normal. Limiting playback to a segment does not limit what the browser downloads.
  * Sound is never enabled here. Sources: YouTube via the official IFrame API (iframe at least 200 px high, never extracted), or a direct video file.
+ *
+ * COVER: one shared decision (coverFor in src/lib/listing.ts, also used by the CMS dashboard): the chosen poster, then the first usable image,
+ * then the video's own thumbnail. When `panel` is given the frame is always drawn at the same height and a branded text panel (real sector and
+ * location, never stripes) sits underneath, so it is what shows when there is no cover or the picture fails to load.
  */
-type Props = { id: string; title: string; video?: VideoSpec; posterImageId?: string; fallback?: ReactNode };
+type Props = { id: string; title: string; video?: VideoSpec; media?: string[]; panel?: { eyebrow?: string; text: string } };
 
 const DWELL_MS = 250;
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function CardMedia({ id, title, video, posterImageId, fallback }: Props) {
+export function CardMedia({ id, title, video, media, panel }: Props) {
   const { imageById } = useContent();
   const { active, activate, deactivate } = usePreview();
   const root = useRef<HTMLDivElement>(null);
@@ -36,7 +41,7 @@ export function CardMedia({ id, title, video, posterImageId, fallback }: Props) 
   const main = video ? parseVideoUrl(video.url) : null;
   const previewFile = video?.previewUrl ? parseVideoUrl(video.previewUrl) : null;
   const source = previewFile?.kind === "file" ? previewFile : main?.kind === "drive" ? null : main; // Drive cannot loop a muted preview: poster only
-  const posterAsset = (video?.poster && imageById(video.poster) ? video.poster : undefined) ?? (posterImageId && imageById(posterImageId) ? posterImageId : undefined);
+  const cover = coverFor({ poster: video?.poster, media, parsed: main }, (x) => !!imageById(x));
 
   // Automatic preview on desktop hover / keyboard focus of the whole card (never for reduced motion, never for touch).
   useEffect(() => {
@@ -60,14 +65,18 @@ export function CardMedia({ id, title, video, posterImageId, fallback }: Props) 
     return () => io.disconnect();
   }, [isActive, id, deactivate]);
 
-  const poster = posterAsset
-    ? <Photo id={posterAsset} className="vc-img" sizes="(max-width: 700px) 100vw, 420px" />
-    : main?.kind === "youtube" ? <YtThumb id={main.id} className="vc-img" /> : main?.kind === "drive" ? <DriveThumb id={main.id} className="vc-img" /> : null;
-  if (!video && !poster) return <>{fallback}</>;
+  const poster = cover.kind === "image"
+    ? <Photo id={cover.id} className="vc-img" sizes="(max-width: 700px) 100vw, 420px" />
+    : cover.kind === "youtube" ? <YtThumb id={cover.id} className="vc-img" /> : cover.kind === "drive" ? <DriveThumb id={cover.id} className="vc-img" /> : null;
+  if (!video && !poster && !panel) return null;
 
   return (
     <div ref={root} className="vc" data-state={isActive ? (playing ? "playing" : "loading") : "idle"} data-video={video && source ? "1" : undefined}>
-      <div className="vc-poster">{poster ?? fallback}</div>
+      {/* Photo marks data-media loaded/failed; a failed picture is hidden so the panel underneath shows instead of a broken image */}
+      <div className="vc-poster" data-media={cover.kind === "image" ? "pending" : undefined} data-cover={cover.kind}>
+        {panel && <div className="vc-fb" aria-hidden="true">{panel.eyebrow && <span>{panel.eyebrow}</span>}<b>{panel.text}</b></div>}
+        {poster}
+      </div>
       {isActive && source && (
         <div className="vc-layer" aria-hidden="true">
           {source.kind === "youtube"

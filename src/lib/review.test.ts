@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { sectorKey, sectorOptions, titleYearConflict, coverFor } from "./listing.ts";
+import { reviewNotes, publishBlocks, projectMediaState } from "./cms/review.ts";
+import { TYPE_DEFS } from "./cms/schema.ts";
+import { resolveClientProjects } from "./content/links.ts";
+
+test("sector spellings that differ only by case or spacing are one filter option", () => {
+  const fixture = ["Sport & Entertainment", "Sport & Entertainment", "Sport &  entertainment ", "Healthcare", "Health care", "", undefined];
+  const opts = sectorOptions(fixture);
+  assert.deepEqual(opts.map((o) => [o.label, o.count]), [["Health care", 1], ["Healthcare", 1], ["Sport & Entertainment", 3]]);
+  const key = opts[2].key;
+  assert.equal(fixture.filter((x) => sectorKey(x) === key).length, 3, "the filter finds all three");
+  assert.notEqual(sectorKey("Sport & Entertainment"), sectorKey("Sport and Entertainment"), "genuinely different text is not merged");
+});
+
+test("a single clear year in the title that differs from Year is reported, nothing else", () => {
+  assert.equal(titleYearConflict("Aldar Wilds 2025", 2020), 2025);
+  assert.equal(titleYearConflict("Aldar Wilds 2025", 2025), null);
+  assert.equal(titleYearConflict("Expo 2020 Dubai at GITEX 2025", 2024), null, "two years: not clear");
+  assert.equal(titleYearConflict("Money 20/20", 2025), null);
+  assert.equal(titleYearConflict("Stand 12025 build", 2024), null);
+  assert.equal(titleYearConflict("Aldar Wilds 2025", undefined), null);
+});
+
+test("card cover: poster, then a usable project image, then the video thumbnail, then none", () => {
+  const has = (id: string) => id !== "private";
+  assert.deepEqual(coverFor({ poster: "p", media: ["m"], parsed: { kind: "youtube", id: "y" } }, has), { kind: "image", id: "p", from: "poster" });
+  assert.deepEqual(coverFor({ poster: "private", media: ["private", "m2"] }, has), { kind: "image", id: "m2", from: "media" });
+  assert.deepEqual(coverFor({ media: ["private"], parsed: { kind: "drive", id: "d" } }, has), { kind: "drive", id: "d" });
+  assert.deepEqual(coverFor({ parsed: { kind: "file" } }, has), { kind: "none" });
+  const st = projectMediaState({ video_url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" });
+  assert.deepEqual([st.photos, st.cover.kind, st.video], [0, "youtube", true], "a video without photos still has a (potential) cover: not 'no media'");
+});
+
+test("review notes: stale and unpublished links, year, sector spelling, map and category", () => {
+  const refs = { project: [{ slug: "f1-f1-etihad-airways-abu-dhabi-grand-prix-2025", title: "F1 Etihad", status: "published" }, { slug: "gitex", title: "GITEX", status: "draft" }] };
+  const client = reviewNotes(TYPE_DEFS.client, { title: "Etihad Airways", data: { projects: ["f1-etihad", "gitex", "f1-f1-etihad-airways-abu-dhabi-grand-prix-2025"] } }, { refs });
+  assert.deepEqual(client.map((n) => [n.field, n.level]), [["projects", "warn"], ["projects", "info"]]);
+  assert.match(client[0].text, /"f1-etihad" does not match any current project/);
+
+  const project = reviewNotes(TYPE_DEFS.project, { title: "Aldar Wilds 2025", data: { year: 2020, sector: "Sport & entertainment", location: "Qatar", media: ["a"] } }, { sectors: ["Sport & Entertainment", "Sport & Entertainment"] });
+  assert.deepEqual(project.map((n) => n.field), ["year", "sector", "location"]);
+  assert.ok(project.every((n) => n.level !== "block"), "none of these stop saving or publishing");
+  assert.match(project[2].text, /only a country.*Doha/);
+  assert.equal(reviewNotes(TYPE_DEFS.project, { title: "X", data: { location: "Atlantis", media: ["a"] } }, {})[0].field, "location");
+
+  const cats = [{ key: "kinetic", label: "Kinetic" }];
+  const tech = (category?: string) => reviewNotes(TYPE_DEFS.technology, { title: "T", data: { category } }, { categories: cats });
+  assert.deepEqual(publishBlocks(tech("kinetic")), {});
+  assert.deepEqual(tech(undefined).map((n) => n.level), ["warn"]);
+  assert.deepEqual(Object.keys(publishBlocks(tech("retired"))), ["category"]);
+});
+
+test("client links resolve only to published projects: exact slug, else one unambiguous redirect; never by name", () => {
+  const published = new Set(["whx", "f1-f1-etihad-airways-abu-dhabi-grand-prix-2025", "b"]);
+  const redirects = new Map([["/work/f1-etihad", "/work/f1-f1-etihad-airways-abu-dhabi-grand-prix-2025"], ["/work/a", "/work/b"], ["/work/gone", "/work/unpublished"], ["/work/out", "https://example.com/x"]]);
+  const r = (slugs: string[]) => resolveClientProjects(slugs, published, redirects);
+  assert.deepEqual(r(["whx"]), ["whx"]);
+  assert.deepEqual(r(["f1-etihad"]), ["f1-f1-etihad-airways-abu-dhabi-grand-prix-2025"]);
+  assert.deepEqual(r(["a", "b"]), ["b"], "no duplicates");
+  assert.deepEqual(r(["gone", "out", "etihad", "f1"]), [], "drafts, external targets and look-alike names are never linked");
+});

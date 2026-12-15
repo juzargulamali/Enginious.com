@@ -1,4 +1,35 @@
-# Handover (Milestone 2): read this first
+# Handover: read the Current state block first
+
+## Current state (updated 15 December 2026)
+| | |
+|---|---|
+| Phase | **Phase 1: repair visitor journeys and project memory.** Built, awaiting owner review. Phases 2 to 6 are backlog only (`docs/BACKLOG.md`). |
+| Branch / PR | `claude/quirky-knuth-ra1tk2`, from `main` at `03a8af6`. One draft PR; not merged. See the PR for the Vercel preview. |
+| Last verified work | P1-01 anchors and capability links, P1-02 map, P1-03 Work filters and Year warning, P1-04 client links, P1-05 card media and dashboard, P1-06 categories and showroom, P1-07 regional enquiry. |
+| Checks run | `npm run typecheck`, `npx eslint src`, `npm test` (49 pass), one production build, `site-fixes-e2e` (94 pass) and `regions-e2e` (34 pass) at desktop and phone-width viewports. |
+| Limitations | All checks ran against the **local stand-ins** (Postgres 16 + `scripts/test/mock-supabase.cjs`), with starter content and test fixtures, in emulated viewports. The hosted database, the real published content, real YouTube/Drive thumbnails (blocked in the sandbox) and real devices were not exercised. No hosted write, migration or publish was made. |
+| Blockers | None for review. The Vercel connector was unreachable from the session; the preview address comes from the PR's deployment status. |
+| Owner | Juzar approves content, preview and release. Open items: `docs/content-todo.md`, section "Phase 1". |
+| Next step | Review the preview with the checklist in the PR, do the CMS repairs listed in `docs/content-todo.md`, then merge. After that: Phase 2 (first unchecked item in `docs/BACKLOG.md`). |
+
+Where things live: `docs/SITE-MAP.md`. How it fits together: `docs/architecture.md`.
+
+## Decisions and things not to repeat
+| Decision | Reason | Evidence |
+|---|---|---|
+| Anchor landings are corrected by observing section sizes, not by timers, tuned pixel offsets or a scroll listener; correction stops at the first visitor input and is skipped for back/forward. | Sections use `content-visibility` with estimated heights, so the first jump is often wrong and any fixed delay or offset only fits one data set. | `components/AnchorSettle.tsx`; `site-fixes-e2e` P1-01. |
+| Map selection is derived by one pure rule on every view or layer change. | Zoom, markers, panel and list had drifted because each was set separately. | `content/mapView.ts`; `lib/mapMatch.test.ts`. |
+| A Location naming only a country is shown as country-level evidence under that country's pin, never as the city. No new country pins were generated. | "Qatar" silently became Doha. Adding pins needs a regenerated basemap (tracked in backlog). | `content/mapMatch.ts` `COUNTRY_TERMS`, `matchLevel`. |
+| Client links resolve only by published slug or by a CMS redirect from the old `/work/<slug>`. Never by name. | A fuzzy match could attribute work to the wrong client. | `lib/content/links.ts`; `lib/review.test.ts`. |
+| An unknown or missing technology category is left empty (listed under All), not filed under the first category. | It silently misfiled technologies. | `lib/content/assemble.ts` `catOf`. |
+| Review notes never block saving a draft; only a `block` note stops publishing, and the server repeats the check. | Editors must be able to keep incomplete drafts. | `lib/cms/review.ts`, `actions/content.ts` `publishItem`. |
+| The enquiry office lives in the address (`?region=`), with no second copy in component state. | Two sources disagreed after a change of office. | `components/EnquiryForm.tsx`; `regions-e2e` P1-07. |
+| The bulk "reviewed import" publish (`cms_publish_reviewed_import`) is a database function and does not run the new category check. | Changing it needs a migration, which Phase 1 does not apply. | Backlog, Phase 2. |
+| No new dependency was added in Phase 1. | Native ResizeObserver, History API and existing helpers covered every repair. | `package.json` diff (test script only). |
+
+---
+
+# Historical: Milestone 2 handover (October 2026). Kept for reference; the status lines below are out of date.
 
 Branch `claude/milestone-2-cms` (from `main` at `ef781a9`, Milestone 1). Not merged. Public domain, DNS and email untouched. Indexing off everywhere.
 

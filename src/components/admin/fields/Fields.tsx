@@ -92,7 +92,7 @@ export function FieldInput(props: FieldProps) {
   switch (field.type) {
     case "text": case "email": case "url": case "date": {
       const type = field.type === "text" ? "text" : field.type === "url" ? "url" : field.type;
-      return <Shell field={field} id={id} error={error}><input id={id} type={type} value={strVal(value)} maxLength={field.max} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} aria-describedby={describedBy} /></Shell>;
+      return <Shell field={field} id={id} error={error}><input id={id} type={type} value={strVal(value)} maxLength={field.max} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} aria-describedby={describedBy} list={field.suggestions?.length ? `${id}-list` : undefined} />{field.suggestions?.length ? <datalist id={`${id}-list`}>{field.suggestions.map((x) => <option key={x} value={x} />)}</datalist> : null}</Shell>;
     }
     case "number":
       return <Shell field={field} id={id} error={error}><input id={id} type="number" value={typeof value === "number" ? value : ""} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))} aria-invalid={!!error} aria-describedby={describedBy} /></Shell>;

@@ -226,7 +226,7 @@ export function ShowroomTeaser() {
       <div className="sr-info" aria-live="polite">
         {EXHIBITS.map((slug, i) => {
           const t = TECHNOLOGIES.find((x) => x.slug === slug)!;
-          const cat = techCategories.find((c) => c.key === t.category) ?? techCategories[0];
+          const cat = techCategories.find((c) => c.key === t.category) ?? { label: "Technology" }; // never borrow another category's name
           return (
             <div key={slug} className="sr-i" hidden={i !== MID}>
               <p className="eyebrow">{cat.label}</p>

@@ -5,11 +5,11 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { MAP } from "@/content/map";
 import { PLACES_DATA, type Place } from "@/content/places";
 import { mapGroup, mapPoint } from "@/content/mapProject";
-import { norm, projectsAt } from "@/content/mapMatch";
+import { matchLevel, norm } from "@/content/mapMatch";
+import { layerOf, selectionFor, viewFor, type Layers, type ViewKey } from "@/content/mapView";
 import { useContent } from "./ContentProvider";
 import { Trace } from "@/components/neon/Trace";
 
-type ViewKey = "world" | "gulf" | "uae" | "europe";
 const VIEWS: { key: ViewKey; label: string }[] = [
   { key: "world", label: "World" },
   { key: "gulf", label: "Gulf" },
@@ -42,17 +42,19 @@ export function PlacesMap() {
       .map((m) => { positions[m.id] = mapPoint(m.lon, m.lat); return { id: m.id, name: m.name, country: m.country, precision: m.precision, project: true, group: mapGroup(m.lon, m.lat) }; });
     const extras: Record<string, string[]> = Object.fromEntries(mapPlaces.map((m) => [m.id, m.aliases ?? []]));
     const all = [...PLACES_DATA, ...extra].map((p) => {
-      const derived = p.project ? projectsAt(p, projects, extras[p.id]) : [];
-      return { ...p, related: [...new Set(derived)] }; // from the published Locations only, so editing a project's Location moves it on the map
+      // From the published Locations only, so editing a project's Location moves it on the map. A Location that names only the country
+      // ("Qatar") is kept as country-level evidence under that country's pin and labelled as such, never shown as the city.
+      const evidence = p.project ? projects.flatMap((x) => { const level = matchLevel(p, x.location, extras[p.id]); return level ? [{ slug: x.slug, level }] : []; }) : [];
+      return { ...p, evidence };
     });
     return { places: all, pos: positions };
   }, [mapPlaces, projects]);
   const OFFICES = places.filter((p) => p.office);
   const PROJECT_PLACES = places.filter((p) => p.project);
   const root = useRef<HTMLDivElement>(null);
-  const [sel, setSel] = useState("dubai");
+  const [sel, setSel] = useState<string | null>("dubai");
   const [view, setView] = useState<ViewKey>("world");
-  const [layers, setLayers] = useState({ offices: true, projects: true });
+  const [layers, setLayers] = useState<Layers>({ offices: true, projects: true });
   const reduced = useReducedMotion();
   const [introStage, setStage] = useState<0 | 1 | 2>(0); // 0 nothing yet, 1 offices, 2 offices + projects
   const stage = reduced ? 2 : introStage;
@@ -76,7 +78,7 @@ export function PlacesMap() {
   const k = Math.min(100 / v.w, 100 / v.h);
   const tx = 50 - (v.x + v.w / 2) * k;
   const ty = 50 - (v.y + v.h / 2) * k;
-  const place = places.find((p) => p.id === sel) ?? places[0];
+  const place = places.find((p) => p.id === sel); // none: the panel shows a neutral overview
   // World view is crowded around the Gulf, so only the selected place is named there (everything is in the list below).
   const showLabel = (p: Place) => p.id === sel || (view === "world" ? p.id === "poland" : true);
 
@@ -85,21 +87,26 @@ export function PlacesMap() {
     return [d, r, [r[0] - 26, r[1] - 26], [pl[0] + 36, r[1] - 26], [pl[0], r[1] - 98], pl];
   }, []);
 
+  // Zoom, markers, details and the pressed list item always describe the same place. Changing the view or a layer keeps the selection
+  // only while its marker is still drawn; picking a place (marker or list) brings its marker into view and switches its layer on.
+  const show = (nextView: ViewKey, nextLayers: Layers) => { setView(nextView); setLayers(nextLayers); setSel(selectionFor(sel, places, pos, MAP.views[nextView], nextLayers)); };
   const pick = (id: string) => {
+    const p = places.find((x) => x.id === id);
+    if (!p) return;
     setSel(id);
-    const p = places.find((x) => x.id === id)!;
-    if (view === "world" && p.group !== "world") setView(p.group === "gulf" ? "gulf" : "europe");
+    setView(viewFor(p, pos[id], view, MAP.views));
+    setLayers((l) => ({ ...l, [layerOf(p)]: true }));
   };
 
   return (
     <div ref={root} className="pm" data-stage={stage} data-offices={layers.offices} data-projects={layers.projects} data-trace-scope>
       <div className="pm-bar">
         <div role="group" aria-label="Map view" className="pm-chips">
-          {VIEWS.map((x) => <button key={x.key} type="button" className="chip" aria-pressed={view === x.key} onClick={() => setView(x.key)}>{x.label}</button>)}
+          {VIEWS.map((x) => <button key={x.key} type="button" className="chip" aria-pressed={view === x.key} onClick={() => show(x.key, layers)}>{x.label}</button>)}
         </div>
         <div role="group" aria-label="Map layers" className="pm-chips">
-          <button type="button" className="chip" aria-pressed={layers.offices} onClick={() => setLayers((l) => ({ ...l, offices: !l.offices }))}><i className="key-o" aria-hidden="true" /> Offices</button>
-          <button type="button" className="chip" aria-pressed={layers.projects} onClick={() => setLayers((l) => ({ ...l, projects: !l.projects }))}><i className="key-p" aria-hidden="true" /> Project locations</button>
+          <button type="button" className="chip" aria-pressed={layers.offices} onClick={() => show(view, { ...layers, offices: !layers.offices })}><i className="key-o" aria-hidden="true" /> Offices</button>
+          <button type="button" className="chip" aria-pressed={layers.projects} onClick={() => show(view, { ...layers, projects: !layers.projects })}><i className="key-p" aria-hidden="true" /> Project locations</button>
         </div>
       </div>
 
@@ -134,11 +141,12 @@ export function PlacesMap() {
           </div>
         </div>
 
+        {place ? (
         <aside className="pm-panel" aria-live="polite" key={place.id}>
           <p className="eyebrow">{place.country}{place.precision === "country" ? " · country level" : ""}</p>
           <h3>{place.name}</h3>
           <div className="pm-badges">
-            {place.office && <span className="bdg bdg-o"><i className="key-o" aria-hidden="true" />{place.office.role === "hq" ? "Office" : "Office"} · {place.office.label}</span>}
+            {place.office && <span className="bdg bdg-o"><i className="key-o" aria-hidden="true" />Office · {place.office.label}</span>}
             {place.project && <span className="bdg bdg-p"><i className="key-p" aria-hidden="true" />Project location</span>}
           </div>
           {place.office?.note && <p className="muted pm-note">{place.office.note}</p>}
@@ -148,17 +156,24 @@ export function PlacesMap() {
           {place.project && (
             <div className="pm-related">
               <p className="eyebrow">Delivered projects</p>
-              {place.related?.length ? (
+              {place.evidence.length ? (
                 <ul>
-                  {place.related.map((s) => { const p = projectBySlug(s); return p ? <li key={s}><Link href={`/work/${p.slug}`}>{p.title}<span>{p.year}</span></Link></li> : null; })}
+                  {place.evidence.map(({ slug, level }) => { const p = projectBySlug(slug); return p ? <li key={slug}><Link href={`/work/${p.slug}`}>{p.title}<span>{level === "country" ? `${place.country} · country level · ` : ""}{p.year}</span></Link></li> : null; })}
                 </ul>
               ) : (
                 <p className="muted">Project details are being added.</p>
               )}
-              {place.relatedNote && place.related?.length ? <p className="muted pm-note">{place.relatedNote}</p> : null}
+              {place.evidence.some((e) => e.level === "country") && <p className="muted pm-note">Projects marked country level are recorded for {place.country} as a whole, not for {place.name} specifically.</p>}
             </div>
           )}
         </aside>
+        ) : (
+        <aside className="pm-panel" aria-live="polite" key="overview" data-overview>
+          <p className="eyebrow">{VIEWS.find((x) => x.key === view)?.label} view</p>
+          <h3>{layers.offices || layers.projects ? "Select a place" : "No layers shown"}</h3>
+          <p className="muted pm-note">{places.length === 0 ? "No locations have been added yet." : layers.offices || layers.projects ? "No office is shown in this view. Choose a marker, or a place from the list below, to see what is there." : "Switch on Offices or Project locations to see places on the map. Every place is also in the list below."}</p>
+        </aside>
+        )}
       </div>
 
       <div className="pm-list">

@@ -54,11 +54,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <div className="adm-grid-2">
         <section className="adm-card" aria-labelledby="missing-h">
-          <h2 id="missing-h">Missing content</h2>
+          <h2 id="missing-h">Missing content and review</h2>
           {missing.length === 0 ? <p className="adm-hint" style={{ marginTop: 8 }}>Nothing flagged. Every checked area has content.</p> : (
             <ul style={{ listStyle: "none", padding: 0, margin: "10px 0 0", display: "grid", gap: 10 }}>
               {missing.map((m) => (
-                <li key={m.label}><Link href={m.href} style={{ textDecoration: "none" }}><b>{m.label}</b><span className="adm-help" style={{ display: "block" }}>{m.detail}</span></Link></li>
+                <li key={m.label} data-missing>
+                  <Link href={m.href} style={{ textDecoration: "none" }}><b>{m.label}</b><span className="adm-help" style={{ display: "block" }}>{m.detail}</span></Link>
+                  {m.records && (
+                    <details style={{ marginTop: 4 }}>
+                      <summary className="adm-help" style={{ cursor: "pointer" }}>Show the {m.records.length === 1 ? "record" : `${m.records.length} records`}</summary>
+                      <ul style={{ margin: "6px 0 0", paddingLeft: "1.1rem", fontSize: "0.86rem" }}>{m.records.map((r) => <li key={r.href}><Link href={r.href}>{r.title}</Link></li>)}</ul>
+                    </details>
+                  )}
+                </li>
               ))}
             </ul>
           )}

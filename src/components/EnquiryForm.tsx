@@ -30,7 +30,6 @@ export function EnquiryForm() {
   const params = useSearchParams();
   const brief = useBrief();
   const { regions: REGIONS, general: GENERAL_CONTACT, techBySlug, imageById, imageForSlot } = useContent();
-  const [picked, setPicked] = useState<RegionKey | null>(null);
   const [projectType, setProjectType] = useState<string>("event");
   const [errors, setErrors] = useState<Errors>({});
   const [state, setState] = useState<State>({ s: "idle" });
@@ -41,7 +40,16 @@ export function EnquiryForm() {
 
   const r = params.get("region");
   const tech = params.get("tech");
-  const region: RegionKey = picked ?? (isRegion(r) ? r : "uae");
+  // The address is the single record of the chosen office: the cards, the "goes to" panel and the submitted region all read it, so a
+  // refresh, a copied link and back/forward always agree with what is shown. Choosing an office adds a history entry and changes only
+  // ?region= (tech, any other parameter and the #hash are kept); the form is not remounted, so what has been typed stays.
+  const region: RegionKey = isRegion(r) ? r : "uae";
+  const chooseRegion = (k: RegionKey) => {
+    if (k === region) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("region", k);
+    window.history.pushState(null, "", url);
+  };
   useEffect(() => {
     if (tech && techBySlug(tech) && !brief.has(tech)) brief.toggle(tech);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -145,7 +153,7 @@ export function EnquiryForm() {
           const asset = (x.cardImage ? imageById(x.cardImage) : undefined) ?? imageForSlot(d.slot);
           return (
             <label key={x.key} className="ct-reg" data-on={region === x.key} data-media={asset ? "pending" : undefined}>
-              <input type="radio" name="region" value={x.key} checked={region === x.key} onChange={() => setPicked(x.key)} className="sr-only" />
+              <input type="radio" name="region" value={x.key} checked={region === x.key} onChange={() => chooseRegion(x.key)} className="sr-only" />
               {asset && <span className="ct-ph" aria-hidden="true"><Photo id={asset.id} sizes="(max-width: 760px) 100vw, 420px" /></span>}
               {region === x.key && <Edge variant="perimeter" duration={9} />}
               <span className="radio" aria-hidden="true" />
