@@ -296,6 +296,24 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
       ok(`P1-01 ${label}: Back does the same for the other anchor`, /#clients$/.test(pg.url()) && !near(cAway) && Math.abs(yBack - yClients) <= 8 && !near(cBack), `left at ${yClients}, restored ${yBack}, clients top ${cBack}`);
       await sleep(1200); ok(`P1-01 ${label}: and it stays there (no late re-alignment)`, Math.abs((await y()) - yBack) <= 2);
       await pg.close(); }
+    // The same with a real click on an existing same-page link (the click-handler path): the hero cue on the homepage and
+    // "Browse the full list" on Technologies. Click, scroll away, Back, scroll, Forward, Back.
+    for (const [path, link, id] of [["/", "a.rh-cue", "capabilities"], ["/technologies", 'a[href="#browse"]', "browse"]]) {
+      const pg = await cx.newPage(); const topOf = () => pg.evaluate((id) => Math.round(document.getElementById(id).getBoundingClientRect().top), id); const y = () => pg.evaluate(() => Math.round(window.scrollY));
+      const near = (t) => t >= 60 && t <= 100; const who = `P1-01 ${label}: ${path} link to #${id}`;
+      await pg.goto(BASE + path, { waitUntil: "load" }); await sleep(1200);
+      const a = pg.locator(link).first();
+      if (!(await a.isVisible())) { console.log(`  SKIP ${who} (link not shown at this width)`); await pg.close(); continue; }
+      await a.click(); await pg.waitForURL(new RegExp("#" + id + "$")); const t0 = await stable(pg, id);
+      ok(`${who}: a real click lands on the target, below the header`, near(t0), `top ${t0}`);
+      await pg.mouse.move(vw / 2, vh / 2); await pg.mouse.wheel(0, 400); await sleep(900); const yAway = await y(); const tAway = await topOf();
+      await pg.goBack(); await sleep(1500); const hashGone = !pg.url().includes("#"); await pg.mouse.wheel(0, 150); await sleep(900); const yFirst = await y();
+      await pg.goForward(); await sleep(1500); const yFwd = await y(); const tFwd = await topOf();
+      ok(`${who}: after scrolling away, Back then Forward restores the scrolled position, not the anchor`, hashGone && new RegExp("#" + id + "$").test(pg.url()) && !near(tAway) && Math.abs(yFwd - yAway) <= 8 && !near(tFwd), `left at ${yAway}, restored ${yFwd}, top ${tFwd}`);
+      await pg.goBack(); await sleep(1500); const yBack = await y();
+      ok(`${who}: Back again restores the position on the entry before the click`, !pg.url().includes("#") && Math.abs(yBack - yFirst) <= 8, `left at ${yFirst}, restored ${yBack}`);
+      await sleep(1200); ok(`${who}: and it stays there`, Math.abs((await y()) - yBack) <= 2);
+      await pg.close(); }
     await pg.goBack(); await pg.waitForURL(/\/europe$/); ok(`P1-01 ${label}: Back returns to the Europe page`, /Europe/i.test(await pg.locator("h1").innerText()));
     await pg.goto(BASE + "/", { waitUntil: "load" });
     const caps = await pg.locator("#capabilities a.pc2").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
