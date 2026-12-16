@@ -133,3 +133,11 @@ Nothing on the hosted CMS was edited, published or migrated by the Phase 3 work.
 - **Testimonials.** Real, approved quotes only; link each to its project.
 - **Regional pages.** Optional: highlighted technologies, industries, photographs, local team, FAQs. Local addresses, phone numbers and staff are still not supplied and are not shown.
 - **FAQs.** Write once; choose the solutions, technologies and regional pages each should appear on.
+
+### Phase 3 final correction pass: owner and website-team actions
+Nothing on the hosted CMS was edited, published or migrated. No migration is needed for this pass.
+- **Client permissions (owner).** For every client that should be public: confirm the permission, tick *Permission to show the name publicly* (and *Logo use approved* if a logo is used), then publish. Content health lists clients that are live without a recorded permission; they stay live until you decide.
+- **Client names on projects (owner).** Content health lists published projects whose *Client (as shown)* text has no approved, published client record behind it, and projects with attribution wording without its approval. Confirm each, or clear the text.
+- **Industries (owner decision; nothing was merged).** Recommended mappings to review in CMS > Industries: *Defense* → another spelling of **Defence & Aviation**; *Real Estate* → another spelling of **Real Estate & Development**. *Sport & Entertainment* and *Sports & Gaming*: decide whether these are one industry or two; if one, choose the public name and record the other as a spelling. Then publish Site settings.
+- **Countries (website team).** For projects that Content health lists as having no clear country (for example a Location that is a venue or a region), choose Countries on the project. Check multi-country projects such as the FIFA Arab Cup Roadshow 2025: its Location is read as five countries; choose Countries explicitly if that is not exactly right.
+- **Project type.** The Work page offers the Project type filter only when published projects carry at least two different types; set it on projects to bring the filter back.

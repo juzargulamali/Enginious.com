@@ -151,6 +151,20 @@ test("Phase 3 fields: few aggregated reminders, never one per optional field", a
   const cl = enrichmentIssues(snap([client("x", { logo: "m1" }), client("y", { logo: "m2", _logo_approved: true, _display_approved: true }), client("z", {})]));
   assert.deepEqual(codes(cl), ["client.display_unrecorded", "client.logo_unrecorded"]);
   assert.match(cl.find((i) => i.code === "client.display_unrecorded")!.what, /^2 published clients/);
+  // Correction pass: grouped reminders, one line per kind, for client credits, industries, countries and filter data.
+  const proj = (id: string, d: Data) => item("project", id, { sector: "Aviation", year: 2025, location: "Dubai, UAE", ...d });
+  const okClient = item("client", "acme", { _display_approved: true });
+  assert.deepEqual(enrichmentIssues(snap([okClient, proj("p1", { client: "acme" }), proj("p2", {})])), [], "a complete project with an approved client raises nothing");
+  const grouped = enrichmentIssues(snap([
+    site({ industries: [{ label: "Defence & Aviation", aliases: "Defense" }] }, { industries: [{ label: "Defence & Aviation", aliases: "Defense" }] }),
+    proj("p1", { client: "Unknown Co", sector: "Defense" }), proj("p2", { client: "Other Co", sector: "Real Estate", client_attribution: "Delivered for X" }),
+    proj("p3", { location: "Middle East roadshow", sector: "" , year: 0 }), proj("p4", { location: "UAE, Qatar, Oman, Bahrain, KSA" }), proj("p5", { location: "somewhere", countries: ["ae"] }),
+  ]));
+  assert.deepEqual(codes(grouped), ["industry.unlisted", "project.attribution_unrecorded", "project.client_unconfirmed", "project.country_unclear", "project.filter_data"]);
+  assert.match(grouped.find((i) => i.code === "project.client_unconfirmed")!.what, /^2 published projects/);
+  assert.match(grouped.find((i) => i.code === "industry.unlisted")!.what, /^2 industry texts .*\(3 projects\)/, "an alias (Defense) is in the list; Real Estate and Aviation are not");
+  assert.match(grouped.find((i) => i.code === "project.country_unclear")!.what, /^1 published project/, "only the ambiguous Location; a multi-country string and chosen countries are understood");
+  assert.ok(grouped.every((i) => i.severity === "recommended" && i.visitorsAffected === false));
   // Unreadable data: says nothing rather than something wrong.
   assert.deepEqual(enrichmentIssues(snap([client("x", {})], { complete: { items: false, published: true, media: true, redirects: true, history: true, adoption: true } })), []);
 });

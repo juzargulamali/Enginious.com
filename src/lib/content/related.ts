@@ -16,8 +16,6 @@ import type { Faq, Solution } from "./types.ts";
 
 const uniq = <T,>(xs: T[]) => [...new Set(xs)];
 const norm = (s: string | undefined) => (s ?? "").trim().toLowerCase();
-/** The country a project was delivered in, read from "City, Country" (the last part). Empty when the location has no comma. */
-export const countryOf = (location: string | undefined): string => { const parts = (location ?? "").split(",").map((x) => x.trim()).filter(Boolean); return parts.length > 1 ? parts[parts.length - 1] : ""; };
 
 /** Projects that used a technology: the projects that list it (authoritative), then any extra the technology names. Newest first within each part. */
 export function projectsForTechnology(tech: Pick<Technology, "slug" | "projects">, projects: readonly Project[]): Project[] {

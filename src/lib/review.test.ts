@@ -114,11 +114,18 @@ test("work filters: read from and written to the address, other parameters kept"
 
 test("work filters: every chosen filter must match; search covers title, client, event, location, sector and technology names", async () => {
   const { matchesWork, featuredFirst, EMPTY_WORK_FILTERS: E } = await import("./listing.ts");
-  const p = { title: "World Defense Show 2026", client: "SAMI", event: "WDS", location: "Riyadh, Saudi Arabia", country: "Saudi Arabia", sector: "Defence &  Aviation", region: "ksa", year: 2026, projectType: "event", technologies: ["triaxis"], techNames: ["TriAxis"] };
+  const p = { title: "World Defense Show 2026", client: "SAMI", event: "WDS", location: "Riyadh, Saudi Arabia", countries: ["sa"], sector: "Defence &  Aviation", region: "ksa", year: 2026, projectType: "event", technologies: ["triaxis"], techNames: ["TriAxis"] };
   assert.equal(matchesWork(p, E), true);
-  assert.equal(matchesWork(p, { ...E, sector: "defence & aviation", region: "ksa", country: "saudi arabia", tech: "triaxis", type: "event", year: "2026" }), true);
-  for (const miss of [{ sector: "healthcare" }, { region: "uae" }, { country: "uae" }, { tech: "dna-xs" }, { type: "permanent" }, { year: "2025" }, { q: "hologram" }]) assert.equal(matchesWork(p, { ...E, ...miss }), false, JSON.stringify(miss));
+  assert.equal(matchesWork(p, { ...E, sector: "defence & aviation", region: "ksa", country: "sa", tech: "triaxis", type: "event", year: "2026" }), true);
+  for (const miss of [{ sector: "healthcare" }, { region: "uae" }, { country: "ae" }, { tech: "dna-xs" }, { type: "permanent" }, { year: "2025" }, { q: "hologram" }]) assert.equal(matchesWork(p, { ...E, ...miss }), false, JSON.stringify(miss));
   for (const q of ["defense", "sami", "RIYADH  triaxis", "aviation", "wds", "Défense"]) assert.equal(matchesWork(p, { ...E, q }), true, q);
   assert.equal(matchesWork(p, { ...E, q: "riyadh hologram" }), false, "every word must match");
+  // A project in several countries matches each of them, and counts for the UAE and Saudi Arabia regions whatever its Region field says.
+  const tour = { title: "Roadshow", location: "UAE, Qatar, Oman, Bahrain, KSA", countries: ["ae", "qa", "om", "bh", "sa"], region: "international", technologies: [] };
+  for (const country of ["ae", "qa", "om", "bh", "sa"]) assert.equal(matchesWork(tour, { ...E, country }), true, country);
+  assert.equal(matchesWork(tour, { ...E, country: "kw" }), false);
+  for (const region of ["uae", "ksa", "international"]) assert.equal(matchesWork(tour, { ...E, region }), true, region);
+  assert.equal(matchesWork(tour, { ...E, region: "europe" }), false);
+  assert.equal(matchesWork(tour, { ...E, q: "bahrain" }), true);
   assert.deepEqual(featuredFirst([{ id: 1 }, { id: 2, featured: true }, { id: 3 }, { id: 4, featured: true }]).map((x) => x.id), [2, 4, 1, 3]);
 });

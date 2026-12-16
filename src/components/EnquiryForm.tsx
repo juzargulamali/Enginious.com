@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Edge } from "@/components/neon/Edge";
 import { BUDGETS, PROJECT_TYPES, type RegionKey } from "@/content/site";
 import { useBrief } from "./BriefProvider";
@@ -26,10 +26,27 @@ const SHARDS: Record<RegionKey, React.ReactNode> = {
   europe: <svg viewBox="0 0 100 120" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M10 110 L40 40 L70 110 Z" /><path d="M50 110 L74 24 L96 110 Z" opacity=".7" /><path d="M40 40 L74 24" opacity=".5" /></svg>,
 };
 
+// Technologies suggested by a reference project that the visitor removed. Kept for the browser session, per project, so a refresh or a
+// re-render never puts a removed suggestion back. (The visitor's own brief selections live in BriefProvider and are not touched.)
+const DISMISS_KEY = (slug: string) => `enginious.ref.dismissed.${slug}`;
+const dismissListeners = new Set<() => void>();
+const dismissMemory = new Map<string, string>();
+const readDismissed = (slug: string): string => {
+  try { return sessionStorage.getItem(DISMISS_KEY(slug)) ?? dismissMemory.get(slug) ?? "[]"; } catch { return dismissMemory.get(slug) ?? "[]"; }
+};
+const writeDismissed = (slug: string, list: string[]) => {
+  const v = JSON.stringify(list);
+  dismissMemory.set(slug, v);
+  try { sessionStorage.setItem(DISMISS_KEY(slug), v); } catch { /* storage unavailable: remembered for this page only */ }
+  dismissListeners.forEach((l) => l());
+};
+const subscribeDismissed = (cb: () => void) => { dismissListeners.add(cb); return () => { dismissListeners.delete(cb); }; };
+const MAX_TECH = 12;
+
 export function EnquiryForm() {
   const params = useSearchParams();
   const brief = useBrief();
-  const { regions: REGIONS, general: GENERAL_CONTACT, techBySlug, imageById, imageForSlot } = useContent();
+  const { regions: REGIONS, general: GENERAL_CONTACT, techBySlug, projectBySlug, imageById, imageForSlot } = useContent();
   const [projectType, setProjectType] = useState<string>("event");
   const [errors, setErrors] = useState<Errors>({});
   const [state, setState] = useState<State>({ s: "idle" });
@@ -55,6 +72,25 @@ export function EnquiryForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tech]);
 
+  // ---- Reference project ("Start a similar project"): ?project=<slug>. Only a PUBLISHED project is recognised (the content context
+  // holds nothing else); an unknown, renamed away or unpublished slug shows nothing and sends nothing. Its technologies are SUGGESTED:
+  // listed with the visitor's own selections, marked as coming from the project, never written into the saved brief, and each can be
+  // removed. Removing the project removes its remaining suggestions and drops ?project= from the address.
+  const projectParam = params.get("project");
+  const refProject = projectParam && /^[a-z0-9-]{1,60}$/.test(projectParam) ? projectBySlug(projectParam) : undefined;
+  const refSlug = refProject?.slug ?? "";
+  const dismissedRaw = useSyncExternalStore(subscribeDismissed, () => (refSlug ? readDismissed(refSlug) : "[]"), () => "[]");
+  const dismissed: string[] = (() => { try { const v = JSON.parse(dismissedRaw); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })();
+  const suggested = refProject ? [...new Set(refProject.technologies)].filter((s) => techBySlug(s) && !brief.items.includes(s) && !dismissed.includes(s)).slice(0, Math.max(0, MAX_TECH - brief.items.length)) : [];
+  const selectedTech = [...brief.items, ...suggested];
+  const removeSuggested = (s: string) => { if (refSlug) writeDismissed(refSlug, [...new Set([...dismissed, s])]); };
+  const removeReference = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("project");
+    window.history.replaceState(null, "", url);
+  };
+  const refCover = refProject ? [refProject.cover, ...(refProject.media ?? [])].find((id): id is string => !!id && !!imageById(id)) : undefined;
+
   const reg = REGIONS[region];
   const email = reg.email ?? GENERAL_CONTACT.email;
   const phone = reg.phone ?? GENERAL_CONTACT.phone;
@@ -65,7 +101,7 @@ export function EnquiryForm() {
     if (state.s === "sending") return;
     const fd = new FormData(e.currentTarget);
     const val = (k: string) => String(fd.get(k) ?? "").trim();
-    const body = { submissionId: (idRef.current ??= crypto.randomUUID()), region, name: val("name"), email: val("email"), company: val("company"), country: val("country"), projectType, eventDate: val("eventDate"), budget: val("budget"), message: val("message"), technologies: brief.items, website: val("website"), sourcePath: window.location.pathname };
+    const body = { submissionId: (idRef.current ??= crypto.randomUUID()), region, name: val("name"), email: val("email"), company: val("company"), country: val("country"), projectType, eventDate: val("eventDate"), budget: val("budget"), message: val("message"), technologies: selectedTech, referenceProject: refSlug || undefined, website: val("website"), sourcePath: window.location.pathname };
     setErrors({});
     setState({ s: "sending" });
     try {
@@ -134,13 +170,15 @@ export function EnquiryForm() {
   const exp = () => (
     <div className="ct-exp">
       <p className="eyebrow">Selected experiences (optional)</p>
-      {brief.items.length === 0 ? (
+      {selectedTech.length === 0 ? (
         <p className="muted" style={{ marginTop: 8, fontSize: "0.92rem" }}>None yet. <Link href="/technologies" className="accent">Explore technologies →</Link></p>
       ) : (
         <ul style={{ display: "flex", gap: 8, flexWrap: "wrap", listStyle: "none", padding: 0, margin: "10px 0 0" }}>
-          {brief.items.map((s) => <li key={s}><button type="button" className="chip" aria-label={`Remove ${techBySlug(s)?.name ?? s} from brief`} onClick={() => brief.remove(s)}>{techBySlug(s)?.name ?? s} ✕</button></li>)}
+          {brief.items.map((s) => <li key={s}><button type="button" className="chip" data-ref-tech={s} data-ref-tech-remove aria-label={`Remove ${techBySlug(s)?.name ?? s} from brief`} onClick={() => brief.remove(s)}>{techBySlug(s)?.name ?? s} ✕</button></li>)}
+          {suggested.map((s) => <li key={s}><button type="button" className="chip ct-sug" data-ref-tech={s} data-suggested="1" data-ref-tech-remove aria-label={`Remove ${techBySlug(s)?.name ?? s} (suggested by ${refProject!.title})`} onClick={() => removeSuggested(s)}>{techBySlug(s)?.name ?? s} <small>from this project</small> ✕</button></li>)}
         </ul>
       )}
+      {suggested.length > 0 && <p className="muted" style={{ marginTop: 8, fontSize: "0.82rem" }}>Technologies marked &ldquo;from this project&rdquo; were used on {refProject!.title}. Remove any that do not fit your plans.</p>}
       {fe("technologies")}
     </div>
   );
@@ -211,6 +249,18 @@ export function EnquiryForm() {
               <p id="files-help" className="muted" style={{ fontSize: "0.82rem" }}>Up to {MAX_FILES} files, 4 MB in total: PDF, JPEG, PNG or WebP. Stored privately; only our team can open them.</p>
               <p id="files-err" className="err" role="alert" style={errors.files ? undefined : { display: "none" }}>{errors.files}</p>
             </div>
+            {refProject && (
+              <div className="ct-ref" data-ref-project={refProject.slug}>
+                {refCover && <span className="ct-ref-ph" aria-hidden="true"><Photo id={refCover} sizes="96px" label={false} /></span>}
+                <div className="ct-ref-tx">
+                  <p className="eyebrow">Reference project</p>
+                  <p className="ct-ref-t"><Link href={`/work/${refProject.slug}`}>{refProject.title}</Link></p>
+                  <p className="muted">{[refProject.location, refProject.year || ""].filter(Boolean).join(" · ")}</p>
+                  <p className="muted ct-ref-n">Sent with your enquiry so the team knows what you have in mind.</p>
+                </div>
+                <button type="button" className="btn ct-ref-x" data-ref-project-remove aria-label={`Remove the reference project ${refProject.title}`} onClick={removeReference}>Remove</button>
+              </div>
+            )}
             <div id="brief">{exp()}</div>
             <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}><label>Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
             <div aria-live="assertive">{state.s === "error" && <p className="err" role="alert">{state.message}</p>}</div>

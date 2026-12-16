@@ -77,3 +77,15 @@ Local stand-ins only (local Postgres 16, mock Supabase, production build, emulat
 | `health-e2e` 97 · `media-e2e` 81 · `regions-e2e` 34 · `admin-e2e` 27 · `cms-fixes-e2e` 26 · `showroom-lifecycle-e2e` 16 · `video-region-e2e` 16 · `showroom-visual-e2e` 3 | all passed (run on the build before three last small changes: chapter spacing CSS, the Solutions anchor offset and two field labels; the suites those touch were rerun above) |
 
 Found and fixed by these runs: a doubled anchor offset on the new Solutions sections; two new field labels that made older label lookups ambiguous; no space between case-study chapters. Not run: `auth-e2e`, `enquiry-e2e`, `admin-visual` (untouched areas). Not verified: hosted data, real browsers other than Chromium, real phones, YouTube playback.
+
+## Phase 3 final correction pass (16 December 2026, local stand-ins only)
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit`, `npx eslint src` | clean |
+| `npm test` (adds `dictionary.test.ts`, `countries.test.ts`; extended schema, health, review, enquiry tests) | 162 pass, 0 fail |
+| Production build | one clean build (a first attempt failed on a transient font download and passed on retry) |
+| `correction-e2e` (new: client permissions on single, bulk and reviewed-import publishing; tag protection with a stale page; bulk tagging leaves other fields byte-identical; country aliases and multi-country projects; industry list; reference project to stored enquiry, inbox and local mail stand-in; technology headings; Work filters, Back/Forward, phone) | 69 pass, 0 fail |
+| `phase3-e2e` 71 · `site-fixes-e2e` 131 · `health-e2e` 97 · `public-e2e` 49 · `enquiry-e2e` 39 · `regions-e2e` 34 · `admin-e2e` 27 | all pass |
+| Not run | `rls.sh` (no SQL changed), media, showroom and video suites (untouched areas); real browsers and devices; anything hosted |
+
+Test fixtures: the starter clients are stand-ins, so `scripts/test/lib-adopt.cjs` records their permissions by local SQL before the reviewed import. No real enquiry or email was sent; the enquiry checks post to the local API and the local mail stand-in.

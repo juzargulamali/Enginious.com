@@ -1,3 +1,4 @@
+import { inRegion } from "@/content/countries";
 import Link from "next/link";
 import "./regions.css";
 import "@/components/neon/neon.css";
@@ -70,7 +71,7 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
   const wanted = REGION_OF[regionKey];
 
   // ---- facts derived from the published projects
-  const regionProjects = wanted ? content.projects.filter((p) => p.region === wanted) : [];
+  const regionProjects = wanted ? content.projects.filter((p) => inRegion(p, wanted)) : [];
   const cities = [...new Set(regionProjects.map((p) => cityOf(p.location)).filter((c) => c && !/multi-location|^UAE$/i.test(c)))];
   const derived: Derived = { cities, count: regionProjects.length };
   const featured = r.projects.map((s) => content.projects.find((p) => p.slug === s)).filter((p): p is Project => !!p);

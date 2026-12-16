@@ -18,7 +18,7 @@ export default function WorkPage() {
       <p className="eyebrow">Work</p>
       <h1 style={{ marginTop: 12, maxWidth: "14ch" }}>Explore our <span className="accent">work.</span></h1>
       <p className="lede" style={{ marginTop: "1.25rem" }}>
-        Delivered projects across the UAE, Saudi Arabia and international events. Only completed work is listed here. Filter by industry, place, technology, project type or year, or search by name.
+        Delivered projects across the UAE, Saudi Arabia and international events. Only completed work is listed here.
       </p>
       <WorkBrowser typeLabels={TYPE_LABELS} />
     </div>

@@ -236,6 +236,8 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   await open("client", cl); await p.getByRole("button", { name: /Save and (publish|update live page)/ }).click(); await sleep(2500);
   ok("a client cannot be published as a direct client without the approval and approved wording", sql(`select data->>'relationship' from content_published where type='client' and slug='${cl}'`) !== "direct");
   ok("internal relationship notes are not in any public page", !(await get("/")).text.includes("INTERNAL-RELATIONSHIP-NOTE"));
+  // Legacy exception (fixture): two live clients whose permission is no longer recorded. They stay live and are reported as one line.
+  sql("update content_items set draft = draft - '_display_approved' where id in (select id from content_items where type='client' order by sort_order, title limit 2)");
   await p.goto(BASE + "/admin/health", { waitUntil: "load" });
   const health = await p.locator("body").innerText();
   ok("Content Health groups missing client approvals into one line (no flood)", (health.match(/no public display permission on record/g) || []).length === 1);

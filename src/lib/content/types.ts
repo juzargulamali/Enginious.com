@@ -83,6 +83,8 @@ export interface SiteContent {
   techCategories: TechCategoryDef[];
   /** Public secondary tags (published Site settings, retired tags left out). */
   techTags: import("@/content/technologies").TechTagDef[];
+  /** The managed industry list (Site settings): key, public name and other spellings. */
+  industries: import("@/lib/cms/dictionary").IndustryDef[];
   mapPlaces: MapPlaceInput[];
   people: Person[];
   leaders: Record<string, LeaderInfo>;

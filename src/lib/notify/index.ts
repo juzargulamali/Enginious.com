@@ -1,5 +1,6 @@
 import "server-only";
 import { appendFile } from "node:fs/promises";
+import { parseReferencePath } from "@/lib/enquiry";
 
 /**
  * Enquiry notification adapter. A notification is an INTERNAL email to staff; visitors are never emailed from here.
@@ -63,15 +64,17 @@ export async function sendNotification(msg: NotifyMessage): Promise<NotifyResult
 
 export interface EnquiryForEmail {
   reference: string; region: string; name: string; email: string; company: string | null; country: string | null;
-  project_type: string | null; event_date: string | null; budget: string | null; message: string; technologies: string[]; attachment_count?: number;
+  project_type: string | null; event_date: string | null; budget: string | null; message: string; technologies: string[]; attachment_count?: number; source_path?: string | null;
 }
 
 /** Plain-text body for staff. The CMS link points at the inbox; the full details are also in the email so no login is needed to triage. */
 export function enquiryEmail(e: EnquiryForEmail, adminUrl: string): NotifyMessage {
+  const ref = parseReferencePath(e.source_path);
   const lines = [
     `New enquiry ${e.reference} (${e.region.toUpperCase()})`, "",
     `Name: ${e.name}`, `Email: ${e.email}`, ...(e.company ? [`Company: ${e.company}`] : []), ...(e.country ? [`Project country: ${e.country}`] : []),
     ...(e.project_type ? [`Type: ${e.project_type}`] : []), ...(e.event_date ? [`Event date: ${e.event_date}`] : []), ...(e.budget ? [`Budget: ${e.budget}`] : []),
+    ...(ref ? [`Reference project: ${ref.title} (/work/${ref.slug})`] : []),
     ...(e.technologies.length ? [`Selected experiences: ${e.technologies.join(", ")}`] : []), ...(e.attachment_count ? [`Attachments: ${e.attachment_count} (open the CMS to view)`] : []), "",
     e.message, "", `Open in the CMS: ${adminUrl}`,
   ];

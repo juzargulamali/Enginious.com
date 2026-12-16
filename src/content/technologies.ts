@@ -14,7 +14,7 @@ export const TECH_CATEGORIES: TechCategoryDef[] = [
   { key: "games", label: "Interactive Digital Games", blurb: "Playable experiences that turn visitors into players." },
 ];
 
-const catSlug = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+export const catSlug = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 
 /** The category list from CMS records (label, optional key, blurb). Empty or invalid input gives the built-in list. */
 export function resolveTechCategories(records: unknown): TechCategoryDef[] {

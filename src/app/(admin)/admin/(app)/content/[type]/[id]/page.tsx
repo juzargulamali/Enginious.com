@@ -11,6 +11,7 @@ import type { RefMap } from "@/components/admin/fields/types";
 import type { ReviewContext } from "@/lib/cms/review";
 import { liveTechCategories, type PublishCheckClient } from "@/lib/cms/publish-check";
 import { sectorOptions } from "@/lib/listing";
+import { industryOf, resolveIndustries } from "@/lib/cms/dictionary";
 import { slugify } from "@/lib/cms/schema";
 import { allRefFields, refIdsOf, showCurrentSlugs, storedSlugs, type TargetLite } from "@/lib/cms/refs";
 import { compareDraftLive, type Comparison } from "@/lib/cms/compare";
@@ -89,8 +90,10 @@ export default async function EditItem({ params, searchParams }: { params: Promi
     review.sectors = ((others ?? []) as { id: string; draft: Record<string, unknown> }[]).filter((r) => r.id !== item.id).map((r) => r.draft?.sector).filter((x): x is string => typeof x === "string");
     const places = (site?.draft as Record<string, unknown> | undefined)?.map_places;
     review.mapPlaces = (Array.isArray(places) ? places as Record<string, unknown>[] : []).filter((r) => typeof r?.name === "string" && r.name).map((r) => ({ id: `cms-${slugify(String(r.name))}`, name: String(r.name), aliases: typeof r.aliases === "string" ? r.aliases.split(",").map((a) => a.trim()).filter(Boolean) : [] }));
-    const suggestions = sectorOptions(review.sectors).map((o) => o.label);
-    fields = fields.map((f) => f.key === "sector" ? { ...f, suggestions, help: suggestions.length ? "Start typing to reuse a sector other projects already use, so the Work filter stays tidy." : f.help } : f);
+    review.industries = resolveIndustries((site?.draft as Record<string, unknown> | undefined)?.industries);
+    const listed = review.industries.map((i) => i.label);
+    const suggestions = [...listed, ...sectorOptions(review.sectors).map((o) => o.label).filter((l) => !industryOf(l, review.industries!))];
+    fields = fields.map((f) => f.key === "sector" ? { ...f, suggestions, help: listed.length ? "Start typing and choose a name from the industry list (CMS > Industries), so the Work filter stays tidy." : suggestions.length ? "Start typing to reuse a sector other projects already use, so the Work filter stays tidy." : f.help } : f);
   }
 
   // Draft versus live, problems on the live copy, and where this record is used: three batched reads, none per record.

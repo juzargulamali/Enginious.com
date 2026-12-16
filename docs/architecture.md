@@ -72,6 +72,13 @@ Link fields use the Phase 2 identity system (`ref_ids`); the database list `cms_
 
 **Categories and tags.** One category per technology (`setting.technology_categories`), any number of tags (`setting.technology_tags`: label, stable key, retired). Records store keys, so a rename never breaks a link. The public site uses the **published** Site settings; the CMS shows the working list and marks what is not public yet.
 
+**Correction pass (December 2026).** Three small pure modules own the new rules, so the public site, the CMS and the tests agree:
+- `lib/cms/dictionary.ts`: integrity of the two managed lists in Site settings (`technology_tags`, `industries`) and industry matching (key, name or listed spelling). Projects keep `sector` as free text; `assemble.ts` shows the list's name when the text matches.
+- `src/content/countries.ts`: country ids, names, aliases; `projectCountries` (structured field first, then an unambiguous Location), `inRegion` (the Region field, or country `ae` / `sa` for the UAE and Saudi Arabia pages and filters).
+- `lib/enquiry.ts` `referencePath` / `parseReferencePath`: the reference project of an enquiry, kept in the existing `source_path` column.
+
+Publishing rules live in `validateForPublish` (`schema.ts`), which every publishing path calls; database functions do not repeat them (see `docs/HANDOVER.md`, known limitations).
+
 ## Integration boundary with Enginious OS (documented only; nothing is built)
 The website stays the publishing system; Marketing & Growth (campaigns, leads pipeline, attribution reporting, social scheduling, competitor monitoring, ROI) lives in Enginious OS. Neither system reads the other's database.
 

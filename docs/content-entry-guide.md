@@ -33,7 +33,7 @@ A simple project needs only: title, summary, year, location, industry, technolog
 
 | Field (group) | Notes |
 |---|---|
-| Industry (sector), Region, Location, Year, Project type (Basics) | These drive the Work page filters. Location is written "City, Country": the country filter reads the part after the last comma. Region is where the project was **delivered** (UAE, Saudi Arabia, Europe, International), not which office sold it. |
+| Industry (sector), Countries, Region, Location, Year, Project type (Basics) | These drive the Work page filters. **Industry:** start typing and choose a name from the industry list (CMS > Industries); a text that is not in the list shows as its own industry. **Countries:** choose every country the project took place in (search by name). If left empty, the Location is read only when it clearly states countries ("Riyadh, Saudi Arabia", "UAE, Qatar, Oman"); otherwise the editor asks you to choose. **Location** stays free text and is shown as written. |
 | Client, Agency or partner credit (Basics) | The partner credit is shown only with its approval box ticked. |
 | Overview, The challenge, The creative concept, The engineering solution, Visitor experience, Enginious scope of delivery, Installation and execution (Story) | One short chapter each. Skip any that does not apply. |
 | Results and impact (text), Verified figures, Evidence (internal) | Each figure needs **Verified** ticked or publishing stops. Write where it came from in the internal evidence note. No estimates. |
@@ -51,11 +51,17 @@ A testimonial appears on a case study when the **Testimonial** record names that
 | Approved attribution wording, Relationship approved (internal) | **Both required** for any relationship other than Not confirmed. |
 | Logo, Logo for dark backgrounds | Only files the client supplied. With no logo the name is shown as text. |
 | Related projects | The one place to connect a client and its projects. |
-| Permission to show the name publicly, Logo use approved (internal) | Tick when the approval is on file. Content health lists published clients without them as a reminder; it does not unpublish anything. |
+| Permission to show the name publicly, Logo use approved (internal) | **Required.** A client cannot be published without the name permission; a client with a logo (either version) also needs logo approval. To publish a name without a logo, leave both logo fields empty. The same applies to bulk publishing and the reviewed import. Clients that were already live stay live and are listed in Content health until the permission is recorded. |
 | Internal relationship notes | How the work really came about. Never public. |
 | Shown first (side panel), Order | Featured clients lead the showcase. |
 
 Existing draft clients stay drafts until someone publishes them one by one.
+
+### Industries (CMS > Industries)
+One list of industry names. The page shows how many projects use each and which texts on projects are in no industry. For each such text choose **Add as an industry** or **Record as another spelling** of an existing one; a suggestion is only a suggestion. Projects are never edited from this page. Rename, reorder or remove in Site settings, group Industries; an industry in use cannot be removed. Publish Site settings to make the list public.
+
+### Tags: what publishing means
+The tag list is part of Site settings. Publishing **Site settings** makes the list (names, new tags, retirements) public. Publishing a **technology** makes that record's own choice of tags public. A visitor sees a tag on a technology only when both are published. A tag in use cannot be deleted (retire it); a retired tag stays on the records that have it but cannot be added to new ones.
 
 ## 4. Testimonials
 

@@ -263,6 +263,16 @@ After migration 2:
 - **Content health** adds four grouped reminders and nothing per optional field.
 - **Indexing** stays disabled; FAQ structured data is emitted only for questions that are visible on the page.
 
+### 14.3 Correction pass: no migration; what changes for people using the CMS
+- **No migration and no environment change.** The correction pass adds optional fields (`project.countries`, `setting.industries`) to the existing JSON and stores an enquiry's reference project in the existing `source_path` column.
+- **Deployment order:** merge the code → nothing to run. The optional Phase 3 migration in 14.1 is unrelated and can be applied before or after.
+- **First publish of a client after deployment** needs the name permission ticked (and logo approval if a logo is filled). Clients already live stay live; Content health lists the ones without a recorded permission.
+- **Industries** (left menu, under Projects): start the list from the texts already in use, then publish Site settings. Until a list exists the site behaves exactly as before.
+- **Publishing Site settings publishes the lists (tags, industries, categories), not the records that use them.** A tag put on a technology is public only when both the technology and the tag list are published.
+- **Verify after deployment:** open `/work?country=KSA` and `/work?country=Saudi%20Arabia` (same projects); open a case study and follow "Start a similar project" (reference block appears; do not send); open Content health (grouped lines, no flood).
+- **Rollback:** revert the merge commit. The new optional fields are ignored by older code; no data needs restoring.
+- **Database-level limitation:** the approval and list rules are application rules. `cms_publish` in SQL does not check them, so never publish by SQL.
+
 ## Field note: Card cover / Video poster (Projects and Technologies)
 - Where: the record's Video group. Stored as `video_poster` (the name is historical; the field does not need a video).
 - What it does: the picture on the listing card (Work, Technologies, regional project lists) and the still shown before the video plays.

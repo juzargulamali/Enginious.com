@@ -1,6 +1,7 @@
 // The content model. Pure data + small helpers (no server-only imports) so the admin editor and the server share it.
 import { parseVideoUrl } from "../video.ts";
 import { cleanRefIds, REF_IDS_KEY } from "./refs.ts";
+import { COUNTRY_OPTIONS } from "../../content/countries.ts";
 // Every content item is a row in public.content_items: title + slug + a `draft` JSON object whose shape is defined here.
 // Keys that start with "_" are internal (approval flags, notes); the database strips them from the public snapshot.
 
@@ -106,9 +107,10 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "_attribution_approved", label: "Attribution approved by the client", type: "boolean", internal: true, group: "Basics", help: "Internal. Not shown publicly." },
       { key: "event", label: "Event or venue", type: "text", max: 160, group: "Basics" },
       { key: "location", label: "Location", type: "text", max: 120, group: "Basics", placeholder: "Dubai, UAE" },
+      { key: "countries", label: "Countries (optional)", type: "multiselect", options: COUNTRY_OPTIONS, group: "Basics", help: "Where the project was delivered. Tick every country for a roadshow or multi-country project: it then appears under each of them on the Work page. Leave empty when the Location already ends with the country (\"Dubai, UAE\") or lists only countries (\"UAE, Qatar, Oman\"): those are read automatically. Location stays the text visitors see." },
       { key: "region", label: "Region", type: "select", options: REGION_OPTS, group: "Basics" },
       { key: "year", label: "Year", type: "number", group: "Basics" },
-      { key: "sector", label: "Industry (sector)", type: "text", max: 80, group: "Basics", recommended: true, help: "The client's industry, for example Healthcare or Automotive. Used by the Industry filter on the Work page. Reuse an existing spelling where one fits." },
+      { key: "sector", label: "Industry (sector)", type: "text", max: 80, group: "Basics", recommended: true, help: "The client's industry, for example Healthcare. Used by the Industry filter on the Work page. Use a name from the industry list (CMS > Industries); another spelling listed there is shown publicly under the list's name." },
       { key: "project_type", label: "Project type", type: "select", options: PROJECT_TYPE_OPTS, group: "Basics", recommended: true, help: "Used by the Project type filter on the Work page and to suggest similar projects and suitable technologies." },
       { key: "partner_attribution", label: "Agency or partner credit (approved wording)", type: "text", max: 200, group: "Basics", placeholder: "In partnership with agency Y", help: "Optional. Shown on the project page only when the approval below is ticked. Leave empty unless the agency or partner has agreed to be named." },
       { key: "_partner_approved", label: "Agency or partner credit approved", type: "boolean", internal: true, group: "Basics", help: "Internal. Required to publish a credit." },
@@ -291,8 +293,8 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "logo_dark", label: "Logo for dark backgrounds (optional)", type: "media", mediaKind: "logo", group: "Logo", help: "Optional. A light or white version supplied by the client. The site is dark, so this version is used when present." },
       { key: "projects", label: "Related projects", type: "refs", refType: "project", group: "Links", help: "The one place to connect a client to its projects. An approved client's name then leads to these projects." },
       { key: "_relationship_approved", label: "Relationship approved", type: "boolean", internal: true, group: "Approvals (internal)", help: "Internal. Required to publish any relationship other than Not confirmed." },
-      { key: "_display_approved", label: "Permission to show the name publicly", type: "boolean", internal: true, group: "Approvals (internal)", help: "Internal record of the permission. Content health lists published clients without it as a recommended check; it does not block publishing." },
-      { key: "_logo_approved", label: "Logo use approved", type: "boolean", internal: true, group: "Approvals (internal)", help: "Internal record that the client approved use of the logo. Content health lists published logos without it as a recommended check." },
+      { key: "_display_approved", label: "Permission to show the name publicly", type: "boolean", internal: true, group: "Approvals (internal)", help: "Required to publish the client. Internal record that the client agreed to be named publicly. Clients published before this rule are listed in Content health until it is ticked; nothing is unpublished automatically." },
+      { key: "_logo_approved", label: "Logo use approved", type: "boolean", internal: true, group: "Approvals (internal)", help: "Required to publish a logo (either version). Internal record that the client approved use of the logo. Without it, remove the logos and the name is shown as text." },
       { key: "_internal_relationship", label: "Internal relationship notes", type: "textarea", internal: true, max: 1000, group: "Approvals (internal)", help: "Internal. How the work actually came about (direct, through which agency, who the end brand was). Never shown publicly and never used to word the public relationship." },
     ],
   },
@@ -388,6 +390,13 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
           { key: "label", label: "Name", type: "text", required: true, max: 40 },
           { key: "key", label: "Key (optional)", type: "text", max: 40 },
           { key: "retired", label: "Retired", type: "boolean" },
+        ] },
+      { key: "industries", label: "Industries", type: "records", group: "Industries",
+        help: "The industry list used by projects and the Work page filter. Each project's Industry text is matched to a row by its name or by one of the other spellings, and the public site shows the row's Name. Rename by changing the Name (the old name is kept as another spelling automatically). Leave Key empty for a new row. A row that projects still use cannot be removed. Usage and unmatched values: CMS > Industries.",
+        fields: [
+          { key: "label", label: "Name", type: "text", required: true, max: 60 },
+          { key: "key", label: "Key (optional)", type: "text", max: 40 },
+          { key: "aliases", label: "Other spellings (separated by commas)", type: "text", max: 300, placeholder: "Defense, Defense & Aviation" },
         ] },
       { key: "map_places", label: "Extra map locations", type: "records", group: "Map",
         help: "Add a place to the homepage map, for example a new project city. Give its name exactly as it appears in the project's Location (the map lists every project whose Location mentions the name), then its latitude and longitude from any map service (in Google Maps, right-click the place and click the numbers). The built-in places stay as they are. The map covers longitudes -128 to 128 and latitudes -36 to 62.",
@@ -550,7 +559,7 @@ export function cleanData(def: TypeDef, raw: unknown): { data: Data; errors: Fie
   const refIds = cleanRefIds(def, data, src[REF_IDS_KEY]);
   if (refIds) data[REF_IDS_KEY] = refIds;
   if (def.type === "setting") {
-    for (const key of ["technology_tags", "technology_categories"] as const) {
+    for (const key of ["technology_tags", "technology_categories", "industries"] as const) {
       const seen = new Map<string, number>();
       ((data[key] as Data[] | undefined) ?? []).forEach((r, i) => {
         const label = typeof r.label === "string" ? r.label.trim() : "";
@@ -591,6 +600,11 @@ export function validateForPublish(def: TypeDef, title: string, data: Data): Fie
   if (def.type === "client" && (CONFIRMED_RELATIONSHIPS as readonly string[]).includes(String(data.relationship ?? ""))) {
     if (data._relationship_approved !== true) errors._relationship_approved = "Approve the relationship before publishing it.";
     if (isEmpty(data.attribution)) errors.attribution = "Approved attribution wording is required.";
+  }
+  // A client is public by being published: its name needs permission, and so does either logo. A name-only client needs no logo approval.
+  if (def.type === "client") {
+    if (data._display_approved !== true) errors._display_approved = "Confirm the permission to show this client's name publicly (Approvals) before publishing. Without permission, leave the client as a draft.";
+    if ((!isEmpty(data.logo) || !isEmpty(data.logo_dark)) && data._logo_approved !== true) errors._logo_approved = "Tick \"Logo use approved\" before publishing a logo, or remove the logo (and the dark-background logo) to publish the name as text.";
   }
   if (def.type === "role" && isEmpty(data.apply_url) && isEmpty(data.apply_email)) errors.apply_url = "Add an application link or an application email.";
   return errors;

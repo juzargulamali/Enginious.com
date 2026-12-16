@@ -6,6 +6,7 @@ import { supabaseUser } from "@/lib/supabase/server";
 import { dateTime } from "@/lib/cms/format";
 import { EnquiryPanel } from "@/components/admin/EnquiryPanel";
 import { notificationStatus } from "@/lib/notify";
+import { parseReferencePath } from "@/lib/enquiry";
 
 export const metadata: Metadata = { title: "Enquiry" };
 
@@ -18,6 +19,7 @@ export default async function EnquiryDetail({ params }: { params: Promise<{ id: 
   if (!sb || !/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { data: e } = await sb.from("enquiries").select("*").eq("id", id).maybeSingle();
   if (!e) notFound();
+  const ref = parseReferencePath(e.source_path);
   const [{ data: notes }, { data: atts }] = await Promise.all([
     sb.from("enquiry_notes").select("id,body,author_email,created_at").eq("enquiry_id", id).order("created_at", { ascending: true }),
     sb.from("enquiry_attachments").select("id,original_name,mime,bytes,created_at").eq("enquiry_id", id).order("created_at", { ascending: true }),
@@ -48,6 +50,7 @@ export default async function EnquiryDetail({ params }: { params: Promise<{ id: 
               {e.project_type && <><dt>Type</dt><dd>{LABEL[e.project_type] ?? e.project_type}</dd></>}
               {e.event_date && <><dt>Event date</dt><dd>{e.event_date}</dd></>}
               {e.budget && <><dt>Budget</dt><dd>{e.budget}</dd></>}
+              {ref && <><dt>Reference project</dt><dd data-enquiry-ref={ref.slug}><a href={`/work/${ref.slug}`} target="_blank" rel="noopener">{ref.title}</a> <span className="adm-muted">(the case study the visitor started from; the link follows a later rename and shows nothing if the project is no longer public)</span></dd></>}
               <dt>Selected experiences</dt><dd>{e.technologies?.length ? e.technologies.join(", ") : "None"}</dd>
               {e.source_path && <><dt>Sent from</dt><dd className="adm-mono">{e.source_path}</dd></>}
             </dl>

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import type { Region3 } from "@/content/projects";
-import { countryOf } from "@/lib/content/related";
+import { countryId, countryName, inRegion } from "@/content/countries";
+import { industryOf } from "@/lib/cms/dictionary";
 import { EMPTY_WORK_FILTERS, featuredFirst, matchesWork, readWorkFilters, sectorKey, sectorOptions, writeWorkFilters, type WorkFilters, type WorkParam } from "@/lib/listing";
 import { useContent } from "./ContentProvider";
 import { PreviewProvider } from "./video/PreviewProvider";
@@ -29,17 +30,18 @@ function AddressWatch() {
 }
 
 /**
- * The Work listing with its filters: industry, region, country, technology, project type, year and a text search.
+ * The Work listing with its filters: region (chips), then one compact row: search, industry, country, technology, project type and year.
+ * A project in several countries is listed once and matches each of its countries; UAE and Saudi Arabia also count for their region.
  * Only values that exist in the published projects are offered, and a filter with fewer than two values is not shown at all.
  * The filters live in the query string (q, sector, region, country, tech, type, year), so a view can be shared and Back/Forward work.
  */
 export function WorkBrowser({ typeLabels = {} }: { /** Project type value -> label (from the CMS schema, passed by the server page). */ typeLabels?: Record<string, string> }) {
-  const { projects: PROJECTS, techBySlug } = useContent();
+  const { projects: PROJECTS, techBySlug, industries } = useContent();
   const search = useSyncExternalStore(subscribe, readSearch, noSearch);
   const uid = useId();
   const [open, setOpen] = useState(false);
 
-  const rows = useMemo(() => featuredFirst(PROJECTS).map((p) => ({ p, facets: { ...p, country: countryOf(p.location), techNames: p.technologies.map((s) => techBySlug(s)?.name ?? "").filter(Boolean) } })), [PROJECTS, techBySlug]);
+  const rows = useMemo(() => featuredFirst(PROJECTS).map((p) => ({ p, facets: { ...p, techNames: p.technologies.map((s) => techBySlug(s)?.name ?? "").filter(Boolean) } })), [PROJECTS, techBySlug]);
 
   // Options come from the published projects only. Fewer than two values: the filter is not offered.
   const options = useMemo(() => {
@@ -49,8 +51,8 @@ export function WorkBrowser({ typeLabels = {} }: { /** Project type value -> lab
     const years = [...new Set(PROJECTS.map((p) => p.year).filter((y) => y > 0))].sort((a, b) => b - a);
     return {
       sector: atLeastTwo(sectorOptions(PROJECTS.map((p) => p.sector))),
-      region: atLeastTwo((Object.keys(REGION_LABEL) as Region3[]).filter((r) => PROJECTS.some((p) => p.region === r)).map((r) => ({ key: r, label: REGION_LABEL[r] }))),
-      country: atLeastTwo(sectorOptions(PROJECTS.map((p) => countryOf(p.location)))),
+      region: atLeastTwo((Object.keys(REGION_LABEL) as Region3[]).filter((r) => PROJECTS.some((p) => inRegion(p, r))).map((r) => ({ key: r, label: REGION_LABEL[r] }))),
+      country: atLeastTwo([...new Set(PROJECTS.flatMap((p) => p.countries ?? []))].map((id) => ({ key: id, label: countryName(id) })).sort((a, b) => a.label.localeCompare(b.label))),
       tech: atLeastTwo([...used].map((s) => techBySlug(s)).filter((t): t is NonNullable<typeof t> => !!t).map((t) => ({ key: t.slug, label: t.name })).sort((a, b) => a.label.localeCompare(b.label))),
       type: atLeastTwo([...Object.keys(typeLabels).filter((t) => types.has(t)), ...[...types].filter((t) => !(t in typeLabels))].map((t) => ({ key: t, label: typeLabels[t] ?? t }))),
       year: atLeastTwo(years.map((y) => ({ key: String(y), label: String(y) }))),
@@ -61,9 +63,10 @@ export function WorkBrowser({ typeLabels = {} }: { /** Project type value -> lab
   const f = useMemo(() => {
     const raw = readWorkFilters(search);
     const out: WorkFilters = { ...EMPTY_WORK_FILTERS, q: raw.q };
-    for (const k of ["sector", "region", "country", "tech", "type", "year"] as const) { const v = k === "sector" || k === "country" ? sectorKey(raw[k]) : raw[k]; if (options[k].some((o) => o.key === v)) out[k] = v; }
+    for (const k of ["sector", "region", "country", "tech", "type", "year"] as const) { // Older links keep working: a country by any known name ("KSA", "United Arab Emirates"), an industry by an earlier name or spelling.
+      const v = k === "country" ? countryId(raw[k]) || raw[k] : k === "sector" ? sectorKey(industryOf(raw[k], industries)?.label ?? raw[k]) : raw[k]; if (options[k].some((o) => o.key === v)) out[k] = v; }
     return out;
-  }, [search, options]);
+  }, [search, options, industries]);
 
   // The search box keeps its own text while typing (the address holds the trimmed value) and follows the address on Back/Forward.
   const [text, setText] = useState("");
@@ -84,7 +87,7 @@ export function WorkBrowser({ typeLabels = {} }: { /** Project type value -> lab
   const list = rows.filter((r) => matchesWork(r.facets, f)).map((r) => r.p);
   const labelOf = (k: Exclude<WorkParam, "q">, v: string) => options[k].find((o) => o.key === v)?.label ?? v;
   const active = (["q", "sector", "region", "country", "tech", "type", "year"] as const).filter((k) => f[k]).map((k) => ({ k, text: k === "q" ? `“${f.q}”` : labelOf(k, f[k]) }));
-  const selects = (["country", "tech", "type", "year"] as const).filter((k) => options[k].length > 0);
+  const selects = (["sector", "country", "tech", "type", "year"] as const).filter((k) => options[k].length > 0);
   const inSelects = selects.filter((k) => f[k]).length;
 
   return (
@@ -98,13 +101,7 @@ export function WorkBrowser({ typeLabels = {} }: { /** Project type value -> lab
             {options.region.map((r) => <button key={r.key} type="button" className="chip" aria-pressed={f.region === r.key} data-value={r.key} onClick={() => set("region", r.key)}>{r.label}</button>)}
           </div>
         )}
-        {options.sector.length > 0 && (
-          <div role="group" aria-label="Filter by sector" className="wk-chips" data-work-filter="sector">
-            <button type="button" className="chip" aria-pressed={!f.sector} data-value="" onClick={() => set("sector", "")}>All sectors</button>
-            {options.sector.map((s) => <button key={s.key} type="button" className="chip" aria-pressed={f.sector === s.key} data-value={s.key} onClick={() => set("sector", s.key)}>{s.label}</button>)}
-          </div>
-        )}
-        <div className="wk-bar">
+        <div className="wk-bar" data-selects={selects.length}>
           <div className="wk-search">
             <label className="wk-label" htmlFor={`${uid}-q`}>Search projects</label>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -113,13 +110,13 @@ export function WorkBrowser({ typeLabels = {} }: { /** Project type value -> lab
           </div>
           {selects.length > 0 && (
             <div>
-              <button type="button" className="chip wk-more-btn" aria-expanded={open} aria-controls={`${uid}-more`} onClick={() => setOpen((o) => !o)}>More filters{inSelects > 0 ? ` (${inSelects})` : ""} <span aria-hidden="true">{open ? "−" : "+"}</span></button>
+              <button type="button" className="chip wk-more-btn" aria-expanded={open} aria-controls={`${uid}-more`} onClick={() => setOpen((o) => !o)}>Filters{inSelects > 0 ? ` (${inSelects})` : ""} <span aria-hidden="true">{open ? "−" : "+"}</span></button>
               <div id={`${uid}-more`} className="wk-selects" data-open={open ? "1" : "0"}>
                 {selects.map((k) => (
                   <div key={k}>
                     <label className="wk-label" htmlFor={`${uid}-${k}`}>{FILTER_LABEL[k]}</label>
                     <select id={`${uid}-${k}`} className="select" data-work-filter={k} data-on={f[k] ? "1" : "0"} value={f[k]} onChange={(e) => set(k, e.target.value)}>
-                      <option value="">{k === "country" ? "All countries" : k === "tech" ? "All technologies" : k === "type" ? "All project types" : "All years"}</option>
+                      <option value="">{k === "sector" ? "All industries" : k === "country" ? "All countries" : k === "tech" ? "All technologies" : k === "type" ? "All project types" : "All years"}</option>
                       {options[k].map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
                     </select>
                   </div>
@@ -138,7 +135,7 @@ export function WorkBrowser({ typeLabels = {} }: { /** Project type value -> lab
         )}
       </div>
       )}
-      <p className="muted" role="status" style={{ marginBottom: 16 }} data-work-count>{list.length} project{list.length === 1 ? "" : "s"}</p>
+      <p className="muted wk-count" role="status" data-work-count>{list.length} project{list.length === 1 ? "" : "s"}{active.length > 0 && PROJECTS.length > 0 ? ` of ${PROJECTS.length}` : ""}</p>
       {list.length === 0 && (
         <div className="panel" style={{ padding: "clamp(20px, 3vw, 32px)", display: "grid", gap: 12, justifyItems: "start" }} data-empty data-work-empty>
           <h2 style={{ fontSize: "1.3rem" }}>{PROJECTS.length === 0 ? "Projects are being added." : "No projects match these filters."}</h2>

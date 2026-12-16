@@ -378,9 +378,9 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
 
     // P1-03 and P1-05 Work
     await pg.goto(BASE + "/work", { waitUntil: "load" }); await sleep(1200);
-    const chips = await pg.getByRole("group", { name: "Filter by sector" }).locator(".chip").allInnerTexts();
+    const chips = await pg.$$eval("select[data-work-filter='sector'] option", (o) => o.map((x) => x.textContent)); // industries are a dropdown since the Phase 3 correction pass
     ok(`P1-03 ${label}: three projects whose sector differs only by case and spacing share one filter`, chips.filter((c) => /^probe\s+sector$/i.test(c)).length === 1 && chips.includes("Probe Sector"), chips.join("|"));
-    await pg.getByRole("group", { name: "Filter by sector" }).getByRole("button", { name: "Probe Sector", exact: true }).click(); await sleep(300);
+    await pg.selectOption("select[data-work-filter='sector']", { label: "Probe Sector" }, { force: true }); await sleep(300);
     ok(`P1-03 ${label}: choosing it lists all three`, (await pg.locator(".tech-grid > li").count()) === 3 && /^3 projects/.test(await pg.locator('p[role="status"]').innerText()) && (await pg.locator(".tech-grid > li h3").allInnerTexts()).every((t) => /^Sector Probe [ABC]$/.test(t)));
     await pg.getByRole("group", { name: "Filter by region" }).getByRole("button", { name: "UAE", exact: true }).click(); await sleep(300);
     ok(`P1-03 ${label}: a combination with no projects explains itself and offers a reset`, (await pg.locator(".tech-grid > li").count()) === 0 && /No projects match these filters/.test(await pg.locator("[data-empty]").innerText()));

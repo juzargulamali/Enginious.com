@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { makeReference, parseEnquiry } from "@/lib/enquiry";
+import { makeReference, parseEnquiry, referencePath } from "@/lib/enquiry";
+import { getContent } from "@/lib/content/load";
 import { checkLimits, clientIp } from "@/lib/rate-limit";
 import { notifyEnquiry } from "@/lib/enquiry-notify";
 
@@ -47,9 +48,22 @@ export async function POST(request: Request) {
   ]);
   if (limited) return json({ error: "rate_limited" }, 429, { "Retry-After": String(limited.retryAfter) });
 
-  const sourcePath = typeof (raw as { sourcePath?: unknown }).sourcePath === "string"
+  let sourcePath = typeof (raw as { sourcePath?: unknown }).sourcePath === "string"
     ? (raw as { sourcePath: string }).sourcePath.slice(0, 200)
     : null;
+
+  // Identities are checked against PUBLISHED content. A reference project that is not public (draft, archived, deleted, mistyped) is
+  // dropped without an error, and technologies that are not public are left out; the enquiry itself is never refused for this.
+  // If the content cannot be read, the technologies are kept as sent (shape-checked) and no reference project is recorded.
+  let technologies = v.technologies;
+  try {
+    const content = await getContent();
+    if (content.technologies.length) technologies = technologies.filter((s) => content.technologies.some((t) => t.slug === s));
+    const ref = v.referenceProject ? content.projects.find((p) => p.slug === v.referenceProject) : undefined;
+    if (ref) sourcePath = referencePath(ref.slug, ref.title);
+  } catch {
+    /* content unavailable: store the enquiry without the reference */
+  }
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const reference = makeReference((n) => crypto.getRandomValues(new Uint8Array(n)));
@@ -65,7 +79,7 @@ export async function POST(request: Request) {
       event_date: v.eventDate,
       budget: v.budget,
       message: v.message,
-      technologies: v.technologies,
+      technologies,
       source_path: sourcePath,
     }).select("id").single();
 

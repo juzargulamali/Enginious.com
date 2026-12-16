@@ -1,3 +1,4 @@
+import { countryName, inRegion } from "../content/countries.ts";
 // Small pure rules shared by the public listings and the CMS, so both sides agree. No imports: unit tests run this file directly.
 
 /** One comparison key for a sector: surrounding space, repeated space and letter case are ignored. "&" and "and" stay different on purpose. */
@@ -78,19 +79,19 @@ export function writeWorkFilters(search: string, f: WorkFilters): string {
   return s ? `?${s}` : "";
 }
 
-export interface WorkFacets { title: string; client?: string; event?: string; location?: string; sector?: string; region?: string; year?: number; projectType?: string; technologies: string[]; /** Derived by the caller: country from the location, names of the technologies. */ country?: string; techNames?: string[] }
+export interface WorkFacets { title: string; client?: string; event?: string; location?: string; sector?: string; region?: string; year?: number; projectType?: string; technologies: string[]; /** Country ids of the project (a project can be in several). */ countries?: readonly string[]; /** Derived by the caller: names of the technologies. */ techNames?: string[] }
 
 /** Whether a project passes every chosen filter. Every word of the search must appear in the title, client, event, location, sector or a technology name. */
 export function matchesWork(p: WorkFacets, f: WorkFilters): boolean {
   if (f.sector && sectorKey(p.sector) !== f.sector) return false;
-  if (f.region && p.region !== f.region) return false;
-  if (f.country && sectorKey(p.country) !== f.country) return false;
+  if (f.region && !inRegion(p, f.region)) return false;
+  if (f.country && !p.countries?.includes(f.country)) return false;
   if (f.tech && !p.technologies.includes(f.tech)) return false;
   if (f.type && p.projectType !== f.type) return false;
   if (f.year && String(p.year ?? "") !== f.year) return false;
   const words = foldText(f.q).split(" ").filter(Boolean);
   if (words.length === 0) return true;
-  const hay = ` ${foldText([p.title, p.client, p.event, p.location, p.sector, ...(p.techNames ?? [])].join(" "))}`;
+  const hay = ` ${foldText([p.title, p.client, p.event, p.location, p.sector, ...(p.countries ?? []).map(countryName), ...(p.techNames ?? [])].join(" "))}`;
   return words.every((w) => hay.includes(` ${w}`) || (w.length > 2 && hay.includes(w)));
 }
 

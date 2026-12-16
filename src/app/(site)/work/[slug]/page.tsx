@@ -196,8 +196,8 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
 
       <section className="panel pj-cta" aria-labelledby="pj-cta" data-project-section="cta">
         <h2 id="pj-cta" style={{ fontSize: "1.6rem" }}>Start a similar project</h2>
-        <p className="muted" style={{ margin: "10px 0 18px", maxWidth: "60ch" }}>{techs[0] ? `Tell us about your event or space. ${techs[0].name} is added to your brief to start the conversation, and you can change it on the next page.` : "Tell us about your event or space and the team will come back with ideas, feasibility and a budget range."}</p>
-        <Link href={techs[0] ? `/contact?tech=${techs[0].slug}` : "/contact"} className="btn btn-primary" data-project-cta>Start a similar project →</Link>
+        <p className="muted" style={{ margin: "10px 0 18px", maxWidth: "60ch" }}>{techs.length ? `Tell us about your event or space. This project and ${techs.length === 1 ? "its technology" : "its technologies"} are added to your enquiry as a starting point, and you can change them on the next page.` : "Tell us about your event or space. This project is added to your enquiry as a reference, and you can remove it on the next page."}</p>
+        <Link href={`/contact?project=${p.slug}`} className="btn btn-primary" data-project-cta>Start a similar project →</Link>
       </section>
     </div>
   );
@@ -212,7 +212,7 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
 
       <header id="overview" style={{ marginTop: 24 }}>
         <p className="eyebrow">{p.caseStudy ? "Case study · Completed project" : "Completed project"}</p>
-        <h1 style={{ marginTop: 12, maxWidth: "16ch" }}>{p.title}</h1>
+        <h1 className="pj-title" style={{ marginTop: 12, maxWidth: "16ch" }}>{p.title}</h1>
         <p className="lede" style={{ marginTop: 14, maxWidth: "62ch" }}>{p.summary}</p>
         <dl className="facts">
           {p.client && <div><dt>Client</dt><dd>{p.client}</dd></div>}

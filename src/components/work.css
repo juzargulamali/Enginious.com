@@ -1,29 +1,38 @@
 /* Work listing filters and the project (case study) page. Brand colours on the dark theme; nothing here animates layout. */
 
 /* ----- /work filter bar */
-.wk-filters { display: grid; gap: 14px; margin: 2rem 0 1.25rem; }
+.wk-filters { display: grid; gap: 12px; margin: 1.5rem 0 0.9rem; }
 .wk-chips { display: flex; gap: 8px; flex-wrap: wrap; }
-.wk-bar { display: grid; gap: 12px; grid-template-columns: minmax(220px, 1.4fr) 3fr; align-items: end; }
+.wk-chips .chip { min-height: 36px; }
+/* One compact row: search, then the dropdowns. Labels are kept for screen readers and shown small above each control. */
+.wk-bar { display: grid; gap: 10px 12px; grid-template-columns: minmax(200px, 1.2fr) 3.4fr; align-items: end; }
+.wk-bar[data-selects="0"] { grid-template-columns: minmax(200px, 520px); }
 .wk-search { position: relative; }
 .wk-search .input { padding-left: 2.5rem; }
 .wk-search svg { position: absolute; left: 0.85rem; bottom: 15px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
-.wk-label { display: block; margin-bottom: 0.35rem; font-family: var(--font-code), monospace; font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.wk-label { display: block; margin-bottom: 0.3rem; font-family: var(--font-code), monospace; font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .wk-more-btn { display: none; }
-.wk-selects { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-.wk-selects .select { appearance: none; padding-right: 2.2rem; background-image: linear-gradient(45deg, transparent 50%, #27cdd8 50%), linear-gradient(135deg, #27cdd8 50%, transparent 50%); background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%; background-size: 5px 5px; background-repeat: no-repeat; text-overflow: ellipsis; }
+.wk-selects { display: grid; gap: 10px 12px; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
+.wk-selects > div { min-width: 0; }
+.wk-selects .select { width: 100%; appearance: none; padding-right: 2.2rem; background-image: linear-gradient(45deg, transparent 50%, #27cdd8 50%), linear-gradient(135deg, #27cdd8 50%, transparent 50%); background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%; background-size: 5px 5px; background-repeat: no-repeat; text-overflow: ellipsis; }
 .wk-selects .select[data-on="1"] { border-color: var(--brand); }
 .wk-active { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; list-style: none; padding: 0; margin: 0; }
 .wk-active .chip { min-height: 32px; padding: 0 0.75rem; font-size: 0.8rem; border-color: var(--brand-deep); max-width: 100%; }
 .wk-active .chip span[aria-hidden] { color: var(--brand); font-size: 1rem; line-height: 1; }
 .wk-clear { background: none; border: 0; padding: 0.3rem 0.2rem; font: inherit; font-size: 0.85rem; color: var(--brand); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.wk-count { margin: 0 0 14px; font-size: 0.9rem; }
 .wk-filters :is(button, select, input):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (max-width: 900px) { .wk-bar { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
-  .wk-bar { grid-template-columns: 1fr; }
+  /* Phones: region chips scroll sideways inside their own row (the page never does); the dropdowns sit behind one "Filters" button. */
+  .wk-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter, 20px) * -1); padding-inline: var(--gutter, 20px); scroll-padding-inline: var(--gutter, 20px); }
+  .wk-chips::-webkit-scrollbar { display: none; }
+  .wk-chips .chip { flex: none; }
   .wk-more-btn { display: inline-flex; justify-self: start; }
-  .wk-selects { grid-template-columns: 1fr 1fr; }
+  .wk-selects { grid-template-columns: 1fr 1fr; margin-top: 10px; }
   .wk-selects[data-open="0"] { display: none; }
 }
-@media (max-width: 420px) { .wk-selects { grid-template-columns: 1fr; } }
+@media (max-width: 340px) { .wk-selects { grid-template-columns: 1fr; } }
 
 /* ----- /work/[slug] */
 .pj-credit { margin-top: 14px; color: #b9cdd2; font-size: 0.95rem; }
@@ -60,4 +69,10 @@
 
 /* Chapters set their own inner rhythm (--stack), so the space BETWEEN chapters is set here rather than inherited. */
 .pj-sections.stack > * + * { margin-top: clamp(2.6rem, 5vw, 3.8rem); }
-.pj-sections h2 { font-size: clamp(1.5rem, 2.8vw, 2.2rem); }
+.pj-sections h2 { font-size: clamp(1.5rem, 2.8vw, 2.2rem); line-height: 1.15; overflow-wrap: anywhere; }
+/* One gap between a chapter heading and whatever follows it. Lists and grids here reset their own margin (`margin: 0`), which has the same
+   weight as the generic `.stack > * + *` rule and silently won, leaving Scope, Photo gallery and Related projects touching their headings. */
+.pj-sections section > h2 + * { margin-top: 1.1rem; }
+.pj-sections h3 { overflow-wrap: anywhere; }
+.pj-title { overflow-wrap: anywhere; hyphens: auto; }
+.pj-cta .btn { max-width: 100%; }

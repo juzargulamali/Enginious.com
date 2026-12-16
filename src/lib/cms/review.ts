@@ -4,6 +4,8 @@
 import type { ContentType, Data, Field, TypeDef } from "./schema.ts";
 import { TYPE_DEFS } from "./schema.ts";
 import { sectorKey, sectorOptions, titleYearConflict, coverFor } from "../listing.ts";
+import { industryOf, type IndustryDef } from "./dictionary.ts";
+import { countriesFromLocation, countryName } from "../../content/countries.ts";
 import { coverIdOf, parseVideoUrl } from "../video.ts";
 import { PLACES_DATA } from "../../content/places.ts";
 import { matchLevel } from "../../content/mapMatch.ts";
@@ -14,7 +16,7 @@ export interface ReviewContext {
   /** Non-archived items per type, as offered by the link pickers. A type that is absent is not checked. */
   refs?: Partial<Record<ContentType, RefOption[]>>;
   /** Sector text of the OTHER projects. */
-  sectors?: string[];
+  sectors?: string[]; /** The managed industry list (working copy of Site settings). */ industries?: IndustryDef[];
   /** The technology categories in the working copy of Site settings (may include unpublished edits). Guidance only. */
   categories?: { key: string; label: string }[];
   /** The categories the public site uses now (published settings, or the built-in list). This is the list that decides what may go live. */
@@ -62,12 +64,23 @@ export function reviewNotes(def: Pick<TypeDef, "type" | "fields">, item: { title
       const same = sectorOptions(ctx.sectors).find((o) => o.key === sectorKey(sector));
       if (same && same.label !== sector.replace(/\s+/g, " ")) out.push({ field: "sector", level: "info", text: `Other projects spell this sector "${same.label}". The Work filter treats both as one sector and shows that spelling; use it here to keep the list tidy.` });
     }
+    if (sector && ctx.industries?.length) {
+      const hit = industryOf(sector, ctx.industries);
+      if (!hit) out.push({ field: "sector", level: "info", text: `"${sector}" is not in the industry list, so visitors see it as its own industry in the Work filter. Choose a listed industry (${ctx.industries.slice(0, 6).map((i) => i.label).join(", ")}${ctx.industries.length > 6 ? "…" : ""}), or add this one under Industries.` });
+      else if (sectorKey(hit.label) !== sectorKey(sector)) out.push({ field: "sector", level: "info", text: `Visitors see this as "${hit.label}", the name in the industry list. The text here can stay as it is.` });
+    }
     const location = s(d.location);
     if (location) {
       const places = [...PLACES_DATA.filter((p) => p.project).map((p) => ({ id: p.id, name: p.name, aliases: [] as string[] })), ...(ctx.mapPlaces ?? []).map((p) => ({ id: p.id, name: p.name, aliases: p.aliases ?? [] }))];
       const levels = places.map((p) => ({ p, level: matchLevel(p, location, p.aliases) })).filter((x) => x.level);
       if (levels.length === 0) out.push({ field: "location", level: "info", text: "This Location does not name any place on the map, so the project has no map pin. Name a city or country that is on the map, or add the place under Site settings, Extra map locations." });
       else if (levels.every((x) => x.level === "country")) out.push({ field: "location", level: "info", text: `This Location names only a country, so the map lists the project under ${levels.map((x) => x.p.name).join(", ")} marked "country level". Add the city if it is known.` });
+    }
+    const chosen = Array.isArray(d.countries) ? (d.countries as unknown[]).filter((x) => typeof x === "string" && x) : [];
+    if (s(d.location) && chosen.length === 0) {
+      const read = countriesFromLocation(s(d.location));
+      if (read.length === 0) out.push({ field: "countries", level: "info", text: "The Location does not state a country clearly, so this project is not listed under any country in the Work filter. Choose its country or countries here; the Location text stays as written." });
+      else if (read.length > 1) out.push({ field: "countries", level: "info", text: `This project is listed under each country read from the Location: ${read.map(countryName).join(", ")}. If that is not complete or not right, choose the countries here.` });
     }
     const m = projectMediaState(d, ctx.publicImages ? (id) => ctx.publicImages!.includes(id) : undefined);
     if (m.cover.kind === "none") out.push({ field: "video_poster", level: "info", text: "No cover source: no card cover, no usable project photo and no video. The Work card shows the branded text panel instead of a picture." });

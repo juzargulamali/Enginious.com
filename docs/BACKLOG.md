@@ -24,9 +24,11 @@
 - [x] P3-05 CMS: tag manager, bulk tags, foldable groups, readiness summary, multi-select and multi-media pickers, grouped Content health reminders. CSV import assessed and not built (reason in `docs/HANDOVER.md`).
 - [x] P3-06 Targeted checks: unit, database, one production build, `phase3-e2e` and affected suites.
 - [x] P3-07 Docs and `docs/content-entry-guide.md`.
+- [x] **Final correction pass (after independent review of `b2f4628`; same draft PR #11):** C1 client permissions enforced on every publishing path · C2 tag list protected on the server · C3 structured countries and alias-aware country filter · C4 managed industry list and CMS > Industries · C5 reference project and all technologies carried into the enquiry · C6 technology pages without empty headings · C7 compact Work filters · C8 case-study spacing and wrapping · C9 grouped Content health lines · new suite `correction-e2e`.
+- [ ] **Owner:** record name and logo permissions on clients before publishing or re-publishing them; review the recommended industry mappings in `docs/content-todo.md`; choose Countries on projects that Content health lists.
 - [ ] **Owner:** review the draft PR and preview; approve or decline the optional migration `20261218000000_phase3_link_fields.sql` (`docs/cms-setup.md` section 14).
 - [ ] **Owner / website team:** content tasks in `docs/content-todo.md` section "Phase 3" (tags, technology details, case-study chapters, client approvals, split of the experience-centres and permanent-installations record, regional content, the four missing project covers and the one year discrepancy).
-- [ ] Follow-ups found in Phase 3 (not done): portraits on the regional "local team" block; a structured country field for projects (the filter reads the Location text); enquiry prefill from a Solutions offering; real-device checks of the lightbox.
+- [ ] Follow-ups (not done): portraits on the regional "local team" block; enquiry prefill from a Solutions offering; real-device checks of the lightbox; reference project as a column in the enquiry inbox list; enforcing approvals inside the database publish functions (needs a migration; today the application enforces them); an approval gate on a project's client text and attribution wording (today reported by Content health only).
 
 ### Phase 2: CMS workflow and media controls (DEVELOPMENT DONE: merged to `main` via PR #9, `a4b688d`, 16 December 2026. Open items below are hosted actions for the owner, not code.)
 - [x] Bulk reviewed-import publish runs the same publish check as single publish, in the server action (correction pass; no migration).
@@ -53,7 +55,22 @@
 - [ ] Remove the unused `lib/content/links.ts` once nothing refers to it.
 ### Phase 3: approved content
 - [ ] Owner-approved copy, client relationships and attributions, project media, leadership messages (`docs/content-todo.md`).
-### Phase 4: visual storytelling and global presence
+### Phase 4: visual storytelling and global presence (BACKLOG ONLY: not started, nothing implemented)
+**Design objective (owner, 16 December 2026):** a futuristic, premium, interactive experiential technology website that immediately demonstrates its capabilities and international presence.
+- [ ] Visual technology catalogue cards.
+- [ ] Real product photography and transparent assets.
+- [ ] Muted video and motion previews.
+- [ ] Distinct showroom illustrations instead of repetitive generic shapes.
+- [ ] Interactive product demonstrations.
+- [ ] Cinematic project and case-study presentations.
+- [ ] More immersive global presence and regional pages.
+- [ ] Visual project brief builder.
+- [ ] Interactive technology discovery.
+- [ ] Premium transitions and micro-interactions.
+- [ ] Improved visual storytelling.
+- [ ] Performance, accessibility and reduced-motion requirements apply to every item above.
+- **Boundary:** Marketing and Growth remains in Enginious OS. The website CMS keeps technical SEO, GEO, AEO, publishing, content health and integration support. No duplicate marketing system.
+- **Standing constraints:** do not reintroduce the Digital Atrium, oversized platforms, overlapping slabs, tunnel effects or excessive scroll animation; never invent specifications or figures.
 ### Phase 5: Inside the Build, experience finder and brief configurator
 ### Phase 6: regional SEO, launch, and separately approved Arabic / RTL
 

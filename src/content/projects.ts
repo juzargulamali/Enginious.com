@@ -13,7 +13,10 @@ export interface Project {
   location: string;
   region: Region3;
   year: number;
+  /** Industry as shown publicly: the name from the managed industry list when the stored text matches one (by name or other spelling), otherwise the stored text. */
   sector: string;
+  /** Country ids (src/content/countries.ts): the structured field when filled, otherwise what the Location text states unambiguously. */
+  countries?: string[];
   summary: string;
   technologies: string[];
   caseStudy?: boolean;

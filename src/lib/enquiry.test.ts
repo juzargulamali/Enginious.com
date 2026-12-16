@@ -46,3 +46,29 @@ test("reference format", () => {
   const ref = makeReference((n) => new Uint8Array(n).map((_, i) => i * 7));
   assert.match(ref, /^ENQ-[A-Z2-9]{8}$/);
 });
+
+test("reference project: shape-checked, optional, and kept out when malformed", () => {
+  const a = parseEnquiry({ ...good, referenceProject: "whx" });
+  assert.ok(a.ok && !a.honeypot && a.value.referenceProject === "whx");
+  const none = parseEnquiry(good);
+  assert.ok(none.ok && !none.honeypot && none.value.referenceProject === null);
+  const empty = parseEnquiry({ ...good, referenceProject: "" });
+  assert.ok(empty.ok && !empty.honeypot && empty.value.referenceProject === null);
+  for (const bad of ["../etc", "Has Space", 12, "a".repeat(61), ["whx"]]) {
+    const r = parseEnquiry({ ...good, referenceProject: bad });
+    assert.equal(r.ok, false);
+    if (!r.ok) assert.ok(r.errors.referenceProject);
+  }
+});
+
+test("reference project is stored as the source address and read back, whatever the title holds", async () => {
+  const { referencePath, parseReferencePath } = await import("./enquiry.ts");
+  for (const title of ["World Health Expo (WHX)", "Tom & Jerry = 100% #1?", "Poznań: wystawa „Światło”", "  spaced   out  "]) {
+    const path = referencePath("whx-2026", title);
+    assert.ok(path.startsWith("/contact?project=whx-2026&title=") && path.length <= 200 + 400);
+    assert.deepEqual(parseReferencePath(path), { slug: "whx-2026", title: title.replace(/\s+/g, " ").trim() });
+  }
+  assert.equal(referencePath("a", "x".repeat(500)).length < 200, true); // fits the stored column limit used by the route
+  for (const other of [null, undefined, "", "/contact", "/work/whx", "/contact?region=ksa", "/contact?project=Bad Slug", "https://x.test/contact?project=whx"]) assert.equal(parseReferencePath(other), null);
+  assert.deepEqual(parseReferencePath("/contact?project=whx"), { slug: "whx", title: "whx" });
+});

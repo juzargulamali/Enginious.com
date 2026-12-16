@@ -1,7 +1,7 @@
 // Relationships, recommendations and tags. Run: node --import ./scripts/test/alias-hooks.mjs --test src/lib/content/related.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countryOf, faqsFor, projectsForSolution, projectsForTechnology, relatedTechnologies, sameApplicationTechnologies, similarProjects, technologiesForProject, technologiesForSolution, testimonialForProject } from "./related.ts";
+import { faqsFor, projectsForSolution, projectsForTechnology, relatedTechnologies, sameApplicationTechnologies, similarProjects, technologiesForProject, technologiesForSolution, testimonialForProject } from "./related.ts";
 import { assemble } from "./assemble.ts";
 import { publicTechTags, resolveTechTags, techTagCounts, type Technology } from "../../content/technologies.ts";
 import type { Project } from "../../content/projects.ts";
@@ -54,7 +54,6 @@ test("questions and quotes attach from their own record", () => {
   const q = (id: string, o: object) => ({ id, quote: "q", name: "n", role: "r", organisation: "o", published: true, order: 1, ...o });
   assert.equal(testimonialForProject([q("x", { projectSlug: "p", order: 2 }), q("y", { projectSlug: "p", featured: true, order: 5 }), q("s", { projectSlug: "p", sample: true, order: 0 })], "p")?.id, "y");
   assert.equal(testimonialForProject([q("x", { projectSlug: "other" })], "p"), undefined);
-  assert.equal(countryOf("Riyadh, Saudi Arabia"), "Saudi Arabia"); assert.equal(countryOf("Dubai"), "");
 });
 
 test("tags: keys survive a rename, duplicates are dropped, retired and unpublished tags stay off the public site", () => {
@@ -97,7 +96,7 @@ test("editor rules: duplicate tags are refused, unknown tag keys are kept, appro
   assert.ok(validateForPublish(TYPE_DEFS.project, "P", { summary: "s", partner_attribution: "With agency Y" })._partner_approved);
   assert.equal(validateForPublish(TYPE_DEFS.project, "P", { summary: "s", partner_attribution: "With agency Y", _partner_approved: true })._partner_approved, undefined);
   assert.ok(validateForPublish(TYPE_DEFS.client, "C", { relationship: "end_brand" })._relationship_approved);
-  assert.deepEqual(validateForPublish(TYPE_DEFS.client, "C", { relationship: "unconfirmed" }), {});
+  assert.deepEqual(validateForPublish(TYPE_DEFS.client, "C", { relationship: "unconfirmed", _display_approved: true }), {});
   // Nothing new is required to publish: a simple project still needs only its summary.
   assert.deepEqual(validateForPublish(TYPE_DEFS.project, "P", { summary: "s" }), {});
   assert.deepEqual(validateForPublish(TYPE_DEFS.technology, "T", { summary: "s", category: "ai" }), {});

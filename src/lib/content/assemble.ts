@@ -1,3 +1,5 @@
+import { projectCountries } from "@/content/countries";
+import { industryOf, resolveIndustries } from "@/lib/cms/dictionary";
 import "server-only";
 import { seedItems } from "./seed";
 import { CONTENT_TYPES, MARKET_OPTS, PROJECT_TYPE_OPTS, slugify, type ContentType } from "@/lib/cms/schema";
@@ -73,9 +75,15 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   // Links between records resolve by stable id first, then by exact slug, then through a redirect; only to what is public (lib/cms/refs.ts).
   const rel = publicResolver((t) => byType[t], redirects);
 
+  const sRow = byType.setting.find((x) => x.slug === "site");
+  const sd: D = sRow?.data ?? {};
+  // Industries: a project keeps its stored text; the public name is the list's name when the text matches by name or other spelling.
+  const industries = resolveIndustries(sd.industries);
+  const sectorOf = (v: unknown) => { const s = str(v) ?? ""; return industryOf(s, industries)?.label ?? s; };
+
   const projects: Project[] = byType.project.map((r) => ({
     slug: r.slug, title: r.title, client: str(r.data.client) ?? "", event: str(r.data.event) ?? "", location: str(r.data.location) ?? "",
-    region: (str(r.data.region) as Project["region"]) ?? "international", year: num(r.data.year) ?? 0, sector: str(r.data.sector) ?? "",
+    region: (str(r.data.region) as Project["region"]) ?? "international", year: num(r.data.year) ?? 0, sector: sectorOf(r.data.sector), countries: projectCountries(r.data.countries, str(r.data.location)),
     summary: str(r.data.summary) ?? "", technologies: rel.list(r.data, "technologies", "technology"), caseStudy: r.data.case_study === true,
     clientAttribution: str(r.data.client_attribution), challenge: str(r.data.challenge), experience: str(r.data.experience),
     outcomes: recs(r.data.outcomes).filter((o) => o.verified === true && str(o.label) && str(o.value)).map((o) => ({ label: String(o.label), value: String(o.value), source: str(o.source) })),
@@ -88,8 +96,6 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     media: strs(r.data.media).length ? strs(r.data.media) : recs(r.data.gallery).map((g) => str(g.image) ?? "").filter(Boolean), cover: coverIdOf(r.data), video: toVideoSpec(r.data), featured: r.featured, seo: seoOf(r.data),
   }));
 
-  const sRow = byType.setting.find((x) => x.slug === "site");
-  const sd: D = sRow?.data ?? {};
   const techCategories = effectiveTechCategories(initialised.has("setting"), sd);
   // A missing, deleted or unknown category is left empty: the technology stays public under "All" and is never filed under another category.
   const catOf = (v: unknown) => { const k = str(v); return k && techCategories.some((c) => c.key === k) ? k : ""; };
@@ -202,5 +208,5 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   const images: Record<string, ImageAsset> = { ...IMAGES };
   for (const m of media) { if (m.visibility !== "public") continue; const a = toImageAsset(m); if (a) images[m.id] = a; }
 
-  return { sources, projects, technologies, techCategories, techTags, mapPlaces, people, leaders, clients, testimonials, regions, settings, faqs, solutions, articles, roles, company, pageSeo, shortAnswers, videoDates, images, slots };
+  return { sources, projects, technologies, techCategories, techTags, industries, mapPlaces, people, leaders, clients, testimonials, regions, settings, faqs, solutions, articles, roles, company, pageSeo, shortAnswers, videoDates, images, slots };
 }

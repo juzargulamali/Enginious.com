@@ -16,6 +16,8 @@ export interface EnquiryInput {
   eventDate: string | null;
   budget: (typeof BUDGET_VALUES)[number] | null;
   technologies: string[];
+  /** Slug of the case study the visitor started from ("Start a similar project"). Shape-checked here; the route checks it is published. */
+  referenceProject: string | null;
 }
 
 export type FieldErrors = Partial<Record<keyof EnquiryInput | "form", string>>;
@@ -90,6 +92,12 @@ export function parseEnquiry(raw: unknown): ParseResult {
     else technologies = [...new Set(b.technologies as string[])];
   }
 
+  let referenceProject: string | null = null;
+  if (b.referenceProject !== undefined && b.referenceProject !== null && b.referenceProject !== "") {
+    if (typeof b.referenceProject !== "string" || !SLUG.test(b.referenceProject)) errors.referenceProject = "Invalid reference project.";
+    else referenceProject = b.referenceProject;
+  }
+
   if (Object.keys(errors).length) return { ok: false, errors };
 
   return {
@@ -107,6 +115,7 @@ export function parseEnquiry(raw: unknown): ParseResult {
       eventDate,
       budget,
       technologies,
+      referenceProject,
     },
   };
 }
@@ -118,4 +127,25 @@ export function makeReference(random: (n: number) => Uint8Array): string {
   let out = "";
   for (const x of bytes) out += ALPHABET[x % ALPHABET.length];
   return `ENQ-${out}`;
+}
+
+/**
+ * The reference project of an enquiry is kept in the existing `source_path` column (no schema change), as the address the visitor was on:
+ * `/contact?project=<slug>&title=<title>`. The SERVER builds it from the published project, so the title is never visitor-supplied text.
+ * `parseReferencePath` reads it back for the inbox and the staff email; anything else in the column (an ordinary path) yields null.
+ */
+export function referencePath(slug: string, title: string): string {
+  const q = new URLSearchParams({ project: slug, title: title.replace(/\s+/g, " ").trim().slice(0, 100) });
+  return `/contact?${q.toString()}`;
+}
+export function parseReferencePath(sourcePath: string | null | undefined): { slug: string; title: string } | null {
+  if (typeof sourcePath !== "string" || !sourcePath.startsWith("/contact?")) return null;
+  try {
+    const q = new URLSearchParams(sourcePath.slice("/contact?".length));
+    const slug = q.get("project");
+    if (!slug || !SLUG.test(slug)) return null;
+    return { slug, title: (q.get("title") ?? "").trim() || slug };
+  } catch {
+    return null;
+  }
 }
