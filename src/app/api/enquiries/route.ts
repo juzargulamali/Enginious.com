@@ -1,6 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { TECH_COLUMN_MAX, makeReference, overflowPath, parseEnquiry, referencePath, resolveReference } from "@/lib/enquiry";
+import { TECH_COLUMN_MAX, makeReference, parseEnquiry, resolveReference, storedSourcePath } from "@/lib/enquiry";
 import { getContent } from "@/lib/content/load";
 import { checkLimits, clientIp } from "@/lib/rate-limit";
 import { notifyEnquiry } from "@/lib/enquiry-notify";
@@ -48,18 +48,15 @@ export async function POST(request: Request) {
   ]);
   if (limited) return json({ error: "rate_limited" }, 429, { "Retry-After": String(limited.retryAfter) });
 
-  let sourcePath = typeof (raw as { sourcePath?: unknown }).sourcePath === "string"
-    ? (raw as { sourcePath: string }).sourcePath.slice(0, 200)
-    : null;
-
   // Identities are checked against PUBLISHED content. A reference project that is not public (draft, archived, deleted, mistyped) is
   // dropped without an error, and technologies that are not public are left out; the enquiry itself is never refused for this.
   // If the content cannot be read, the technologies are kept as sent (shape-checked) and no reference project is recorded.
   let technologies = v.technologies;
+  let validated = false;
   let ref: { slug: string; title: string; id?: string } | undefined;
   try {
     const content = await getContent();
-    if (content.technologies.length) technologies = technologies.filter((s) => content.technologies.some((t) => t.slug === s));
+    if (content.technologies.length) { technologies = technologies.filter((s) => content.technologies.some((t) => t.slug === s)); validated = true; }
     // The stable id decides when the link carried one (a renamed project is still found; a slug reused by another project is not trusted).
     ref = resolveReference(content.projects, content.projectAliases, v.referenceProject, v.referenceProjectId);
   } catch {
@@ -67,10 +64,12 @@ export async function POST(request: Request) {
   }
   // The column holds twelve (database check, no migration); a longer final selection is kept whole: the rest travels in source_path
   // and the inbox and the staff email read both. The reference project is recorded whatever the technology selection is.
-  const also = technologies.slice(TECH_COLUMN_MAX);
+  // Extra technologies are written to source_path only when they were checked against published content (otherwise the column's twelve stand).
+  const also = validated ? technologies.slice(TECH_COLUMN_MAX) : [];
   technologies = technologies.slice(0, TECH_COLUMN_MAX);
-  if (ref) sourcePath = referencePath(ref.slug, ref.title, { id: ref.id, also });
-  else if (also.length) sourcePath = overflowPath(also);
+  // The submitted sourcePath is untrusted: only its pathname survives, and only when the server has no metadata of its own to record.
+  // Everything the inbox and the email read as reference project or extra technologies is built here from validated published records.
+  const sourcePath = storedSourcePath((raw as { sourcePath?: unknown } | null)?.sourcePath, ref, also);
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const reference = makeReference((n) => crypto.getRandomValues(new Uint8Array(n)));

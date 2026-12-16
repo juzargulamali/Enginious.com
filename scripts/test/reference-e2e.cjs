@@ -138,6 +138,50 @@ const GHE = "global-health-exhibition";
 
   // ===== 7. Identity: renamed, reused, unpublished, missing
   const post = async (extra) => { const r = await fetch(BASE + "/api/enquiries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ submissionId: crypto.randomUUID(), region: "uae", name: "Fixture Visitor", email: `id-${crypto.randomUUID().slice(0, 8)}@client.test`, message: "Fixture enquiry about a similar project.", technologies: ["dna-xs"], website: "", sourcePath: "/contact", ...extra }) }); const j = await r.json(); return { status: r.status, path: r.status === 201 ? sql(`select coalesce(source_path,'') from enquiries where reference='${j.reference}'`) : "" }; };
+  sql("delete from rate_limits"); // fixture: the per-address limit (8 an hour) is not what these sections test
+  // ===== 6b. The submitted sourcePath is untrusted: reference and technology metadata come from the server only
+  {
+    const forged = `/contact?project=${GHE}&id=${gheId}&title=Injected%20title&also=fake-one,fake-two#frag`;
+    const row = (path) => sql(`select id || '|' || array_to_string(technologies, ',') from enquiries where source_path ${path === null ? "is null" : `= '${path}'`} order by created_at desc limit 1`).split("|");
+    const shown = async (id) => { await p.goto(`${BASE}/admin/enquiries/${id}`, { waitUntil: "load" }); return { ref: await p.locator("[data-enquiry-ref]").count(), body: await p.locator("dl.adm-kv").innerText() }; };
+    let q = await post({ sourcePath: forged });
+    let s1 = await shown(row("/contact")[0]);
+    ok("no reference project: forged metadata in sourcePath is discarded, only the pathname is stored", q.status === 201 && q.path === "/contact", q.path);
+    ok("no reference project: the CMS shows no reference and only the one real technology", s1.ref === 0 && /\(1\)/.test(s1.body) && !/Injected|fake-one/i.test(s1.body), s1.body.slice(0, 200));
+    q = await post({ sourcePath: forged, referenceProject: "no-such-project" });
+    ok("rejected reference (unknown slug): nothing from the submitted metadata is kept", q.status === 201 && q.path === "/contact", q.path);
+    q = await post({ sourcePath: forged, referenceProject: GHE, referenceProjectId: crypto.randomUUID() });
+    ok("rejected reference (unknown id): nothing from the submitted metadata is kept", q.status === 201 && q.path === "/contact", q.path);
+    q = await post({ sourcePath: "https://evil.test/contact?project=x" });
+    ok("a sourcePath that is not an internal pathname is not stored at all", q.status === 201 && q.path === "", q.path);
+    q = await post({ sourcePath: forged, referenceProject: GHE, referenceProjectId: gheId });
+    ok("valid reference: the title and id are the server's, not the submitted ones", q.status === 201 && q.path.includes(gheId) && !/Injected|fake-one|frag/.test(q.path) && /title=Global\+Health/.test(q.path), q.path);
+    await sleep(1500);
+    const mails = (await (await fetch(MAIL + "/__sent")).json().catch(() => [])).map((m) => `${m.text || ""}`).join("\n");
+    ok("no staff email carries the injected title or technologies", !/Injected title|fake-one|fake-two/.test(mails));
+
+    sql("delete from rate_limits");
+    // 13 project technologies + two personal ones, one overlapping: 14 unique.
+    const extra = sql(`select slug from content_published where type='technology' and slug not in (${thirteen.map((x) => `'${x}'`).join(",")}) order by sort_order, title limit 1`);
+    const v = await fresh();
+    await v.goto(BASE + "/contact?tech=tri-helix", { waitUntil: "load" }); await sleep(700);
+    await v.goto(BASE + "/contact?tech=" + extra, { waitUntil: "load" }); await sleep(700);
+    await v.goto(`${BASE}/contact?project=${GHE}&pid=${gheId}`, { waitUntil: "load" }); await sleep(1000);
+    ok("14 unique: two personal selections (one also in the project) plus twelve suggestions", (await own(v)).join() === `tri-helix:1,${extra}:1` && (await v.locator("[data-tech-own] small").count()) === 1 && /12 of 12 selected/.test(await count(v)) && (await total(v)) === "14", `${(await own(v)).join()} | ${await count(v)} | ${await total(v)}`);
+    await fill(v, "fourteen@client.test");
+    const ref14 = await send(v);
+    const [, col, path14] = stored(ref14);
+    const expected = [...new Set(["tri-helix", extra, ...thirteen])];
+    const also14 = (new URLSearchParams(path14.replace("/contact?", "")).get("also") || "").split(",");
+    ok("14 unique: stored once each, twelve in the column and two alongside the reference", expected.length === 14 && col.split(",").length === 12 && also14.length === 2 && [...col.split(","), ...also14].sort().join() === [...expected].sort().join(), `${col} | ${path14}`);
+    const s14 = await shown(sql(`select id from enquiries where reference='${ref14}'`));
+    const tech14 = await p.locator("[data-enquiry-tech]").innerText();
+    ok("14 unique: the CMS enquiry shows all fourteen and the reference project", s14.ref === 1 && /\(14\)/.test(s14.body) && expected.every((x) => tech14.includes(x)), tech14.slice(0, 200));
+    await sleep(1500);
+    const m14 = (await (await fetch(MAIL + "/__sent")).json().catch(() => [])).map((m) => `${m.text || ""}`).find((x) => x.includes(ref14)) || "";
+    ok("14 unique: the staff email lists the same fourteen and the reference project", /Selected experiences \(14\)/.test(m14) && expected.every((x) => m14.includes(x)) && /Reference project: .*Global Health/i.test(m14), m14.slice(0, 200));
+  }
+  sql("delete from rate_limits");
   const refOf = (path) => new URLSearchParams(path.replace("/contact?", "")).get("project");
   await open(whxId); await p.fill("#ed-slug", "whx-renamed"); await sleep(600); await publish();
   ok("fixture: WHX was renamed in the CMS", sql(`select slug from content_published where item_id='${whxId}'`) === "whx-renamed");

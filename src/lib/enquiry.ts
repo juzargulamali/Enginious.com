@@ -171,6 +171,21 @@ export function referencePath(slug: string, title: string, extra: { id?: string;
   if (extra.also?.length) q.set("also", extra.also.join(","));
   return `/contact?${q.toString()}`;
 }
+/**
+ * The page an enquiry was sent from, as the visitor's browser reports it: UNTRUSTED. Only a plain internal pathname is kept; anything from
+ * "?" or "#" on is discarded, so no visitor-supplied text can ever be read back as reference-project or technology metadata.
+ */
+export function cleanSourcePath(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const path = value.split(/[?#]/)[0];
+  return path.length <= 200 && /^\/(?!\/)[A-Za-z0-9\-._~/]*$/.test(path) ? path : null;
+}
+/** The stored source_path: the clean pathname when nothing else applies, otherwise server-built metadata from validated published records. */
+export function storedSourcePath(submitted: unknown, ref: { slug: string; title: string; id?: string } | undefined, also: readonly string[]): string | null {
+  if (ref) return referencePath(ref.slug, ref.title, { id: ref.id, also });
+  if (also.length) return overflowPath(also);
+  return cleanSourcePath(submitted);
+}
 /** A technology list longer than the column allows, kept without a reference project: `/contact?also=a,b`. */
 export function overflowPath(also: readonly string[]): string { return `/contact?also=${also.join(",")}`; }
 const alsoOf = (q: URLSearchParams): string[] => (q.get("also") ?? "").split(",").filter((s) => SLUG.test(s));

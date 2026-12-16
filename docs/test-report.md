@@ -102,3 +102,13 @@ Test fixtures: the starter clients are stand-ins, so `scripts/test/lib-adopt.cjs
 | Not run | every other suite and `rls.sh` (untouched areas, no SQL changed); real browsers and devices; anything hosted |
 
 No real enquiry or email was sent: the checks use the local database and the local mail stand-in.
+
+## Source-path correction (16 December 2026, local stand-ins only)
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit`, `npx eslint src` | clean |
+| `npm test` (new case: submitted source path is untrusted) | 164 pass, 0 fail |
+| `reference-e2e` (new section 6b: no reference; unknown slug; unknown id; forged title and technologies ignored; non-internal path not stored; valid project keeps the server's title; 14 unique technologies stored, shown in the CMS and listed in the email) | 56 pass, 0 fail |
+| `enquiry-e2e` | 39 pass, 0 fail (first run 38: "detail view shows the message and the private attachment" failed once, passed unchanged on the rerun) |
+| Not run | all other suites (untouched areas); anything hosted |

@@ -101,3 +101,26 @@ test("reference identity: the id decides; a slug alone is trusted only on eviden
   assert.equal(resolveReference(projects, { gone: "" }, "gone", null), undefined);
   for (const s of ["missing", "", null, undefined, "Bad Slug", "constructor", "__proto__"]) assert.equal(resolveReference(projects, {}, s, null), undefined);
 });
+
+test("source path: the submitted value is untrusted; metadata comes from the server only", async () => {
+  const { cleanSourcePath, storedSourcePath, parseReferencePath, enquiryTechnologies } = await import("./enquiry.ts");
+  assert.equal(cleanSourcePath("/contact"), "/contact");
+  assert.equal(cleanSourcePath("/work/some-project"), "/work/some-project");
+  assert.equal(cleanSourcePath("/contact?project=fake&title=Injected&also=a,b#x"), "/contact", "query and fragment are discarded");
+  assert.equal(cleanSourcePath("/contact#also=a"), "/contact");
+  for (const bad of ["//evil.test/contact", "https://evil.test/contact", "contact", "/con tact", "/contact<script>", "/a\\b", "/" + "a".repeat(200), "", null, undefined, 5, {}]) assert.equal(cleanSourcePath(bad), null, String(bad));
+  // No reference, rejected reference: nothing the visitor sent can be read back as a reference project or as technologies.
+  const forged = "/contact?project=secret-draft&id=11111111-1111-4111-8111-111111111111&title=Injected%20title&also=fake-one,fake-two";
+  const plain = storedSourcePath(forged, undefined, []);
+  assert.equal(plain, "/contact");
+  assert.equal(parseReferencePath(plain), null);
+  assert.deepEqual(enquiryTechnologies(["a"], plain), ["a"]);
+  assert.equal(storedSourcePath("javascript:alert(1)", undefined, []), null);
+  // With a validated project or a validated overflow, the server's own values are stored and the submitted text plays no part.
+  const real = storedSourcePath(forged, { slug: "ghe", title: "GHE", id: "22222222-2222-4222-8222-222222222222" }, ["m", "n"]);
+  assert.deepEqual(parseReferencePath(real), { slug: "ghe", title: "GHE", id: "22222222-2222-4222-8222-222222222222" });
+  assert.deepEqual(enquiryTechnologies(["a"], real), ["a", "m", "n"]);
+  assert.equal(storedSourcePath(forged, undefined, ["m"]), "/contact?also=m");
+  // Enquiries stored before this rule keep reading as they did.
+  assert.deepEqual(parseReferencePath("/contact?project=whx&title=WHX"), { slug: "whx", title: "WHX" });
+});
