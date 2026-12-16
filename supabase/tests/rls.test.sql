@@ -285,6 +285,18 @@ select t.expect('binder runs', 'authenticated', :'A', $q$select public.cms_bind_
 select t.eq('...the old link is NOT transferred to the unrelated project', 'authenticated', :'E', $q$select (draft #> '{ref_ids,projects,rel-gone}') is null from public.content_items where slug = 'rel-client-5'$q$, 'true');
 select t.expect('...and it cannot be published as it stands', 'authenticated', :'E', $q$select public.cms_publish(id) from public.content_items where slug = 'rel-client-5'$q$, 'err:P0001');
 select t.eq('binding never creates a version or touches other draft fields', 'authenticated', :'E', $q$select version || '/' || (draft ->> 'projects') from public.content_items where slug = 'rel-client-5'$q$, '1/["rel-gone"]');
+-- archived records are outside the backfill, exactly as the preflight counts them
+select t.expect('an archived client holds a clear slug-only link', 'authenticated', :'E', $q$insert into public.content_items (type, slug, title, draft) values ('client', 'rel-archived', 'Rel Archived', '{"projects":["rel-arch-target"]}')$q$, 'ok:1');
+select t.expect('...and is archived', 'authenticated', :'E', $q$select public.cms_archive(id) from public.content_items where slug = 'rel-archived'$q$, 'ok:1');
+select t.expect('then a project takes that slug for the first time (so the link is clear, and still unbound)', 'authenticated', :'E', $q$insert into public.content_items (type, slug, title, draft) values ('project', 'rel-arch-target', 'Rel Arch Target', '{"summary":"T."}')$q$, 'ok:1');
+select t.expect('binder runs over it', 'authenticated', :'A', $q$select public.cms_bind_reference_ids()$q$, 'ok:1');
+select t.eq('...the archived record is left untouched', 'authenticated', :'E', $q$select status || '/' || (draft ? 'ref_ids')::text from public.content_items where slug = 'rel-archived'$q$, 'archived/false');
+select t.expect('the record is restored to draft', 'authenticated', :'E', $q$select public.cms_restore(id) from public.content_items where slug = 'rel-archived'$q$, 'ok:1');
+select t.expect('binder runs again after the restore', 'authenticated', :'A', $q$select public.cms_bind_reference_ids()$q$, 'ok:1');
+select t.eq('...now its clear link is bound', 'authenticated', :'E', $q$select (c.draft #>> '{ref_ids,projects,rel-arch-target}') = (select id::text from public.content_items where slug = 'rel-arch-target') from public.content_items c where c.slug = 'rel-archived'$q$, 'true');
+-- bucket limits as they were before the media migration are kept for the rollback
+select t.eq('the earlier bucket limits were recorded', 'service_role', null, $q$select string_agg(bucket || '=' || file_size_limit, ',' order by bucket) from public.cms_bucket_limits_before_phase2$q$, 'documents=15728640,media=4194304,private=15728640');
+select t.expect('staff cannot read or change that record', 'authenticated', :'A', $q$select * from public.cms_bucket_limits_before_phase2$q$, 'err:42501');
 
 -- categories
 select t.eq('live categories are the built-in list while Site settings has none', 'authenticated', :'E', $q$select array_to_string(public.cms_live_tech_categories(), ',')$q$, 'kinetic,interactive,immersive,ai,robotics,games');

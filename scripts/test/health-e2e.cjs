@@ -119,6 +119,7 @@ const shot = async (p, name, full = false) => { if (SHOTS) await p.screenshot({ 
   sql(`update content_items set draft = jsonb_set(draft, '{projects}', coalesce(draft->'projects','[]') || '["${s1}"]') where type='client' and slug='${client3}'`);
   sql(`update content_published set data = jsonb_set(data, '{projects}', coalesce(data->'projects','[]') || '["${s1}"]') where type='client' and slug='${client3}'`);
   sql(`insert into content_items (type, slug, title, draft) values ('client', 'fx-draft-client', 'Fx Draft Client', '{"projects":["${s1}"]}')`);
+  sql(`insert into content_items (type, slug, title, draft) values ('testimonial', 'fx-testimonial', 'Fx Testimonial', '{"project":"ghost-project-zz"}')`);
   const rb = "[data-repair-board]";
   const selected = async () => Number(/^(\d+) change/.exec(await p.locator("[data-selected]").innerText())?.[1] ?? -1);
   await p.goto(BASE + "/admin/health/relationships?scope=live", { waitUntil: "load" });
@@ -130,13 +131,64 @@ const shot = async (p, name, full = false) => { if (SHOTS) await p.screenshot({ 
   const liveProposals = await p.locator(`${rb} li.hl-repair [data-accept]`).count();
   await p.locator("[data-accept-verified]").click();
   ok("repair: 'accept verified in this view' selects only the visitor-facing proposals", (await selected()) === liveProposals && liveProposals >= 1, `${await selected()} vs ${liveProposals}`);
+
+  // ===== Hidden selections (reported on the hosted preview): a selection must never outlive the view that shows it =====
+  const fxId0 = sql(`select id from content_items where slug='fx-draft-client'`);
+  const dropped = async () => ((await p.locator("[data-selection-dropped]").count()) ? Number(/^(\d+)/.exec(await p.locator("[data-selection-dropped]").innerText())?.[1] ?? 0) : 0);
+  const search = async (v) => { await p.fill(`${rb} input[type="search"]`, v); await sleep(200); };
   await p.locator('[data-scope="draft"]').click(); await sleep(200);
-  ok("repair: switching scope updates the address and keeps the selection", /scope=draft/.test(p.url()) && (await selected()) === liveProposals);
-  ok("repair: the draft-only client is in the working-copy view, marked as not affecting visitors", (await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).count()) === 1 && (await p.locator(`${rb} li.hl-repair .hl-vis[data-v="yes"]`).count()) === 0);
-  await p.fill(`${rb} input[type="search"]`, "fx draft"); await sleep(200);
+  ok("selection: switching scope clears the selections that view does not show, and says so", /scope=draft/.test(p.url()) && (await selected()) === 0 && (await dropped()) === liveProposals, `${await selected()} selected, ${await dropped()} reported`);
+  ok("repair: the draft-only client is in the working-copy view, marked as not affecting visitors", (await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).count()) === 1 && (await p.locator(`${rb} li.hl-repair .hl-vis[data-v="yes"]`).count()) === 0, `${await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).count()} rows, ${await p.locator(`${rb} li.hl-repair .hl-vis[data-v="yes"]`).count()} visitor-facing: ${(await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).allInnerTexts()).join(" || ").slice(0, 300)}`);
+  await search("fx draft");
   ok("repair: search narrows the view and the address remembers it", (await p.locator(`${rb} li.hl-repair`).count()) === 1 && /q=fx/.test(p.url()));
   await p.locator("[data-accept-verified]").click();
-  ok("repair: accepting inside the filtered view adds exactly what is shown", (await selected()) === liveProposals + 1);
+  ok("repair: accepting inside the filtered view selects exactly what is shown", (await selected()) === 1 && (await dropped()) === 0);
+  await search("");
+  ok("selection: clearing the search keeps a selection that is still on screen", (await selected()) === 1 && (await p.locator(`${rb} li[data-decided="replace"]`).count()) === 1);
+  // The reported steps: working copies, search, accept, clear search, switch to "Affecting visitors".
+  await p.locator('[data-scope="live"]').click(); await sleep(200);
+  ok("selection: REPORTED BUG - after switching to 'Affecting visitors' the hidden draft selection is gone", (await selected()) === 0 && (await dropped()) === 1 && (await p.locator("[data-review]").isDisabled()), `${await selected()} selected`);
+  await p.locator('[data-scope="draft"]').click(); await sleep(200);
+  ok("selection: switching back does not bring a discarded selection back", (await selected()) === 0 && (await p.locator(`${rb} li[data-decided="replace"]`).count()) === 0);
+  // Search, content type, classification and the dismissed view follow the same rule.
+  await p.locator('[data-scope="all"]').click(); await sleep(200);
+  await p.locator("[data-accept-verified]").click(); const allSel = await selected();
+  await search("fx draft");
+  ok("selection: a search that hides selected rows clears them", allSel > 1 && (await selected()) === 1 && (await dropped()) === allSel - 1, `${allSel} -> ${await selected()}`);
+  await search(""); ok("selection: ...and clearing the search does not restore them", (await selected()) === 1);
+  await p.selectOption("[data-repair-type]", "testimonial"); await sleep(200);
+  ok("selection: a content-type filter that hides the selection clears it", (await selected()) === 0 && (await p.locator(`${rb} li.hl-repair`).count()) >= 1);
+  await p.selectOption("[data-repair-type]", "all"); await sleep(200);
+  await p.locator("[data-accept-verified]").click();
+  await p.selectOption(`${rb} select[aria-label="Classification"]`, "missing"); await sleep(200);
+  ok("selection: a classification filter that hides the selection clears it", (await selected()) === 0 && (await dropped()) === allSel);
+  await p.selectOption(`${rb} select[aria-label="Classification"]`, "all"); await sleep(200);
+  await p.locator("[data-accept-verified]").click();
+  await p.locator("[data-view-dismissed]").click(); await sleep(200);
+  ok("selection: opening the dismissed list clears the selection", (await selected()) === 0 && (await dropped()) === allSel);
+  await p.locator("[data-view-dismissed]").click(); await sleep(200);
+  ok("selection: ...and coming back to the open queue does not restore it", (await selected()) === 0);
+  // What is actually SENT. Repeat the reported steps, then select the visible visitor-facing proposals and apply; the request
+  // is captured and stopped before it reaches the server, so nothing is applied here.
+  await p.locator('[data-scope="draft"]').click(); await sleep(200); await search("fx draft"); await p.locator("[data-accept-verified]").click(); await search("");
+  await p.locator('[data-scope="live"]').click(); await sleep(200); await p.locator("[data-accept-verified]").click();
+  await p.locator("[data-review]").click();
+  ok("selection: the review lists only what the view shows (no hidden draft-only record)", (await p.locator('[data-review-group="draft"]').count()) === 0 && !/Fx Draft Client/.test(await p.locator("[data-repair-review]").innerText()));
+  let sent = null;
+  await p.route("**/admin/health/relationships**", (route) => { const r = route.request(); if (r.method() === "POST" && r.headers()["next-action"]) { sent = r.postData() || ""; return route.abort(); } return route.continue(); });
+  await p.locator("[data-apply]").click(); for (let i = 0; i < 50 && sent === null; i++) await sleep(100);
+  await p.unroute("**/admin/health/relationships**");
+  { const ids = [...(sent || "").matchAll(/"itemId":"([0-9a-f-]{36})"/g)].map((m) => m[1]);
+    const c3id = sql(`select id from content_items where type='client' and slug='${client3}'`);
+    ok("selection: the submitted repair request holds only visible records, not the hidden draft one", ids.length >= 1 && ids.includes(c3id) && !ids.includes(fxId0) && ((sent || "").match(/"action":"replace"/g) || []).length === liveProposals, `${ids.length} records, ${((sent || "").match(/"action":"replace"/g) || []).length} choices vs ${liveProposals}`);
+    ok("selection: ...and nothing was applied by this check", sql(`select version from content_items where slug='fx-draft-client'`) === "1"); }
+  // Back to a known state for the review checks below: the visitor-facing proposals plus the draft-only one, all on screen.
+  await p.goto(BASE + "/admin/health/relationships?scope=live", { waitUntil: "load" });
+  await p.locator("[data-accept-verified]").click();
+  await p.locator('[data-scope="all"]').click(); await sleep(200);
+  ok("selection: widening the view keeps selections that stay on screen", (await selected()) === liveProposals);
+  await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).first().locator("[data-accept]").click();
+  ok("repair: a single proposal can be added to the selection", (await selected()) === liveProposals + 1);
   await p.locator("[data-review]").click();
   { const g = async (k) => p.locator(`[data-review-group="${k}"]`).count();
     ok("review: the summary separates published records, records with unpublished edits and draft-only records", (await g("draft")) === 1 && (await g("published")) + (await g("pending")) >= 1 && /Fx Draft Client/.test(await p.locator('[data-review-group="draft"]').innerText()) && !/Fx Draft Client/.test(await p.locator('[data-review-group="published"], [data-review-group="pending"]').allInnerTexts().then((t) => t.join(" "))));

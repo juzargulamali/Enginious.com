@@ -1,3 +1,4 @@
+-- Eligibility matches the migration: archived working copies are outside the backfill and are not counted here.
 -- Phase 2 preflight. READ ONLY: every statement is a SELECT, wrapped in a read-only transaction. It changes nothing and can be
 -- run in the Supabase SQL editor before the two Phase 2 migrations to see what they will do. Keep the output with the backup.
 begin transaction read only;

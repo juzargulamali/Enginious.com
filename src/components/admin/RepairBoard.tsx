@@ -13,6 +13,7 @@ const BASIS: Record<string, string> = { identity: "same record, renamed (stable 
 export interface RepairInitial { scope?: string; type?: string; q?: string; cls?: string; view?: string }
 export interface RecordState { published: boolean; pending: boolean }
 type Scope = "all" | "live" | "draft";
+interface Filters { scope: Scope; type: string; cls: RefClass | "all"; view: "open" | "dismissed"; q: string }
 
 export function RepairBoard({ findings, options, typeLabels, focus, records, dismissed, initial = {}, from }: { findings: RefFinding[]; options: Record<string, TargetOption[]>; typeLabels: Record<string, string>; focus?: string; records: Record<string, RecordState>; dismissed: Record<string, string>; initial?: RepairInitial; from?: string }) {
   const router = useRouter();
@@ -26,26 +27,48 @@ export function RepairBoard({ findings, options, typeLabels, focus, records, dis
   const [reviewing, setReviewing] = useState(false);
   const [outcomes, setOutcomes] = useState<RepairOutcome[] | null>(null);
   const [error, setError] = useState("");
+  const [dropped, setDropped] = useState(0);
   const [busy, start] = useTransition();
-  const term = q.trim().toLowerCase();
   const sigOf = useMemo(() => new Map(findings.map((f) => [f.key, findingSignature(f)])), [findings]);
   const isDismissed = (f: RefFinding) => gone[f.key] !== undefined && gone[f.key] === sigOf.get(f.key);
   /** Dismissed earlier, but the evidence is different now: back in the queue, marked. */
   const reopened = (f: RefFinding) => gone[f.key] !== undefined && gone[f.key] !== sigOf.get(f.key);
   const inScope = (f: RefFinding, sc: Scope) => sc === "all" || (sc === "live" ? f.visitorsAffected : !f.visitorsAffected);
   const open = useMemo(() => findings.filter((f) => !(gone[f.key] !== undefined && gone[f.key] === sigOf.get(f.key))), [findings, gone, sigOf]);
+  /** The rows a set of filters shows. The one definition of "in this view": the list, the counts, the selection and the review all use it. */
+  const rowsFor = (fl: Filters) => {
+    const t = fl.q.trim().toLowerCase();
+    return (fl.view === "dismissed" ? findings.filter(isDismissed) : open).filter((f) => inScope(f, fl.scope) && (fl.cls === "all" || f.cls === fl.cls) && (fl.type === "all" || f.source.type === fl.type)
+      && (!t || `${f.source.title} ${f.source.slug} ${f.stored} ${f.fieldLabel} ${f.proposal?.target.title ?? ""} ${f.proposal?.target.slug ?? ""}`.toLowerCase().includes(t)));
+  };
+  const filters: Filters = { scope, type, cls, view, q };
   const pool = view === "dismissed" ? findings.filter(isDismissed) : open;
-  const matches = (f: RefFinding) => (cls === "all" || f.cls === cls) && (type === "all" || f.source.type === type)
-    && (!term || `${f.source.title} ${f.source.slug} ${f.stored} ${f.fieldLabel} ${f.proposal?.target.title ?? ""} ${f.proposal?.target.slug ?? ""}`.toLowerCase().includes(term));
-  const list = pool.filter((f) => inScope(f, scope) && matches(f));
+  const term = q.trim().toLowerCase();
+  const list = rowsFor(filters);
+  /**
+   * Changing any filter discards the selections that the new view no longer shows, for good: going back does not bring them
+   * back. A selection is therefore always something the reviewer can see, and what is reviewed and sent is exactly that.
+   */
+  const refilter = (patch: Partial<Filters>) => {
+    const next = { ...filters, ...patch };
+    if (patch.scope !== undefined) setScope(patch.scope);
+    if (patch.type !== undefined) setType(patch.type);
+    if (patch.cls !== undefined) setCls(patch.cls);
+    if (patch.view !== undefined) setView(patch.view);
+    if (patch.q !== undefined) setQ(patch.q);
+    const keep = next.view === "open" ? new Set(rowsFor(next).map((f) => f.key)) : new Set<string>();
+    const lost = Object.keys(decisions).filter((k) => !keep.has(k));
+    if (lost.length) { setDecisions((cur) => Object.fromEntries(Object.entries(cur).filter(([k]) => keep.has(k)))); setDropped(lost.length); }
+  };
   const count = (rows: readonly RefFinding[]) => ({ links: rows.length, records: new Set(rows.map((f) => f.source.id)).size });
   const say = (c: { links: number; records: number }) => `${c.links} relationship${c.links === 1 ? "" : "s"} in ${c.records} record${c.records === 1 ? "" : "s"}`;
   const classes = useMemo(() => [...new Set(findings.map((f) => f.cls))], [findings]);
   const types = useMemo(() => [...new Set(findings.map((f) => f.source.type))], [findings]);
   const titleOf = (f: RefFinding, id: string) => options[f.targetType]?.find((o) => o.id === id);
-  const set = (key: string, d: Decision | undefined) => setDecisions((cur) => { const next = { ...cur }; if (d) next[key] = d; else delete next[key]; return next; });
+  const set = (key: string, d: Decision | undefined) => { setDropped(0); setDecisions((cur) => { const next = { ...cur }; if (d) next[key] = d; else delete next[key]; return next; }); };
   const editable = (f: RefFinding) => f.scope !== "live";
-  const changes = findings.filter((f) => { const d = decisions[f.key]; return d && d.action !== "keep" && editable(f); });
+  // Only rows on screen can be part of a review or of what is sent, whatever the selection state holds.
+  const changes = view === "open" ? list.filter((f) => { const d = decisions[f.key]; return d && d.action !== "keep" && editable(f); }) : [];
   const verifiedVisible = view === "open" ? list.filter((f) => f.proposal && editable(f) && !decisions[f.key]) : [];
 
   // Filters live in the address, so a reload, the Back button or a link from Content health returns to the same view.
@@ -139,32 +162,33 @@ export function RepairBoard({ findings, options, typeLabels, focus, records, dis
         </section>
       )}
       <div className="hl-tabs" role="group" aria-label="Which relationships to show" data-repair-scope>
-        {([["all", "All"], ["live", "Affecting visitors"], ["draft", "Working copies only"]] as const).map(([k, label]) => { const c = count(pool.filter((f) => inScope(f, k) && matches(f))); return (
-          <button key={k} type="button" className="adm-btn adm-btn-sm" aria-pressed={scope === k} onClick={() => setScope(k)} data-scope={k}>{label} <span className="adm-muted" data-scope-count>{c.links} in {c.records} record{c.records === 1 ? "" : "s"}</span></button>); })}
+        {([["all", "All"], ["live", "Affecting visitors"], ["draft", "Working copies only"]] as const).map(([k, label]) => { const c = count(rowsFor({ ...filters, scope: k })); return (
+          <button key={k} type="button" className="adm-btn adm-btn-sm" aria-pressed={scope === k} onClick={() => refilter({ scope: k })} data-scope={k}>{label} <span className="adm-muted" data-scope-count>{c.links} in {c.records} record{c.records === 1 ? "" : "s"}</span></button>); })}
       </div>
       <div className="hl-filters" role="search">
-        <input className="adm-input" type="search" placeholder="Search by record, old slug or replacement" aria-label="Search links" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="adm-input" aria-label="Content type" value={type} onChange={(e) => setType(e.target.value)} data-repair-type>
+        <input className="adm-input" type="search" placeholder="Search by record, old slug or replacement" aria-label="Search links" value={q} onChange={(e) => refilter({ q: e.target.value })} />
+        <select className="adm-input" aria-label="Content type" value={type} onChange={(e) => refilter({ type: e.target.value })} data-repair-type>
           <option value="all">All content types</option>
           {types.map((t) => <option key={t} value={t}>{typeLabels[t] ?? t} ({pool.filter((f) => f.source.type === t).length})</option>)}
         </select>
-        <select className="adm-input" aria-label="Classification" value={cls} onChange={(e) => setCls(e.target.value as RefClass | "all")}>
+        <select className="adm-input" aria-label="Classification" value={cls} onChange={(e) => refilter({ cls: e.target.value as RefClass | "all" })}>
           <option value="all">All classifications ({pool.length})</option>
           {classes.map((c) => <option key={c} value={c}>{REF_CLASS_LABEL[c]} ({pool.filter((f) => f.cls === c).length})</option>)}
         </select>
-        <button type="button" className="adm-btn adm-btn-sm" aria-pressed={view === "dismissed"} onClick={() => setView(view === "dismissed" ? "open" : "dismissed")} data-view-dismissed>{view === "dismissed" ? "Back to the open queue" : `Dismissed (${findings.filter(isDismissed).length})`}</button>
+        <button type="button" className="adm-btn adm-btn-sm" aria-pressed={view === "dismissed"} onClick={() => refilter({ view: view === "dismissed" ? "open" : "dismissed" })} data-view-dismissed>{view === "dismissed" ? "Back to the open queue" : `Dismissed (${findings.filter(isDismissed).length})`}</button>
       </div>
       <p className="adm-muted" role="status" data-repair-count>{view === "dismissed" ? "Dismissed: " : "Showing "}{say(count(list))}{scope === "live" ? ", affecting visitors now" : scope === "draft" ? ", in working copies only (visitors not affected)" : ""}.</p>
       {error && <p className="adm-alert adm-alert-error" role="alert">{error}</p>}
       {view === "open" && <p className="hl-actions">
-        <button type="button" className="adm-btn" disabled={!verifiedVisible.length} onClick={() => setDecisions((cur) => ({ ...cur, ...Object.fromEntries(verifiedVisible.map((f) => [f.key, { action: "replace", targetId: f.proposal!.target.id, basis: "verified" } as Decision])) }))} data-accept-verified>Accept the {verifiedVisible.length} verified replacement{verifiedVisible.length === 1 ? "" : "s"} in this view</button>
+        <button type="button" className="adm-btn" disabled={!verifiedVisible.length} onClick={() => { setDropped(0); setDecisions((cur) => ({ ...cur, ...Object.fromEntries(verifiedVisible.map((f) => [f.key, { action: "replace", targetId: f.proposal!.target.id, basis: "verified" } as Decision])) })); }} data-accept-verified>Accept the {verifiedVisible.length} verified replacement{verifiedVisible.length === 1 ? "" : "s"} in this view</button>
         <span className="adm-muted">Only what the filters above show is selected. Nothing is applied until you review it.</span>
       </p>}
       <div className="hl-bar" role="status">
         <span data-selected>{changes.length} change{changes.length === 1 ? "" : "s"} selected</span>
         <button type="button" className="adm-btn adm-btn-primary" disabled={!changes.length} onClick={() => { setOutcomes(null); setReviewing(true); }} data-review>Review selected changes</button>
-        {Object.keys(decisions).length > 0 && <button type="button" className="adm-btn" onClick={() => setDecisions({})}>Clear selection</button>}
+        {Object.keys(decisions).length > 0 && <button type="button" className="adm-btn" onClick={() => { setDecisions({}); setDropped(0); }}>Clear selection</button>}
       </div>
+      {dropped > 0 && <p className="adm-alert adm-alert-warn" role="status" data-selection-dropped>{dropped} selected change{dropped === 1 ? " was" : "s were"} cleared because {dropped === 1 ? "it is" : "they are"} not shown in this view. Select {dropped === 1 ? "it" : "them"} again there if you still want {dropped === 1 ? "it" : "them"}.</p>}
       {list.length === 0 && <p className="adm-card hl-empty">{view === "dismissed" ? "Nothing is dismissed in this view." : findings.length ? "No links match these filters." : "No links need review."}</p>}
       <ul className="hl-list">
         {list.map((f) => {

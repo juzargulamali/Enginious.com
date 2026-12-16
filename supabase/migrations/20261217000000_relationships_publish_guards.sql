@@ -197,7 +197,10 @@ begin
   perform set_config('app.cms_binding', '1', true);
   with u as (
     update public.content_items i set draft = public.cms_bind_refs(i.type, i.draft)
-    where i.type in (select r.type from public.cms_ref_fields() r) and public.cms_bind_refs(i.type, i.draft) is distinct from i.draft returning 1
+    -- Archived records are left exactly as they are (the preflight counts the same set). A record that is restored later
+    -- has its links bound the next time it is saved, or by "bind references" in Content health.
+    where i.type in (select r.type from public.cms_ref_fields() r) and i.status <> 'archived'
+      and public.cms_bind_refs(i.type, i.draft) is distinct from i.draft returning 1
   ) select count(*) into d from u;
   with u as (
     update public.content_published c set data = public.cms_bind_refs(c.type, c.data)
