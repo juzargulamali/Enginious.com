@@ -6,8 +6,9 @@ import { REGIONS, GENERAL_CONTACT, type RegionKey } from "@/content/site";
 import { IMAGES } from "@/content/images";
 import { publicUrl } from "@/lib/media";
 import type { Project } from "@/content/projects";
-import { toVideoSpec } from "@/lib/video";
-import { resolveTechCategories } from "@/content/technologies";
+import { coverIdOf, toVideoSpec } from "@/lib/video";
+import { effectiveTechCategories } from "@/content/technologies";
+import { resolveClientProjects } from "./links";
 import type { Technology } from "@/content/technologies";
 import type { Person } from "@/content/team";
 import type { LeaderInfo } from "@/content/leaders";
@@ -58,7 +59,7 @@ export function toImageAsset(m: MediaRow): ImageAsset | null {
   };
 }
 
-export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentType>, media: MediaRow[]): SiteContent {
+export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentType>, media: MediaRow[], redirects: { source_path: string; target: string }[] = []): SiteContent {
   const sources = {} as Record<ContentType, "cms" | "static">;
   const byType = {} as Record<ContentType, PublishedRow[]>;
   for (const t of CONTENT_TYPES) {
@@ -73,13 +74,14 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     summary: str(r.data.summary) ?? "", technologies: strs(r.data.technologies), caseStudy: r.data.case_study === true,
     clientAttribution: str(r.data.client_attribution), challenge: str(r.data.challenge), experience: str(r.data.experience),
     outcomes: recs(r.data.outcomes).filter((o) => o.verified === true && str(o.label) && str(o.value)).map((o) => ({ label: String(o.label), value: String(o.value), source: str(o.source) })),
-    media: strs(r.data.media), video: toVideoSpec(r.data), featured: r.featured, seo: seoOf(r.data),
+    media: strs(r.data.media), cover: coverIdOf(r.data), video: toVideoSpec(r.data), featured: r.featured, seo: seoOf(r.data),
   }));
 
   const sRow = byType.setting.find((x) => x.slug === "site");
   const sd: D = sRow?.data ?? {};
-  const techCategories = resolveTechCategories(sd.technology_categories);
-  const catOf = (v: unknown) => { const k = str(v); return k && techCategories.some((c) => c.key === k) ? k : techCategories[0].key; }; // a deleted or unknown category falls back to the first one
+  const techCategories = effectiveTechCategories(initialised.has("setting"), sd);
+  // A missing, deleted or unknown category is left empty: the technology stays public under "All" and is never filed under another category.
+  const catOf = (v: unknown) => { const k = str(v); return k && techCategories.some((c) => c.key === k) ? k : ""; };
   const mapPlaces: MapPlaceInput[] = [];
   for (const r of recs(sd.map_places)) {
     const name = str(r.name), lon = num(r.longitude), lat = num(r.latitude);
@@ -92,7 +94,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     slug: r.slug, name: r.title, category: catOf(r.data.category), summary: str(r.data.summary) ?? "",
     projects: strs(r.data.projects), detailed: r.data.detailed === true, description: str(r.data.description), useCases: strs(r.data.use_cases),
     specs: recs(r.data.specs).filter((s) => s.confirmed === true && str(s.label) && str(s.value)).map((s) => ({ label: String(s.label), value: String(s.value) })),
-    media: strs(r.data.media), video: toVideoSpec(r.data), showcaseImage: str(r.data.showcase_image), showcaseAnimation: str(r.data.showcase_animation), showcaseScale: num(r.data.showcase_scale), showcaseY: num(r.data.showcase_y), featured: r.featured, seo: seoOf(r.data),
+    media: strs(r.data.media), cover: coverIdOf(r.data), video: toVideoSpec(r.data), showcaseImage: str(r.data.showcase_image), showcaseAnimation: str(r.data.showcase_animation), showcaseScale: num(r.data.showcase_scale), showcaseY: num(r.data.showcase_y), featured: r.featured, seo: seoOf(r.data),
   }));
 
   const people: Person[] = [];
@@ -105,8 +107,11 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     }
   }
 
+  // A client's links are kept only when they reach a published project (directly, or through the redirect a renamed slug leaves behind).
+  const projectSlugs = new Set(projects.map((p) => p.slug));
+  const redirectMap = new Map(redirects.map((r) => [r.source_path, r.target]));
   const clients: Client[] = byType.client.map((r) => ({
-    id: r.slug, name: r.title, relationship: (str(r.data.relationship) as Client["relationship"]) ?? "unconfirmed", logo: str(r.data.logo), projects: strs(r.data.projects),
+    id: r.slug, name: r.title, relationship: (str(r.data.relationship) as Client["relationship"]) ?? "unconfirmed", logo: str(r.data.logo), projects: resolveClientProjects(strs(r.data.projects), projectSlugs, redirectMap),
     attribution: str(r.data.attribution), website: httpsUrl(r.data.website),
   }));
 

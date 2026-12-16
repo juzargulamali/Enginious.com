@@ -7,7 +7,8 @@ import { archiveItem, checkSlug, deleteItem, publishItem, restoreItem, restoreRe
 import { FieldInput } from "./fields/Fields";
 import { ShowroomPreview } from "./ShowroomPreview";
 import type { MediaOption, RefMap } from "./fields/types";
-import type { Data, Field } from "@/lib/cms/schema";
+import type { ContentType, Data, Field } from "@/lib/cms/schema";
+import { reviewNotes, type ReviewContext } from "@/lib/cms/review";
 import { dateTime, timeAgo } from "@/lib/cms/format";
 import { resolveTechCategories, type TechCategoryDef } from "@/content/technologies";
 
@@ -23,7 +24,7 @@ type Save = { s: "saved" | "dirty" | "saving" | "error"; text: string };
 
 const stateOf = (i: EditorItem): State => ({ title: i.title, slug: i.slug, data: i.data, sortOrder: i.sortOrder, featured: i.featured });
 
-export function ContentEditor({ item, def, media, refs, revisions, role, builtInCategories }: { item: EditorItem; def: EditorDef; media: MediaOption[]; refs: RefMap; revisions: EditorRevision[]; role: "administrator" | "editor"; builtInCategories?: TechCategoryDef[] }) {
+export function ContentEditor({ item, def, media, refs, revisions, role, builtInCategories, review }: { item: EditorItem; def: EditorDef; media: MediaOption[]; refs: RefMap; revisions: EditorRevision[]; role: "administrator" | "editor"; builtInCategories?: TechCategoryDef[]; review?: ReviewContext }) {
   const router = useRouter();
   const [state, setState] = useState<State>(() => stateOf(item));
   const [baseline, setBaseline] = useState(() => JSON.stringify(stateOf(item)));
@@ -134,6 +135,9 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
     return out;
   }, [def.fields]);
 
+  // Review notes follow what is typed. They never stop a draft from being saved; a "block" note stops publishing (the server checks it too).
+  const notes = useMemo(() => (review ? reviewNotes({ type: def.type as ContentType, fields: def.fields }, { title: state.title, data: state.data }, review) : []), [review, def.type, def.fields, state.title, state.data]);
+
   const live = status === "published";
   const pendingEdits = live && publishedVersion !== version;
   const errorCount = Object.keys(errors).length;
@@ -171,6 +175,7 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
       <div aria-live="polite">
         {banner && <p className={`adm-alert adm-alert-${banner.kind === "ok" ? "ok" : banner.kind === "warn" ? "warn" : "error"}`} role={banner.kind === "error" ? "alert" : "status"} style={{ marginBottom: 14 }}>{banner.text} {banner.reload && <button type="button" className="adm-btn adm-btn-sm" onClick={() => window.location.reload()}>Reload</button>}</p>}
         {errorCount > 0 && !banner && <p className="adm-alert adm-alert-error" role="alert" style={{ marginBottom: 14 }}>{errorCount} field{errorCount === 1 ? "" : "s"} need attention.</p>}
+        {notes.length > 0 && <p className="adm-alert adm-alert-warn" role="status" data-review-summary style={{ marginBottom: 14 }}>{notes.length} review note{notes.length === 1 ? "" : "s"} below ({[...new Set(notes.map((n) => def.fields.find((f) => f.key === n.field)?.label ?? n.field))].join(", ")}). You can keep saving this draft{notes.some((n) => n.level === "block") ? "; the one marked Required stops publishing" : ""}.</p>}
       </div>
 
       <div className="adm-editor">
@@ -198,7 +203,10 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
             <fieldset className="adm-fieldset" key={g.name}>
               <legend>{g.name}</legend>
               {g.fields.map((f) => (
-                <FieldInput key={f.key} field={f} value={state.data[f.key]} onChange={(v) => setData(f.key, v)} error={errors[f.key]} errors={errors} path={f.key} media={media} refs={refs} />
+                <div key={f.key} style={{ display: "grid", gap: 6 }}>
+                  <FieldInput field={f} value={state.data[f.key]} onChange={(v) => setData(f.key, v)} error={errors[f.key]} errors={errors} path={f.key} media={media} refs={refs} />
+                  {notes.filter((n) => n.field === f.key).map((n) => <p key={n.text} className={`adm-alert adm-alert-${n.level === "info" ? "info" : "warn"}`} role="status" data-review={n.level} data-review-field={f.key} style={{ fontSize: "0.84rem" }}>{n.level === "block" && <b>Required to publish. </b>}{n.text}</p>)}
+                </div>
               ))}
             </fieldset>
           ))}

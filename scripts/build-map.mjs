@@ -38,8 +38,8 @@ export const PLACES = [
   { id: "las-vegas", name: "Las Vegas", country: "United States", ll: [-115.14, 36.17], precision: "city" },
   { id: "brazil", name: "Brazil", country: "Brazil", ll: [-52, -12], precision: "country" },
   { id: "shanghai", name: "Shanghai", country: "China", ll: [121.47, 31.23], precision: "city" },
-  // Poland: office marker stays country-level until the city is confirmed.
-  { id: "poland", name: "Poland", country: "Poland", ll: [19.1, 52.0], precision: "country" },
+  // European branch office: Poznań (city confirmed by the owner). The id stays "poland" (views, route and aliases refer to it).
+  { id: "poland", name: "Poznań", country: "Poland", ll: [16.9252, 52.4064], precision: "city" },
 ];
 const merc = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
 const x0 = pct([0, 0]), x1 = pct([10, 0]), y1 = pct([0, 40]);

@@ -17,8 +17,8 @@ const ALLOWED_EXT = /\.(pdf|jpe?g|png|webp)$/i;
 const isRegion = (v: string | null): v is RegionKey => v === "uae" || v === "ksa" || v === "europe";
 
 // Card text defaults (the CMS region record can override title and subtitle) and the built-in photograph slot for each office.
-const CARD: Record<RegionKey, { title: string; sub: string; slot: string }> = { uae: { title: "Dubai", sub: "Global Headquarters", slot: "regionUae" }, ksa: { title: "Riyadh", sub: "Saudi Arabia Branch", slot: "regionKsa" }, europe: { title: "Poznań, Poland", sub: "Europe", slot: "regionEurope" } };
-const LABEL: Record<RegionKey, string> = { uae: "Global Headquarters", ksa: "Saudi Arabia Branch", europe: "Branch serving Europe" };
+const CARD: Record<RegionKey, { title: string; sub: string; slot: string }> = { uae: { title: "Dubai", sub: "Global Headquarters", slot: "regionUae" }, ksa: { title: "Riyadh", sub: "Saudi Arabia Branch", slot: "regionKsa" }, europe: { title: "Poznań, Poland", sub: "European Branch", slot: "regionEurope" } };
+const LABEL: Record<RegionKey, string> = { uae: "Global Headquarters", ksa: "Saudi Arabia Branch", europe: "European Branch" };
 // Abstract crystalline forms, one per region (illustrations, not landmarks).
 const SHARDS: Record<RegionKey, React.ReactNode> = {
   uae: <svg viewBox="0 0 100 120" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M50 4 L60 110 H40 Z" /><path d="M72 40 L82 110 H64 Z" opacity=".7" /><path d="M28 56 L38 110 H18 Z" opacity=".6" /></svg>,
@@ -30,7 +30,6 @@ export function EnquiryForm() {
   const params = useSearchParams();
   const brief = useBrief();
   const { regions: REGIONS, general: GENERAL_CONTACT, techBySlug, imageById, imageForSlot } = useContent();
-  const [picked, setPicked] = useState<RegionKey | null>(null);
   const [projectType, setProjectType] = useState<string>("event");
   const [errors, setErrors] = useState<Errors>({});
   const [state, setState] = useState<State>({ s: "idle" });
@@ -41,7 +40,16 @@ export function EnquiryForm() {
 
   const r = params.get("region");
   const tech = params.get("tech");
-  const region: RegionKey = picked ?? (isRegion(r) ? r : "uae");
+  // The address is the single record of the chosen office: the cards, the "goes to" panel and the submitted region all read it, so a
+  // refresh, a copied link and back/forward always agree with what is shown. Choosing an office adds a history entry and changes only
+  // ?region= (tech, any other parameter and the #hash are kept); the form is not remounted, so what has been typed stays.
+  const region: RegionKey = isRegion(r) ? r : "uae";
+  const chooseRegion = (k: RegionKey) => {
+    if (k === region) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("region", k);
+    window.history.pushState(null, "", url);
+  };
   useEffect(() => {
     if (tech && techBySlug(tech) && !brief.has(tech)) brief.toggle(tech);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -145,7 +153,7 @@ export function EnquiryForm() {
           const asset = (x.cardImage ? imageById(x.cardImage) : undefined) ?? imageForSlot(d.slot);
           return (
             <label key={x.key} className="ct-reg" data-on={region === x.key} data-media={asset ? "pending" : undefined}>
-              <input type="radio" name="region" value={x.key} checked={region === x.key} onChange={() => setPicked(x.key)} className="sr-only" />
+              <input type="radio" name="region" value={x.key} checked={region === x.key} onChange={() => chooseRegion(x.key)} className="sr-only" />
               {asset && <span className="ct-ph" aria-hidden="true"><Photo id={asset.id} sizes="(max-width: 760px) 100vw, 420px" /></span>}
               {region === x.key && <Edge variant="perimeter" duration={9} />}
               <span className="radio" aria-hidden="true" />

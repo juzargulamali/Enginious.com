@@ -3,9 +3,9 @@
 **Stack:** Next.js 16 (App Router, TypeScript, Tailwind 4) on Vercel; Supabase (dedicated project) for auth, content, media and enquiries. No 3D library: interactions use plain canvas 2D and CSS 3D transforms.
 
 ## Creative approach
-- **Living Canvas** (home): an abstract point-field that morphs between *Move / Respond / Surround / Connect* and reacts to pointer and touch. Labelled "abstract brand expression, not a product".
-- **Digital showroom** (technologies): a perspective stage with abstract exhibit glyphs, a guided tour and a plain "view all" list. Shortlisted technologies flow into the enquiry as a **project brief** (stored only in the visitor's browser).
-- **Team gallery**: CSS 3D portrait carousel (drag/swipe, arrows, keyboard, department filters) with a plain list of everyone beneath it.
+- **Home**: a full-width showreel hero (`home/ShowreelHero.tsx`) followed by scenes joined by a travelling neon line (`components/neon/*`): capability portals, the rotating tower, the showroom teaser, project evidence, clients, people and the map. (The earlier "Living Canvas" point-field was removed in the homepage revisions and no longer exists.)
+- **Digital showroom** (technologies): a perspective stage with abstract exhibit glyphs or transparent product images, a guided tour and a filterable list. Shortlisted technologies flow into the enquiry as a **project brief** (stored only in the visitor's browser).
+- **Team gallery**: one CSS 3D portrait carousel (drag/swipe, arrows, keyboard, department filters). There is no second "everyone" list beneath it.
 - Readable content is always in the HTML; the visuals are enhancements with 2D fallbacks.
 
 ## Why no WebGL yet
@@ -39,6 +39,11 @@ Public site (Next.js, ISR): getContent() reads content_published + media_assets 
 **SEO.** `lib/seo/indexing.ts` is the single indexing decision (previews never indexable; needs a real https public origin). `buildMetadata()` merges page fields, CMS page settings and defaults; sitemap and robots follow the same rule; JSON-LD uses verified facts only; redirects live in a validated table applied by the proxy.
 
 **Tests.** `docs/test-report.md`. Local stand-ins for Supabase live in `scripts/test/` (never used against a real project).
+
+**Where each route and feature lives:** `docs/SITE-MAP.md`. Shared rules used by both the public listings and the CMS are pure modules: `src/lib/listing.ts` (sector key, card cover, title/Year), `src/lib/cms/review.ts` (review notes), `src/lib/content/links.ts` (client links), `src/content/mapView.ts` and `mapMatch.ts` (map).
+
+## System boundary: website CMS and Enginious OS (decided 16 December 2026)
+Marketing & Growth will live in Enginious OS. The website CMS is responsible for publishing, technical SEO, GEO (generative engine optimisation), AEO (answer engine optimisation), content health, and support for future integrations with other systems. A marketing management system must not be duplicated inside the website CMS; features that belong to marketing management are built in Enginious OS and connected through an integration point when needed.
 
 ## Internationalisation plan
 English at unprefixed URLs today. Add `next-intl` with `localePrefix: "as-needed"` so English URLs never change; add `hreflang` and RTL (`dir`) for Arabic when reviewed translations exist. Content tables get a `locale` column / translation table.

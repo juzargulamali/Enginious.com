@@ -6,6 +6,7 @@ import { AuthError, assertAdministrator, assertStaff } from "@/lib/cms/auth";
 import { cleanData, typeDef } from "@/lib/cms/schema";
 import { fail, friendlyDbError, type ActionResult } from "@/lib/cms/result";
 import { canImport, seedItems } from "@/lib/content/seed";
+import { liveTechCategories, publishErrors, type PublishCheckClient } from "@/lib/cms/publish-check";
 
 /**
  * Copy the built-in starter content for one type into the CMS as DRAFTS ONLY. Nothing is published, so the live site keeps
@@ -50,6 +51,22 @@ export async function publishReviewedImport(type: string, reviewed: boolean): Pr
   if (!reviewed) return fail("Confirm that you have reviewed the imported content.", "validation");
   const sb = await supabaseUser();
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
+  // The database publishes every imported draft of the type in one step. Check each of them first with the same rules as the single
+  // publish action (publishErrors), so the bulk step cannot put live anything that "Save and publish" would refuse, such as a
+  // technology whose category is not in the published list. All or nothing: one failing record stops the whole step.
+  const { data: drafts, error: readError } = await sb.from("content_items").select("title,draft").eq("type", def.type).eq("status", "draft").not("imported_at", "is", null).order("sort_order").limit(2000);
+  if (readError) return fail("The imported drafts could not be read, so nothing was published. Try again in a moment.", "unavailable");
+  const client = sb as unknown as PublishCheckClient;
+  let live;
+  if (def.type === "technology") { const r = await liveTechCategories(client); if (!r.ok) return fail(r.error, "unavailable"); live = r.value; }
+  const problems: string[] = [];
+  for (const row of (drafts ?? []) as { title: string; draft: unknown }[]) {
+    const checked = await publishErrors(client, def, row.title, row.draft, live);
+    if (!checked.ok) return fail(checked.error, "unavailable");
+    const first = Object.values(checked.value.errors)[0];
+    if (first) problems.push(`"${row.title}": ${first}`);
+  }
+  if (problems.length) return fail(`Nothing was published. ${problems.length === 1 ? "One imported draft" : `${problems.length} imported drafts`} cannot be published yet. ${problems.slice(0, 5).join(" ")}${problems.length > 5 ? ` (and ${problems.length - 5} more)` : ""}`, "validation");
   const { data, error } = await sb.rpc("cms_publish_reviewed_import", { p_type: def.type, p_reviewed: true });
   if (error) { const f = friendlyDbError(error); return fail(f.error, f.code); }
   updateTag("content");

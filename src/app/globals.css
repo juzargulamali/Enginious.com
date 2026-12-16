@@ -31,7 +31,8 @@
 }
 
 * { box-sizing: border-box; }
-html { color-scheme: dark; scroll-behavior: smooth; }
+/* scroll-padding-top: #anchor targets land below the sticky header (68px bar + breathing room), for native jumps and scrollIntoView alike. */
+html { color-scheme: dark; scroll-behavior: smooth; scroll-padding-top: 84px; }
 body {
   overflow-x: clip; /* safety net: nothing may widen the page */
   margin: 0;

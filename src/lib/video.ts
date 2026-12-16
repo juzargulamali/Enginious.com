@@ -4,6 +4,8 @@
 // so a card shows its poster unless a separate preview file is set. The Drive file must be shared as "Anyone with the link".
 // NOT supported: SharePoint / OneDrive / Dropbox share pages (they are sign-in or preview pages, not video files).
 
+import { coverFor, type Cover } from "./listing.ts";
+
 export type ParsedVideo = { kind: "youtube"; id: string } | { kind: "file"; url: string; type: string } | { kind: "drive"; id: string };
 
 const DRIVE_ID = /^[A-Za-z0-9_-]{15,80}$/;
@@ -57,5 +59,16 @@ export function toVideoSpec(d: { video_url?: unknown; video_preview_start?: unkn
   const prev = typeof d.video_preview_url === "string" && parseVideoUrl(d.video_preview_url)?.kind === "file" ? d.video_preview_url.trim() : undefined;
   return { url, start: n(d.video_preview_start, VIDEO_DEFAULTS.start, 0, 36000), seconds: n(d.video_preview_seconds, VIDEO_DEFAULTS.seconds, 3, 60), poster: typeof d.video_poster === "string" && d.video_poster ? d.video_poster : undefined, previewUrl: prev };
 }
+
+/**
+ * The chosen card cover of a project or technology (CMS field `video_poster`, labelled "Card cover / Video poster").
+ * Read on its own, NOT through toVideoSpec: that returns undefined when there is no valid video, which used to drop the poster
+ * of every record without a video. The public assembly and the CMS review both read the field through this function.
+ */
+export const coverIdOf = (d: { video_poster?: unknown }): string | undefined => (typeof d.video_poster === "string" && d.video_poster.trim() ? d.video_poster : undefined);
+
+/** What a listing card shows for one published record: the shared coverFor decision, fed the chosen cover whether or not a video exists. */
+export const cardCover = (x: { cover?: string; video?: VideoSpec; media?: string[] }, hasImage: (id: string) => boolean): Cover =>
+  coverFor({ poster: x.cover ?? x.video?.poster, media: x.media, parsed: x.video ? parseVideoUrl(x.video.url) : null }, hasImage);
 
 export const youtubeThumb = (id: string, quality: "maxresdefault" | "hqdefault" = "hqdefault") => `https://i.ytimg.com/vi/${id}/${quality}.jpg`;

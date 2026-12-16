@@ -29,7 +29,7 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
   const c = await getContent();
   const t = c.technologies.find((x) => x.slug === slug);
   if (!t) notFound();
-  const cat = c.techCategories.find((x) => x.key === t.category) ?? c.techCategories[0];
+  const cat = c.techCategories.find((x) => x.key === t.category) ?? { key: "", label: "Technology", blurb: "" }; // an unknown category is not shown as another one
   const related = t.projects.map((s) => c.projects.find((p) => p.slug === s)).filter((p): p is NonNullable<typeof p> => !!p);
   // The first paragraph of the description is the introduction; the rest is the body.
   const [intro, ...restParts] = (t.description ?? "").split(/\n\s*\n/);

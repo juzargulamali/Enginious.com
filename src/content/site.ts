@@ -50,11 +50,11 @@ export const REGIONS: Record<RegionKey, Region> = {
   europe: {
     key: "europe",
     name: "Poland",
-    role: "Branch serving Europe",
+    role: "European Branch",
     // Not supplied: enquiries from Europe fall back to the general contact.
     email: null,
     phone: null,
-    city: "Poznań, Poland", // confirmed by the owner (Contact card brief); the map still shows a country-level marker
+    city: "Poznań, Poland", // confirmed by the owner; the map marks the office at Poznań (src/content/places.ts)
     // address, staff and local capabilities are not supplied and are not shown
     href: "/europe",
   },

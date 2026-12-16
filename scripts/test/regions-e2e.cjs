@@ -36,6 +36,26 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   { const cx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const cp = await cx.newPage();
     await cp.goto(BASE + "/saudi-arabia", { waitUntil: "load" }); await cp.locator('a[href="/contact?region=ksa"]').first().click(); await cp.waitForURL(/\/contact\?region=ksa/); await sleep(800);
     ok("the Saudi page action opens Contact with Saudi Arabia selected", await cp.evaluate(() => document.querySelector('input[name="region"][value="ksa"]')?.checked === true));
+    // P1-07: address, cards, "goes to" panel and payload stay in step; typed text, tech, other parameters and the hash survive a change of office
+    const st = () => cp.evaluate(() => ({ url: location.pathname + location.search + location.hash, checked: document.querySelector('input[name="region"]:checked')?.value, on: [...document.querySelectorAll(".ct-reg")].filter((l) => l.dataset.on === "true").length, goes: document.querySelector(".ct-card h3")?.textContent, name: document.querySelector("#name")?.value, brief: document.querySelector(".ct-exp")?.innerText || "" }));
+    await cp.goto(BASE + "/contact?region=europe&tech=tri-helix&utm_source=probe#form", { waitUntil: "load" }); await sleep(900);
+    await cp.fill("#name", "Unsent Name"); await cp.fill("#message", "Unsent message that must survive.");
+    const eu = await st();
+    ok("P1-07: /contact?region=europe opens on the Europe office (with the disclosed general-contact note)", eu.checked === "europe" && eu.on === 1 && /Poland|Europe/.test(eu.goes) && /Enquiries for Europe reach our general team/.test(await cp.locator(".ct-card").first().innerText()), JSON.stringify(eu));
+    await cp.locator(".ct-reg", { hasText: "Riyadh" }).click(); await sleep(500);
+    const sa = await st();
+    ok("P1-07: choosing Riyadh updates the address, the selected card and the office shown, together", /region=ksa/.test(sa.url) && sa.checked === "ksa" && sa.on === 1 && /Saudi/.test(sa.goes), JSON.stringify(sa));
+    ok("P1-07: tech, the other parameter, the hash, the typed text and the selected brief are all kept", /tech=tri-helix/.test(sa.url) && /utm_source=probe/.test(sa.url) && /#form$/.test(sa.url) && sa.name === "Unsent Name" && (await cp.inputValue("#message")) === "Unsent message that must survive." && /Tri-Helix/i.test(sa.brief), JSON.stringify(sa));
+    let sent = null; await cp.route("**/api/enquiries", async (route) => { sent = JSON.parse(route.request().postData() || "{}"); await route.fulfill({ status: 500, contentType: "application/json", body: "{}" }); });
+    await cp.fill("#email", "probe@example.test"); await cp.locator('form button[type="submit"]').click(); await sleep(700);
+    ok("P1-07: the form would send the office that is shown (request intercepted, nothing submitted)", sent && sent.region === "ksa", JSON.stringify(sent && sent.region));
+    await cp.unroute("**/api/enquiries");
+    await cp.goBack(); await sleep(500); const back = await st();
+    ok("P1-07: Back restores Europe everywhere, with the typed text still there", /region=europe/.test(back.url) && back.checked === "europe" && /Poland|Europe/.test(back.goes) && back.name === "Unsent Name", JSON.stringify(back));
+    await cp.goForward(); await sleep(500); const fwd = await st();
+    ok("P1-07: Forward restores Riyadh", /region=ksa/.test(fwd.url) && fwd.checked === "ksa" && /Saudi/.test(fwd.goes), JSON.stringify(fwd));
+    const copied = cp.url(); await cp.reload({ waitUntil: "load" }); await sleep(800); const re = await st();
+    ok("P1-07: a refresh (and so a copied link) shows the chosen office", cp.url() === copied && re.checked === "ksa" && /Saudi/.test(re.goes), JSON.stringify(re));
     await cx.close(); }
 
   // ===== 3. CMS: edit the Saudi region, save, reload, publish; empty fields fall back

@@ -11,8 +11,8 @@ export const ALIASES: Record<string, string[]> = {
   riyadh: ["Riyad", "Ar Riyadh", "Al Riyadh", "Riyadh City"],
   jeddah: ["Jiddah", "Jedda", "Jidda", "Jeddah City"],
   madinah: ["Madina", "Medina", "Al Madinah", "Madinah Al Munawwarah"],
-  doha: ["Al Doha", "Qatar"],
-  muscat: ["Masqat", "Oman"],
+  doha: ["Al Doha"],
+  muscat: ["Masqat"],
   bahrain: ["Manama", "Kingdom of Bahrain"],
   kuwait: ["Kuwait City"],
   hannover: ["Hanover"],
@@ -20,9 +20,15 @@ export const ALIASES: Record<string, string[]> = {
   miami: ["Miami Beach"],
   "las-vegas": ["Vegas"],
   brazil: ["Brasil", "Belem"],
-  poland: ["Polska", "Poznan"],
+  poland: ["Poznan", "Posen"],
   shanghai: [],
 };
+
+/**
+ * Country names that are recorded against a city pin because the map has no country-level marker for them. A project whose Location
+ * names only the country ("Qatar") is listed under that pin as COUNTRY-LEVEL evidence and labelled so; it is never presented as the city.
+ */
+export const COUNTRY_TERMS: Record<string, string[]> = { doha: ["Qatar"], muscat: ["Oman"], poland: ["Poland", "Polska"] };
 
 const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Whole-word match of any term inside a location. */
@@ -31,7 +37,12 @@ export const mentions = (location: string, terms: string[]) => {
   return terms.some((t) => { const n = norm(t); return n !== "" && new RegExp(`(^|[^a-z0-9])${escape(n)}([^a-z0-9]|$)`).test(loc); });
 };
 
-export const termsFor = (p: Pick<Place, "id" | "name">, extra: string[] = []) => [p.name, ...(ALIASES[p.id] ?? []), ...extra];
+const placeTerms = (p: Pick<Place, "id" | "name">, extra: string[] = []) => [p.name, ...(ALIASES[p.id] ?? []), ...extra];
+export const termsFor = (p: Pick<Place, "id" | "name">, extra: string[] = []) => [...placeTerms(p, extra), ...(COUNTRY_TERMS[p.id] ?? [])];
+
+/** How a Location supports a place: it names the place itself, only its country, or neither. */
+export const matchLevel = (p: Pick<Place, "id" | "name">, location: string | undefined, extra: string[] = []): "place" | "country" | null =>
+  !location ? null : mentions(location, placeTerms(p, extra)) ? "place" : mentions(location, COUNTRY_TERMS[p.id] ?? []) ? "country" : null;
 
 /** Slugs of the projects whose Location mentions the place (name, a known variant, or a variant added in Site settings). */
 export const projectsAt = (p: Pick<Place, "id" | "name">, projects: { slug: string; location?: string }[], extra: string[] = []) => {

@@ -85,14 +85,19 @@ function Glyph({ category, seed }: { category: TechCategory; seed: number }) {
 export function Showroom() {
   const brief = useBrief();
   const { technologies: TECHNOLOGIES, techCategories: TECH_CATEGORIES, imageById } = useContent();
-  const [cat, setCat] = useState<TechCategory>(TECH_CATEGORIES[0].key);
+  // Only categories that have at least one published technology are offered (no empty filters). A technology whose category is missing or
+  // no longer exists stays discoverable under All; with no usable category at all the stage simply shows every technology.
+  const CATS = useMemo(() => TECH_CATEGORIES.filter((c) => TECHNOLOGIES.some((t) => t.category === c.key)), [TECH_CATEGORIES, TECHNOLOGIES]);
+  const [catState, setCat] = useState<TechCategory>(CATS[0]?.key ?? "");
+  const cat: TechCategory = CATS.some((c) => c.key === catState) ? catState : CATS[0]?.key ?? "";
   const [selected, setSelected] = useState<string | null>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const [filter, setFilter] = useState<TechCategory | "all">("all");
+  const [filterState, setFilter] = useState<TechCategory | "all">("all");
+  const filter = filterState === "all" || CATS.some((c) => c.key === filterState) ? filterState : "all";
 
-  const inCat = useMemo(() => TECHNOLOGIES.filter((t) => t.category === cat), [TECHNOLOGIES, cat]);
+  const inCat = useMemo(() => (cat ? TECHNOLOGIES.filter((t) => t.category === cat) : TECHNOLOGIES), [TECHNOLOGIES, cat]);
   const sel: Technology | undefined = TECHNOLOGIES.find((t) => t.slug === selected);
-  const chosen = sel && sel.category === cat ? sel : undefined;
+  const chosen = sel && (!cat || sel.category === cat) ? sel : undefined;
 
   // Pointer parallax on the stage (skipped for reduced motion).
   useEffect(() => {
@@ -197,24 +202,36 @@ export function Showroom() {
   useEffect(() => { playAnim(); return stopAnim; // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chosenSlug, cat]);
 
-  const meta = TECH_CATEGORIES.find((c) => c.key === cat) ?? TECH_CATEGORIES[0];
+  const meta = CATS.find((c) => c.key === cat);
+  const catLabel = (key: string) => TECH_CATEGORIES.find((c) => c.key === key)?.label;
   const list = TECHNOLOGIES.filter((t) => filter === "all" || t.category === filter);
+
+  if (TECHNOLOGIES.length === 0) {
+    return (
+      <div className="panel" style={{ padding: "clamp(20px, 3vw, 32px)", display: "grid", gap: 12, justifyItems: "start" }} data-empty>
+        <h2 style={{ fontSize: "1.3rem" }}>Our technologies are being updated.</h2>
+        <p className="muted">Tell us what you want visitors to see and do, and we will suggest the right technology.</p>
+        <Link href="/contact" className="btn btn-primary">Start a project →</Link>
+      </div>
+    );
+  }
 
   return (
     <>
       <div className="showroom panel">
         <div className="show-top">
-          <div role="group" aria-label="Technology categories" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            {TECH_CATEGORIES.map((c) => (
+          <div role="group" aria-label="Showroom category" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            {CATS.length > 0 && <span className="eyebrow" aria-hidden="true" style={{ marginRight: 4 }}>Showroom</span>}
+            {CATS.map((c) => (
               <button key={c.key} type="button" className="chip" aria-pressed={cat === c.key} onClick={() => { setCat(c.key); setSelected(null); }}>
                 {c.label}
               </button>
             ))}
           </div>
-          <a href="#browse" className="btn">View all technologies</a>
+          <a href="#browse" className="btn">Browse the full list ↓</a>
         </div>
 
-        <p className="muted" style={{ padding: "0 1.25rem" }}>{meta.blurb}</p>
+        {meta?.blurb && <p className="muted" style={{ padding: "0 1.25rem" }}>{meta.blurb}</p>}
 
         <div
           ref={stage}
@@ -276,7 +293,7 @@ export function Showroom() {
           {chosen ? (
             <div className="detail" role="region" aria-label={`${chosen.name} details`}>
               <div style={{ minWidth: 0 }}>
-                <p className="eyebrow">{meta.label}</p>
+                <p className="eyebrow">{catLabel(chosen.category) ?? "Technology"}</p>
                 <h3 style={{ marginTop: 4 }}>{chosen.name}</h3>
                 <p className="muted" style={{ marginTop: 8 }}>{chosen.summary}</p>
               </div>
@@ -294,16 +311,17 @@ export function Showroom() {
           </div>
         </div>
         <p className="eyebrow" style={{ padding: "0 1.25rem 1.1rem", opacity: 0.65 }}>
-          Concept showroom · exhibit shapes are abstract and will be matched to actual equipment
+          Concept showroom · exhibit shapes are illustrations, not the actual equipment
         </p>
       </div>
 
       <section id="browse" className="section" style={{ paddingBottom: 0 }}>
         <p className="eyebrow">Browse</p>
         <h2 style={{ marginTop: 10 }}>All technologies</h2>
-        <div role="group" aria-label="Filter by category" style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "1.5rem 0" }}>
+        <div role="group" aria-label="Filter the list by category" style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "1.5rem 0", alignItems: "center" }}>
+          <span className="eyebrow" aria-hidden="true" style={{ marginRight: 4 }}>Filter the list</span>
           <button type="button" className="chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
-          {TECH_CATEGORIES.map((c) => (
+          {CATS.map((c) => (
             <button key={c.key} type="button" className="chip" aria-pressed={filter === c.key} onClick={() => setFilter(c.key)}>{c.label}</button>
           ))}
         </div>
@@ -311,8 +329,8 @@ export function Showroom() {
         <ul className="tech-grid">
           {list.map((t) => (
             <li key={t.slug} id={`cat-${t.category}-${t.slug}`} className="panel tech-item" data-vcard>
-              <CardMedia id={`tech-${t.slug}`} title={t.name} video={t.video} posterImageId={t.media?.[0]} />
-              <p className="eyebrow">{(TECH_CATEGORIES.find((c) => c.key === t.category) ?? TECH_CATEGORIES[0]).label}</p>
+              <CardMedia id={`tech-${t.slug}`} title={t.name} video={t.video} cover={t.cover} media={t.media} />
+              <p className="eyebrow">{catLabel(t.category) ?? "Technology"}</p>
               <h3 style={{ marginTop: 6 }}>
                 <Link href={`/technologies/${t.slug}`} className="accent">{t.name}</Link>
               </h3>

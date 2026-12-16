@@ -1,6 +1,8 @@
 // NOTE: the map lists projects from their published Location text (src/content/mapMatch.ts); the `related` lists below are the original hand-made
 // record and are no longer used for display. Offices and delivered-project locations. Locations come from the owner's list; related work is shown ONLY where the
-// company profile records that place. Country-level entries (Bahrain, Kuwait, Brazil, Poland) are not given a city.
+// company profile records that place. Country-level entries (Bahrain, Kuwait, Brazil) are not given a city.
+// The European branch office is in Poznań, Poland (city confirmed by the owner; no street address or local contact is supplied, so none is shown).
+// Its id stays "poland" because the map views, the office route and saved aliases refer to it.
 
 export type OfficeRole = "hq" | "branch";
 
@@ -21,7 +23,7 @@ export interface Place {
 export const PLACES_DATA: Place[] = [
   { id: "dubai", name: "Dubai", country: "UAE", precision: "city", office: { role: "hq", label: "Global Headquarters", region: "uae" }, project: true, group: "gulf", related: ["whx", "dubai-air-show", "chronicles-ahmed-al-maghribi", "gitex", "atm", "arab-health", "aldar-wilds"] },
   { id: "riyadh", name: "Riyadh", country: "Saudi Arabia", precision: "city", office: { role: "branch", label: "Saudi Arabia Branch", region: "ksa" }, project: true, group: "gulf", related: ["global-health-exhibition", "cityscape", "leap", "money-20-20", "world-defense-show", "ifat", "restatex", "hajj-umrah-exhibition", "iktva"] },
-  { id: "poland", name: "Poland", country: "Poland", precision: "country", office: { role: "branch", label: "Branch serving Europe", region: "europe", note: "Country-level marker: the branch city is not shown yet." }, group: "europe" },
+  { id: "poland", name: "Poznań", country: "Poland", precision: "city", office: { role: "branch", label: "European Branch", region: "europe" }, group: "europe" },
   { id: "abu-dhabi", name: "Abu Dhabi", country: "UAE", precision: "city", project: true, group: "gulf", related: ["f1-etihad", "world-future-energy-summit", "idex", "fahid-island"] },
   { id: "jeddah", name: "Jeddah", country: "Saudi Arabia", precision: "city", project: true, group: "gulf", related: ["f1-jeddah"] },
   { id: "madinah", name: "Madinah", country: "Saudi Arabia", precision: "city", project: true, group: "gulf" },

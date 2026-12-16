@@ -1,6 +1,10 @@
 import "server-only";
 import { supabaseUser } from "@/lib/supabase/server";
-import type { ContentType } from "./schema";
+import { TYPE_DEFS, type ContentType } from "./schema";
+import { projectMediaState, reviewNotes, type ReviewContext } from "./review";
+import { resolveTechCategories } from "@/content/technologies";
+import { CLIENTS } from "@/content/clients";
+import { liveTechCategories, type PublishCheckClient } from "./publish-check";
 
 export type Status = "draft" | "published" | "archived";
 
@@ -113,14 +117,18 @@ export async function recentEdits(limit = 8): Promise<Pick<ItemRow, "id" | "type
   return (data ?? []) as never;
 }
 
-export interface MissingItem { label: string; detail: string; href: string }
+export interface MissingItem { label: string; detail: string; href: string; /** The affected records, each linking to its editor. */ records?: { title: string; href: string }[] }
 
 /** "What is still missing?" for the dashboard, computed from the working copies. */
 export async function missingContent(): Promise<MissingItem[]> {
   const sb = await supabaseUser();
   if (!sb) return [];
-  const { data } = await sb.from("content_items").select("type,slug,title,status,draft").neq("status", "archived").limit(5000);
-  const rows = (data ?? []) as { type: ContentType; slug: string; title: string; status: Status; draft: Record<string, unknown> }[];
+  const [{ data }, { data: mediaRows }] = await Promise.all([
+    sb.from("content_items").select("id,type,slug,title,status,draft").neq("status", "archived").limit(5000),
+    sb.from("media_assets").select("id,kind,visibility").limit(2000),
+  ]);
+  const rows = (data ?? []) as { id: string; type: ContentType; slug: string; title: string; status: Status; draft: Record<string, unknown> }[];
+  const rec = (r: { id: string; type: ContentType; title: string }) => ({ title: r.title, href: `/admin/content/${r.type}/${r.id}` });
   const of = (t: ContentType) => rows.filter((r) => r.type === t);
   const out: MissingItem[] = [];
   const live = (t: ContentType) => of(t).filter((r) => r.status === "published").length;
@@ -142,8 +150,42 @@ export async function missingContent(): Promise<MissingItem[]> {
   const regions = of("region");
   const noEmail = regions.filter((r) => !r.draft.email).length;
   if (regions.length && noEmail) out.push({ label: `${noEmail} region${noEmail === 1 ? "" : "s"} without a contact email`, detail: "Enquiries for that region use the general contact.", href: "/admin/content/region" });
-  const noMedia = of("project").filter((p) => p.status === "published" && !(p.draft.media as unknown[] | undefined)?.length).length;
-  if (noMedia) out.push({ label: `${noMedia} published project${noMedia === 1 ? "" : "s"} without media`, detail: "Add authentic project photos or video when approved.", href: "/admin/content/project" });
+  // Project media, reported as three different things (a project with a video but no photos is not "without media").
+  const publicImages = new Set(((mediaRows ?? []) as { id: string; kind: string; visibility: string }[]).filter((m) => m.kind !== "document" && m.visibility === "public").map((m) => m.id));
+  const liveProjects = of("project").filter((p) => p.status === "published").map((p) => ({ p, m: projectMediaState(p.draft, (id) => publicImages.has(id)) }));
+  const group = (list: typeof liveProjects, label: (n: number) => string, detail: string) => { if (list.length) out.push({ label: label(list.length), detail, href: "/admin/content/project", records: list.map((x) => rec(x.p)) }); };
+  const pl = (n: number) => `${n} published project${n === 1 ? "" : "s"}`;
+  group(liveProjects.filter((x) => x.m.cover.kind === "none"), (n) => `${pl(n)} with no cover source`, "No poster, no public project photo and no video: the Work card shows the branded text panel. Add a photo in Project media or choose a Card cover / Video poster image (it works without a video).");
+  group(liveProjects.filter((x) => x.m.cover.kind === "youtube" || x.m.cover.kind === "drive"), (n) => `${pl(n)} whose cover is an external video thumbnail`, "The card uses the YouTube or Google Drive thumbnail. That address is not checked here and may not always answer; choose a Card cover / Video poster image for a dependable cover.");
+  group(liveProjects.filter((x) => x.m.photos === 0), (n) => `${pl(n)} with no uploaded photos`, "Nothing is chosen under Project media. Add authentic project photos when approved.");
+  group(liveProjects.filter((x) => !x.m.video), (n) => `${pl(n)} with no full video`, "No Main video link, so there is no card preview and no player on the project page.");
+
+  // Review notes per record: links to items that no longer exist, technologies without a valid category, title and Year that disagree.
+  const site0 = of("setting").find((x) => x.slug === "site");
+  const liveCats = await liveTechCategories(sb as unknown as PublishCheckClient);
+  const ctx: ReviewContext = {
+    publishedCategories: liveCats.ok ? liveCats.value.map((c) => ({ key: c.key, label: c.label })) : undefined,
+    refs: Object.fromEntries((Object.keys(TYPE_DEFS) as ContentType[]).map((t) => [t, of(t).map((r) => ({ slug: r.slug, title: r.title, status: r.status }))])),
+    categories: resolveTechCategories(site0?.draft.technology_categories).map((c) => ({ key: c.key, label: c.label })),
+  };
+  const noted = rows.map((r) => ({ r, notes: reviewNotes(TYPE_DEFS[r.type], { title: r.title, data: r.draft }, ctx) }));
+  const flag = (label: (n: number) => string, detail: string, type: ContentType, pick: (n: { field: string; level: string; text: string }, r: (typeof rows)[number]) => boolean) => {
+    const hits = noted.filter((x) => x.r.type === type && x.notes.some((n) => pick(n, x.r)));
+    if (hits.length) out.push({ label: label(hits.length), detail, href: `/admin/content/${type}`, records: hits.map((x) => rec(x.r)) });
+  };
+  for (const t of Object.keys(TYPE_DEFS) as ContentType[]) {
+    const refFields = TYPE_DEFS[t].fields.filter((f) => f.type === "ref" || f.type === "refs");
+    if (!refFields.length) continue;
+    flag((n) => `${n} ${n === 1 ? TYPE_DEFS[t].label.toLowerCase() : TYPE_DEFS[t].plural.toLowerCase()} with a link to something that no longer exists`, `Open the record and repair ${refFields.map((f) => `"${f.label}"`).join(" or ")}: the stale link shows nothing on the public site.`, t, (n) => n.level === "warn" && refFields.some((f) => f.key === n.field));
+  }
+  flag((n) => `${n} technolog${n === 1 ? "y" : "ies"} without a valid category`, "No category, or one that is no longer in the list. Drafts can stay as they are; a category is needed to publish. Until then a live technology appears under All only.", "technology", (n) => n.field === "category");
+  flag((n) => `${n} project${n === 1 ? "" : "s"} where the title and Year disagree`, "The title states one year and the Year field another. Check which is right.", "project", (n) => n.field === "year");
+  // Clients still on starter data, while projects are managed here: the starter links use the original slugs.
+  if (!clients.length && of("project").length) {
+    const live = new Set(of("project").filter((p) => p.status === "published").map((p) => p.slug));
+    const stale = CLIENTS.filter((c) => !c.projects.some((p) => live.has(p)));
+    if (stale.length) out.push({ label: `${stale.length} starter client${stale.length === 1 ? "" : "s"} with no matching published project`, detail: `Clients are not managed in the CMS yet, so their built-in project links cannot be repaired here (${stale.slice(0, 6).map((c) => c.name).join(", ")}${stale.length > 6 ? ", ..." : ""}). They show as plain names. Import Clients as drafts, fix "Related projects" on each, then review and publish.`, href: "/admin/content/client" });
+  }
   const site = of("setting").find((s) => s.slug === "site");
   if (!site) out.push({ label: "Site settings not created", detail: "Public contact details, social links, default SEO and the company profile download live here.", href: "/admin/content/setting" });
   else {

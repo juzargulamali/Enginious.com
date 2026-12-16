@@ -2,7 +2,7 @@
 // every published project/technology has a page, drafts stay private, SEO metadata. Video playback of real YouTube is NOT covered here (stubs elsewhere).
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path");
-const { adoptAll } = require("./lib-adopt.cjs");
+const { adoptAll, importDrafts, reviewAndPublish } = require("./lib-adopt.cjs");
 const BASE = process.argv[2] || "http://localhost:3300";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
@@ -14,7 +14,49 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   const b = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
   const login = async (email) => { const c = await b.newContext({ viewport: { width: 1440, height: 1000 } }); const p = await c.newPage(); await p.goto(BASE + "/admin/login", { waitUntil: "load" }); await p.fill("#email", email); await p.fill("#password", "correct-horse-battery"); await p.click('button[type="submit"]'); await p.waitForURL(/\/admin\/?$/); return { c, p }; };
   const admin = await login("admin@test.local");
-  await adoptAll(admin.p, BASE, ["project", "technology", "setting", "solution", "region", "page_seo"]);
+  // ===== PUBLISH RULES (correction pass). What may go live is decided by the PUBLISHED category list (or the built-in list while Site
+  // settings are still starter content), never by an unpublished Site settings draft. Checked for single publish and the bulk reviewed import.
+  { const p = admin.p; const PROBE = "Draft Only Probe";
+    const openSettings = async () => { await p.goto(BASE + "/admin/content/setting", { waitUntil: "load" }); await p.locator("table.adm-table a.t").first().click(); await p.waitForSelector("#ed-title"); };
+    const openTech = async () => { await p.goto(BASE + "/admin/content/technology?sort=created", { waitUntil: "load" }); await p.locator("table.adm-table a.t").first().click(); await p.waitForSelector("#ed-title"); };
+    const saveDraft = async () => { await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d\d:\d\d/.test(document.body.innerText), null, { timeout: 15000 }); await sleep(400); };
+    const cats = p.locator('[data-field="technology_categories"]'); const sel = p.locator('[data-field="category"] select');
+    const addProbe = async () => { await openSettings(); await cats.locator("button", { hasText: /^Add technology categor/ }).click(); await sleep(200); await cats.locator(".adm-rep-row").last().locator("input").first().fill(PROBE); };
+    const dropProbe = async () => { await openSettings(); await cats.locator(".adm-rep-row", { has: p.locator(`input[value="${PROBE}"]`) }).getByRole("button", { name: "Remove" }).click(); await sleep(200); };
+    const tryPublish = async () => { await p.getByRole("button", { name: /Save and (publish|update live page)/ }).click(); await p.waitForFunction(() => document.querySelector(".adm-alert-error") || /Published\. The public page/.test(document.body.innerText), null, { timeout: 25000 }); await sleep(500); return p.locator("body").innerText(); };
+    const blockNote = () => p.locator('[data-review="block"][data-review-field="category"]');
+
+    // --- before adoption: Site settings and technologies exist only as imported drafts; the live list is the built-in one
+    await importDrafts(p, BASE, "setting"); await importDrafts(p, BASE, "technology");
+    await addProbe(); await saveDraft();
+    await openTech(); const title = await p.inputValue("#ed-title"); const original = await sel.inputValue();
+    await sel.selectOption({ label: PROBE }); await saveDraft(); await p.reload({ waitUntil: "load" }); await p.waitForSelector("#ed-title");
+    ok("a category that exists only in a Site settings draft is offered to the editor, with a note that it is not published yet", /has not been published/.test(await blockNote().innerText().catch(() => "")));
+    let body = await tryPublish();
+    ok("single publish is refused for a draft-only category (imported settings never published)", !/Published\. The public page/.test(body) && (await p.locator(".adm-alert-error").count()) >= 1);
+    await p.goto(BASE + "/admin/content/technology", { waitUntil: "load" });
+    await p.getByRole("button", { name: "Review and publish imported content" }).click(); await p.getByLabel(/I have opened and reviewed every imported item/).check(); await p.getByRole("button", { name: "Publish reviewed content" }).click();
+    await p.waitForFunction(() => /Nothing was published|Published \d+ reviewed item/.test(document.body.innerText), null, { timeout: 40000 });
+    const bulk = await p.locator(".adm-err").first().innerText().catch(() => "");
+    ok("bulk reviewed import is refused as a whole and names the record and the reason", /Nothing was published/.test(bulk) && bulk.includes(title) && /not in the published category list|has not been published/.test(bulk), bulk.slice(0, 300));
+    await p.reload({ waitUntil: "load" });
+    ok("nothing went live: the technologies are still waiting for the reviewed publishing step", (await p.getByRole("button", { name: "Review and publish imported content" }).count()) === 1 && (await get("/technologies")).status === 200 && !(await get("/technologies")).text.includes(PROBE));
+    await openTech(); await sel.selectOption(original); await saveDraft(); await dropProbe(); await saveDraft();
+    await adoptAll(p, BASE, ["project"]); await reviewAndPublish(p, BASE, "technology"); await reviewAndPublish(p, BASE, "setting");
+    ok("with valid categories the bulk reviewed import still publishes", true);
+    await adoptAll(p, BASE, ["solution", "region", "page_seo"]);
+
+    // --- after adoption: the live list is the published Site settings
+    await addProbe(); await saveDraft();
+    await openTech(); await sel.selectOption({ label: PROBE });
+    body = await tryPublish();
+    ok("after adoption, a category saved only as a Site settings draft still cannot go live on a technology", !/Published\. The public page/.test(body) && !(await get("/technologies")).text.includes(PROBE), body.slice(0, 200));
+    await openSettings(); await publish(p);
+    await openTech(); await p.waitForSelector(`[data-field="category"] select`); ok("the unpublished choice was kept as a draft, not lost", (await sel.locator("option:checked").innerText()) === PROBE);
+    await publish(p);
+    ok("once Site settings are published with the category, the same technology publishes and the public page shows it", (await get("/technologies")).text.includes(PROBE));
+    await openTech(); await sel.selectOption(original); await publish(p); await dropProbe(); await publish(p);
+    ok("clean-up: the probe category is gone from the public page", !(await get("/technologies")).text.includes(PROBE)); }
   const { p } = await login("editor@test.local");
   const sharp = require("sharp");
   const create = async (type, title) => { await p.goto(BASE + `/admin/content/${type}/new`, { waitUntil: "load" }); await sleep(300); await p.fill("#title", title); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(new RegExp(`/admin/content/${type}/[0-9a-f-]{36}$`)); };
@@ -23,8 +65,9 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   // ===== 0. an empty category cannot crash the Technologies showroom
   { const cx = await b.newContext({ viewport: { width: 1280, height: 900 } }); const pg = await cx.newPage(); const errs = []; pg.on("pageerror", (e) => errs.push(String(e)));
     await pg.goto(BASE + "/technologies", { waitUntil: "load" }); await sleep(800);
-    await pg.locator(".showroom .chip", { hasText: /^Interactive Digital Games$/ }).click(); await sleep(500);
-    ok("an empty category shows a clear message and disabled arrows", (await pg.locator(".exh-empty").count()) === 1 && (await pg.getByRole("button", { name: /Guided tour|Next exhibit/ }).isDisabled()) && (await pg.locator('button[aria-label="Previous exhibit"]').isDisabled()));
+    // P1-06: a category with no published technology is not offered at all (showroom or list filter), so there is no empty filter to land on
+    ok("an empty category is not offered in the showroom or the list filter", (await pg.locator(".showroom .chip", { hasText: /^Interactive Digital Games$/ }).count()) === 0 && (await pg.locator("#browse .chip", { hasText: /^Interactive Digital Games$/ }).count()) === 0 && (await pg.locator("#browse .chip", { hasText: /^All$/ }).count()) === 1);
+    ok("the two controls are labelled apart (Showroom / Filter the list) and no development copy about future artwork is shown", (await pg.getByRole("group", { name: "Showroom category" }).count()) === 1 && (await pg.getByRole("group", { name: "Filter the list by category" }).count()) === 1 && !/will be matched to actual equipment/.test(await pg.locator("main").innerText()) && /illustrations, not the actual equipment/i.test(await pg.locator(".showroom").innerText()));
     await pg.locator(".stage").hover(); await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowLeft"); await pg.mouse.move(100, 400); await pg.mouse.move(1180, 400); await sleep(1500);
     await pg.locator(".showroom .chip", { hasText: /^Kinetic$/ }).click(); await sleep(400); await pg.getByRole("button", { name: /Guided tour|Next exhibit/ }).click(); await sleep(300);
     ok("keys, steering and switching back to a full category all work afterwards, with no page error", (await pg.locator('.exhibit[aria-pressed="true"]').count()) === 1 && errs.length === 0, errs.join(" | "));
@@ -167,6 +210,182 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   ok("pasting a Drive link into the picker explains that it is a sharing page and points to Media", /sharing page, not an image file/.test(await p.getByRole("dialog").innerText()));
   await p.getByRole("dialog").getByRole("searchbox").fill("https://example.com/photo.jpg"); await sleep(200);
   ok("pasting any other image link says photographs cannot be added by link", /cannot be added by link/.test(await p.getByRole("dialog").innerText()));
+  // Card cover without a video (final QA): the poster is its own field and must reach the public card through the published content.
+  ok("the field is labelled Card cover / Video poster and says it works without a video", /Card cover \/ Video poster/.test(await p.locator('[data-field="video_poster"]').innerText()) && /works without a video/.test(await p.locator('[data-field="video_poster"]').innerText()));
+  await p.getByRole("dialog").getByRole("searchbox").fill("Probe showroom cut-out"); await sleep(300); await p.getByRole("dialog").locator("button.adm-mcard").first().click(); await sleep(300);
+  await p.fill("textarea >> nth=0", "Poster only, no video."); await pub(p);
+  { const cx6 = await b.newContext({ viewport: { width: 1280, height: 900 } }); const pg = await cx6.newPage(); const errs = []; pg.on("pageerror", (e) => errs.push(String(e)));
+    await pg.goto(BASE + "/work", { waitUntil: "load" }); await sleep(1200);
+    const card = pg.locator("[data-vcard]", { hasText: "Photo Message Probe" }); await card.scrollIntoViewIfNeeded(); await sleep(1200);
+    const st = await card.evaluate((el) => { const p = el.querySelector(".vc-poster"), img = p && p.querySelector("img"); return { cover: p && p.dataset.cover, media: p && p.dataset.media, img: !!img && img.complete && img.naturalWidth > 0, btn: el.querySelectorAll(".vc-btn").length, video: el.querySelector(".vc").dataset.video || "" }; });
+    ok("a published project with a card cover and no video shows that picture on its Work card", st.cover === "image" && st.img && st.media !== "failed", JSON.stringify(st));
+    ok("and the card has no Preview button and no player", st.btn === 0 && st.video === "" && (await card.locator(".vc-layer, iframe, video").count()) === 0, JSON.stringify(st));
+    await card.hover(); await sleep(700); ok("hovering it starts nothing", (await card.locator(".vc").getAttribute("data-state")) === "idle" && (await card.locator(".vc-layer").count()) === 0);
+    await pg.goto(BASE + "/work/photo-message-probe", { waitUntil: "load" }); await sleep(600);
+    ok("its project page has no video player, no Play button and no Video chapter", (await pg.locator(".vp, .vp-play, #video").count()) === 0 && errs.length === 0, errs.join(" | "));
+    const drive = pg; await drive.goto(BASE + "/work", { waitUntil: "load" }); await sleep(800);
+    ok("a video without a chosen cover keeps its own fallback (Drive thumbnail cover and no change to its button rules)", (await pg.locator("[data-vcard]", { hasText: "Drive Poster Probe" }).locator(".vc-poster").getAttribute("data-cover")) === "drive");
+    await cx6.close(); }
+
+
+  // =====================================================================================================================
+  // PHASE 1 REPAIRS (P1-01 .. P1-06). Local stand-ins only. Results are what a visitor or editor sees, not that a control exists.
+  // =====================================================================================================================
+  // ----- CMS fixtures and editor review notes (P1-03, P1-04, P1-06)
+  for (const [title, sector] of [["Sector Probe A", "Probe Sector"], ["Sector Probe B", "Probe Sector"], ["Sector Probe C", "probe   sector"]]) {
+    await create("project", title); await p.fill("textarea >> nth=0", "A sector probe."); await p.locator('[data-field="sector"] input').fill(sector);
+    if (title.endsWith("C")) {
+      ok("P1-03 CMS: the Sector box offers the spelling other projects use, and a non-blocking note points out the different spelling", (await p.locator('[data-field="sector"] datalist option[value="Probe Sector"]').count()) === 1 && /Other projects spell this sector "Probe Sector"/.test(await p.locator('[data-review-field="sector"]').innerText()));
+    }
+    await pub(p);
+  }
+  await create("project", "Year Probe 2025"); await p.fill("textarea >> nth=0", "A year probe."); await p.locator('[data-field="year"] input').fill("2020");
+  ok("P1-03 CMS: a title that states 2025 with Year 2020 shows a warning, and the Year is left as typed", /title says 2025 but Year is 2020/.test(await p.locator('[data-review-field="year"]').innerText()) && (await p.locator('[data-field="year"] input').inputValue()) === "2020");
+  await pub(p);
+  ok("P1-03 CMS: the mismatch is only a warning: the project published", (await get("/work/year-probe-2025")).status === 200);
+  await p.locator('[data-field="year"] input').fill("2025"); await sleep(200);
+  ok("P1-03 CMS: the warning goes when the two agree", (await p.locator('[data-review-field="year"]').count()) === 0);
+
+  await create("technology", "No Category Probe"); await p.fill("textarea >> nth=0", "A technology with no category yet.");
+  ok("P1-06 CMS: a draft without a category shows what to do", /No category yet/.test(await p.locator('[data-review-field="category"]').innerText()));
+  await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 });
+  ok("P1-06 CMS: the incomplete draft saves", true);
+  await p.getByRole("button", { name: /Save and publish/ }).click(); await p.waitForFunction(() => /cannot be published yet/.test(document.body.innerText), null, { timeout: 15000 });
+  ok("P1-06 CMS: publishing it is refused with the Category field named", /Category is required to publish/.test(await p.locator('[data-field="category"]').innerText()) && (await get("/technologies/no-category-probe")).status === 404);
+
+  await create("project", "Stale Link Probe"); await p.fill("textarea >> nth=0", "Will be deleted."); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(900);
+  const staleUrl = p.url();
+  await create("client", "Stale Probe Client"); const clientUrl = p.url();
+  await p.locator('[data-field="projects"] select').selectOption({ label: "Stale Link Probe (draft)" });
+  ok("P1-04 CMS: a link to an unpublished project is explained (hidden until published)", /"Stale Link Probe" is not published/.test(await p.locator('[data-review-field="projects"]').innerText()));
+  await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 });
+  await admP.goto(staleUrl, { waitUntil: "load" }); admP.on("dialog", (d) => d.accept()); await admP.getByRole("button", { name: "Delete permanently" }).click(); await admP.waitForURL(/\/admin\/content\/project$/, { timeout: 15000 });
+  await p.goto(clientUrl, { waitUntil: "load" }); await p.waitForSelector("#ed-title");
+  ok("P1-04 CMS: after the project is deleted the client record names the stale link and the field to repair, and the draft still saves", /"stale-link-probe" does not match any current project/.test(await p.locator('[data-review-field="projects"]').innerText()) && /Related projects/.test(await p.locator("[data-review-summary]").innerText()));
+  await p.fill("#ed-title", "Stale Probe Client 2"); await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 });
+
+  // a renamed published project keeps its client link through the redirect the CMS writes; an unpublished project drops out
+  const openProject = async (name) => { await p.goto(BASE + "/admin/content/project?q=" + encodeURIComponent(name), { waitUntil: "load" }); await p.locator("table.adm-table a.t").first().click(); await p.waitForSelector("#ed-title"); };
+  await openProject("Etihad"); const etihadOld = await p.locator("#ed-slug").inputValue();
+  await p.fill("#ed-slug", etihadOld + "-renamed"); await pub(p);
+  await openProject("WHX"); p.once("dialog", (d) => d.accept()); await p.getByRole("button", { name: "Unpublish" }).click(); await p.waitForFunction(() => /Unpublished\./.test(document.body.innerText), null, { timeout: 15000 }); await sleep(600);
+
+  // ----- dashboard (P1-05): three different media states, each with its records
+  await admP.goto(BASE + "/admin", { waitUntil: "load" });
+  { const t = await admP.locator('section[aria-labelledby="missing-h"]').innerText();
+    ok("P1-05 dashboard: no cover source, external-thumbnail cover, no uploaded photos and no full video are reported separately", /with no cover source/.test(t) && /with no uploaded photos/.test(t) && /with no full video/.test(t) && !/projects? without media/.test(t), t.slice(0, 300));
+    const n = (re) => Number((t.match(re) || [])[1] || 0);
+    ok("P1-05 dashboard: a project with a video but no photos is not counted as having no cover", n(/(\d+) published projects? with no uploaded photos/) > n(/(\d+) published projects? with no cover source/), `${n(/(\d+) published projects? with no uploaded photos/)} vs ${n(/(\d+) published projects? with no cover source/)}`);
+    const li = admP.locator("[data-missing]", { hasText: "with no cover source" }); await li.locator("summary").click();
+    ok("P1-05 dashboard: the affected records are listed and link to their editors", (await li.locator('ul a[href^="/admin/content/project/"]').count()) >= 1);
+    ok("P1-04 dashboard: the client with the stale link is listed for repair", (await admP.locator("[data-missing]", { hasText: /client.* with a link to something that no longer exists/ }).locator("details a", { hasText: "Stale Probe Client 2" }).count()) === 1);
+    ok("P1-06 dashboard: technologies without a valid category are listed", (await admP.locator("[data-missing]", { hasText: "without a valid category" }).locator("details a", { hasText: "No Category Probe" }).count()) === 1); }
+
+  // ----- public pages, desktop and phone width (emulated viewports, not real devices)
+  const SHOTS = process.env.P1_SHOTS;
+  const stable = (pg, id) => pg.waitForFunction((id) => { const el = document.getElementById(id); if (!el) return false; const t = Math.round(el.getBoundingClientRect().top); const w = window; w.__st = w.__st && w.__st.t === t ? { t, n: w.__st.n + 1 } : { t, n: 0 }; return w.__st.n > 40 ? { t } : false; }, id, { polling: "raf", timeout: 20000 }).then((h) => h.jsonValue()).then((v) => v.t);
+  for (const [vw, vh, label] of [[1440, 900, "desktop"], [390, 844, "phone width"]]) {
+    const cx = await b.newContext({ viewport: { width: vw, height: vh }, hasTouch: vw < 500, reducedMotion: vw < 500 ? "reduce" : "no-preference" }); const pg = await cx.newPage(); const errs = []; pg.on("pageerror", (e) => errs.push(String(e)));
+    // P1-01 anchors
+    await pg.goto(BASE + "/#global", { waitUntil: "load" }); let top = await stable(pg, "global");
+    ok(`P1-01 ${label}: a direct link to /#global lands on the Global presence heading, below the header`, top >= 60 && top <= 100 && (await pg.locator("#glob-h").isVisible()) && !(await pg.locator(".final-box").first().boundingBox().then((bx) => bx && bx.y < vh * 0.5)), `top ${top}`);
+    if (SHOTS) await pg.screenshot({ path: `${SHOTS}/anchor-global-${vw}.png` });
+    await pg.goto(BASE + "/#clients", { waitUntil: "load" }); top = await stable(pg, "clients");
+    ok(`P1-01 ${label}: a direct link to /#clients lands on the Clients heading`, top >= 60 && top <= 100, `top ${top}`);
+    await pg.goto(BASE + "/europe", { waitUntil: "load" }); await pg.getByRole("link", { name: /See the map/ }).last().click(); await pg.waitForURL(/\/#global$/); top = await stable(pg, "global");
+    ok(`P1-01 ${label}: Europe, See the map lands on the map section (not the closing call to action)`, top >= 60 && top <= 100, `top ${top}`);
+    await pg.mouse.wheel(0, -700); await sleep(900); const after = await pg.evaluate(() => Math.round(document.getElementById("global").getBoundingClientRect().top));
+    ok(`P1-01 ${label}: after the visitor scrolls, the page is not pulled back`, after > top + 300, `top ${after}`);
+    // Back/Forward between two anchors of the same page, on a fresh tab: AnchorSettle must leave whatever position the browser restores.
+    // (Measured on a plain static page in this Chromium: an entry left by Back/Forward is restored to where the visitor had scrolled;
+    // that is the case that can tell a wrong re-alignment apart, so both directions are checked on entries left that way.)
+    { const pg = await cx.newPage(); const topOf = (id) => pg.evaluate((id) => Math.round(document.getElementById(id).getBoundingClientRect().top), id); const y = () => pg.evaluate(() => Math.round(window.scrollY));
+      const near = (t) => t >= 60 && t <= 100;
+      await pg.goto(BASE + "/#clients", { waitUntil: "load" }); const c0 = await stable(pg, "clients");
+      await pg.evaluate(() => { location.hash = "#global"; }); const g0 = await stable(pg, "global");
+      ok(`P1-01 ${label}: an ordinary same-page anchor navigation is still corrected (lands below the header)`, near(c0) && near(g0), `clients ${c0}, global ${g0}`);
+      await pg.mouse.wheel(0, -500); await sleep(900); const yGlobal = await y(); const gAway = await topOf("global");
+      await pg.goBack(); await sleep(1500); await pg.mouse.wheel(0, 300); await sleep(900); const yClients = await y(); const cAway = await topOf("clients");
+      await pg.goForward(); await sleep(1500); const yFwd = await y(); const gFwd = await topOf("global");
+      ok(`P1-01 ${label}: Forward to an anchor the visitor had scrolled away from restores that position, not the anchor`, /#global$/.test(pg.url()) && !near(gAway) && Math.abs(yFwd - yGlobal) <= 8 && !near(gFwd), `left at ${yGlobal}, restored ${yFwd}, global top ${gFwd}`);
+      await pg.goBack(); await sleep(1500); const yBack = await y(); const cBack = await topOf("clients");
+      ok(`P1-01 ${label}: Back does the same for the other anchor`, /#clients$/.test(pg.url()) && !near(cAway) && Math.abs(yBack - yClients) <= 8 && !near(cBack), `left at ${yClients}, restored ${yBack}, clients top ${cBack}`);
+      await sleep(1200); ok(`P1-01 ${label}: and it stays there (no late re-alignment)`, Math.abs((await y()) - yBack) <= 2);
+      await pg.close(); }
+    // The same with a real click on an existing same-page link (the click-handler path): the hero cue on the homepage and
+    // "Browse the full list" on Technologies. Click, scroll away, Back, scroll, Forward, Back.
+    for (const [path, link, id] of [["/", "a.rh-cue", "capabilities"], ["/technologies", 'a[href="#browse"]', "browse"]]) {
+      const pg = await cx.newPage(); const topOf = () => pg.evaluate((id) => Math.round(document.getElementById(id).getBoundingClientRect().top), id); const y = () => pg.evaluate(() => Math.round(window.scrollY));
+      const near = (t) => t >= 60 && t <= 100; const who = `P1-01 ${label}: ${path} link to #${id}`;
+      await pg.goto(BASE + path, { waitUntil: "load" }); await sleep(1200);
+      const a = pg.locator(link).first();
+      if (!(await a.isVisible())) { console.log(`  SKIP ${who} (link not shown at this width)`); await pg.close(); continue; }
+      await a.click(); await pg.waitForURL(new RegExp("#" + id + "$")); const t0 = await stable(pg, id);
+      ok(`${who}: a real click lands on the target, below the header`, near(t0), `top ${t0}`);
+      await pg.mouse.move(vw / 2, vh / 2); await pg.mouse.wheel(0, 400); await sleep(900); const yAway = await y(); const tAway = await topOf();
+      await pg.goBack(); await sleep(1500); const hashGone = !pg.url().includes("#"); await pg.mouse.wheel(0, 150); await sleep(900); const yFirst = await y();
+      await pg.goForward(); await sleep(1500); const yFwd = await y(); const tFwd = await topOf();
+      ok(`${who}: after scrolling away, Back then Forward restores the scrolled position, not the anchor`, hashGone && new RegExp("#" + id + "$").test(pg.url()) && !near(tAway) && Math.abs(yFwd - yAway) <= 8 && !near(tFwd), `left at ${yAway}, restored ${yFwd}, top ${tFwd}`);
+      await pg.goBack(); await sleep(1500); const yBack = await y();
+      ok(`${who}: Back again restores the position on the entry before the click`, !pg.url().includes("#") && Math.abs(yBack - yFirst) <= 8, `left at ${yFirst}, restored ${yBack}`);
+      await sleep(1200); ok(`${who}: and it stays there`, Math.abs((await y()) - yBack) <= 2);
+      await pg.close(); }
+    await pg.goBack(); await pg.waitForURL(/\/europe$/); ok(`P1-01 ${label}: Back returns to the Europe page`, /Europe/i.test(await pg.locator("h1").innerText()));
+    await pg.goto(BASE + "/", { waitUntil: "load" });
+    const caps = await pg.locator("#capabilities a.pc2").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+    ok(`P1-01 ${label}: the capability cards open Solutions sections that exist (no card goes to the bare page top)`, caps.length === 3 && caps.every((h) => /^\/solutions#[a-z0-9-]+$/.test(h)) && caps[0] !== caps[1], caps.join(" "));
+    await pg.goto(BASE + caps[0], { waitUntil: "load" }); top = await stable(pg, caps[0].split("#")[1]);
+    ok(`P1-01 ${label}: that link lands on its Solutions section`, top >= 60 && top <= 100, `top ${top}`);
+
+    // P1-02 map
+    await pg.goto(BASE + "/#global", { waitUntil: "load" }); await stable(pg, "global");
+    const h3 = () => pg.locator(".pm-panel h3").innerText(); const pressedList = () => pg.locator('.pm-li[aria-pressed="true"]').allInnerTexts().then((a) => [...new Set(a.map((x) => x.split("\n")[0]))].join(",")); // an office that is also a project location is in both lists
+    const pressedView = () => pg.locator('.pm-bar [aria-label="Map view"] [aria-pressed="true"]').innerText();
+    const inFrame = (name) => pg.evaluate((name) => { const f = document.querySelector(".pm-frame").getBoundingClientRect(); const m = document.querySelector(`.pm-mk[aria-label^="${name}"]`); const r = m.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2; return getComputedStyle(m).visibility === "visible" && cx > f.left && cx < f.right && cy > f.top && cy < f.bottom; }, name);
+    await pg.locator(".pm-list .pm-li", { hasText: "Hannover" }).click(); await sleep(1300);
+    ok(`P1-02 ${label}: choosing Hannover zooms to Europe and shows Hannover`, (await h3()) === "Hannover" && (await pressedView()) === "Europe" && (await inFrame("Hannover")));
+    await pg.getByRole("button", { name: "UAE", exact: true }).click(); await sleep(1300);
+    ok(`P1-02 ${label}: Hannover then UAE shows Dubai, not Germany (panel, list and marker agree)`, (await h3()) === "Dubai" && (await pressedList()) === "Dubai" && (await inFrame("Dubai")) && !/Germany/.test(await pg.locator(".pm-panel").innerText()), `${await h3()} / ${await pressedList()}`);
+    await pg.getByRole("button", { name: "Europe", exact: true }).click(); await sleep(1300);
+    ok(`P1-02 ${label}: Dubai then Europe moves to the office in view (Poznań), not Dubai`, (await h3()) === "Poznań" && (await pressedList()) === "Poznań" && (await inFrame("Poznań")) && /European Branch/.test(await pg.locator(".pm-panel").innerText()) && !/country level|not shown yet/i.test(await pg.locator(".pm-panel").innerText()), await h3());
+    await pg.locator(".pm-list .pm-li", { hasText: "Riyadh" }).first().click(); await sleep(1300);
+    ok(`P1-02 ${label}: a list choice outside the zoom brings its pin into view`, (await h3()) === "Riyadh" && (await pressedView()) === "Gulf" && (await inFrame("Riyadh")));
+    await pg.getByRole("button", { name: "Europe", exact: true }).click(); await sleep(400); await pg.getByRole("button", { name: /Offices$/ }).click(); await sleep(700);
+    ok(`P1-02 ${label}: with offices switched off in Europe the panel is a neutral overview, with nothing pressed`, (await pg.locator(".pm-panel[data-overview]").count()) === 1 && (await pressedList()) === "");
+    await pg.locator(".pm-list .pm-li", { hasText: "Poznań" }).click(); await sleep(900);
+    ok(`P1-02 ${label}: choosing an office from the list switches its layer back on`, (await h3()) === "Poznań" && (await inFrame("Poznań")));
+    await pg.locator(".pm-list .pm-li", { hasText: "Abu Dhabi" }).focus(); await pg.keyboard.press("Enter"); await sleep(1200);
+    ok(`P1-02 ${label}: the list works from the keyboard`, (await h3()) === "Abu Dhabi" && (await inFrame("Abu Dhabi")));
+    if (SHOTS) await pg.screenshot({ path: `${SHOTS}/map-${vw}.png` });
+
+    // P1-04 clients
+    await pg.goto(BASE + "/#clients", { waitUntil: "load" }); await stable(pg, "clients");
+    const cl = await pg.evaluate(() => ({ story: document.querySelector(".cl-story h3")?.textContent, links: [...document.querySelectorAll(".cl-story a")].map((a) => a.getAttribute("href")), staticNames: [...document.querySelectorAll(".cl-node[data-static]")].map((n) => n.textContent), staticFocusable: [...document.querySelectorAll(".cl-node[data-static]")].some((n) => n.tabIndex >= 0 || n.tagName === "BUTTON"), text: document.getElementById("clients").innerText }));
+    ok(`P1-04 ${label}: the section opens on a client with published work, linked to the project's current address after a rename`, cl.story === "Etihad Airways" && cl.links.length === 1 && cl.links[0] === `/work/${etihadOld}-renamed`, JSON.stringify([cl.story, cl.links]));
+    ok(`P1-04 ${label}: a client whose only project is unpublished is a plain name (not a control), and no "being added" copy is shown`, cl.staticNames.includes("American Hospital") && !cl.staticFocusable && !/being added/i.test(cl.text) && (await pg.locator('button.cl-node', { hasText: "American Hospital" }).count()) === 0, cl.staticNames.join(","));
+    if (vw > 500) { await pg.locator("button.cl-node[aria-pressed='true']").focus(); await pg.keyboard.press("ArrowRight"); await sleep(300);
+      const now = await pg.evaluate(() => ({ focus: document.activeElement?.textContent, story: document.querySelector(".cl-story h3")?.textContent, n: document.querySelectorAll(".cl-story a").length }));
+      ok("P1-04 desktop: arrow keys move between linked clients only, and the story follows", now.focus === now.story && now.story !== "Etihad Airways" && now.n >= 1, JSON.stringify(now)); }
+    if (SHOTS) await pg.locator("#clients").screenshot({ path: `${SHOTS}/clients-${vw}.png` });
+
+    // P1-03 and P1-05 Work
+    await pg.goto(BASE + "/work", { waitUntil: "load" }); await sleep(1200);
+    const chips = await pg.getByRole("group", { name: "Filter by sector" }).locator(".chip").allInnerTexts();
+    ok(`P1-03 ${label}: three projects whose sector differs only by case and spacing share one filter`, chips.filter((c) => /^probe\s+sector$/i.test(c)).length === 1 && chips.includes("Probe Sector"), chips.join("|"));
+    await pg.getByRole("group", { name: "Filter by sector" }).getByRole("button", { name: "Probe Sector", exact: true }).click(); await sleep(300);
+    ok(`P1-03 ${label}: choosing it lists all three`, (await pg.locator(".tech-grid > li").count()) === 3 && /^3 projects/.test(await pg.locator('p[role="status"]').innerText()) && (await pg.locator(".tech-grid > li h3").allInnerTexts()).every((t) => /^Sector Probe [ABC]$/.test(t)));
+    await pg.getByRole("group", { name: "Filter by region" }).getByRole("button", { name: "UAE", exact: true }).click(); await sleep(300);
+    ok(`P1-03 ${label}: a combination with no projects explains itself and offers a reset`, (await pg.locator(".tech-grid > li").count()) === 0 && /No projects match these filters/.test(await pg.locator("[data-empty]").innerText()));
+    await pg.locator("[data-empty]").getByRole("button", { name: /Show all \d+ projects/ }).click(); await sleep(300);
+    const cards = await pg.evaluate(() => [...document.querySelectorAll(".tech-grid > li")].map((li) => { const vc = li.querySelector(".vc"); const img = vc?.querySelector("img"); const shown = img && getComputedStyle(img).display !== "none"; return { h: vc ? Math.round(vc.getBoundingClientRect().height) : -1, w: vc ? Math.round(vc.getBoundingClientRect().width) : 0, panel: vc?.querySelector(".vc-fb b")?.textContent || "", broken: !!(shown && img.complete && img.naturalWidth === 0), stripes: li.querySelectorAll(".ph").length }; }));
+    ok(`P1-05 ${label}: the reset shows every project, each with a media frame of the same height, no striped placeholder`, cards.length > 20 && cards.every((c) => c.h > 0 && Math.abs(c.h - cards[0].h) <= 1 && c.stripes === 0), JSON.stringify(cards.slice(0, 3)));
+    await pg.evaluate(async () => { for (const img of document.querySelectorAll(".tech-grid img")) { img.loading = "eager"; } window.scrollTo(0, document.body.scrollHeight); }); await sleep(2500);
+    const after2 = await pg.evaluate(() => [...document.querySelectorAll(".tech-grid > li")].map((li) => { const vc = li.querySelector(".vc"); const imgs = [...vc.querySelectorAll("img")].filter((i) => getComputedStyle(i).display !== "none"); return { broken: imgs.some((i) => i.complete && i.naturalWidth === 0), covered: imgs.some((i) => i.complete && i.naturalWidth > 0), panel: vc.querySelector(".vc-fb b")?.textContent || "" }; }));
+    ok(`P1-05 ${label}: no card shows a broken image; a card without a working picture shows its branded panel with a real location or title`, after2.every((c) => !c.broken && (c.covered || c.panel.trim().length > 1)), JSON.stringify(after2.filter((c) => c.broken || !(c.covered || c.panel)).slice(0, 3)));
+    if (SHOTS) { await pg.evaluate(() => window.scrollTo(0, 300)); await sleep(300); await pg.screenshot({ path: `${SHOTS}/work-${vw}.png` }); }
+    ok(`Phase 1 ${label}: no page errors`, errs.length === 0, errs.join(" | "));
+    await cx.close();
+  }
 
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();
