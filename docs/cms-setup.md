@@ -248,6 +248,8 @@ After migration 2:
 
 **Nothing in Phase 3 requires a migration.** Every new field is optional JSON in the existing tables; the code runs on the database as it is.
 
+Status, 16 December 2026: Phase 3 is merged to `main` (`13599ee`) and deployed. The optional migration below is **not applied** to the hosted database and awaits the owner's approval.
+
 ### 14.1 Optional migration `20261218000000_phase3_link_fields.sql` (apply only with the owner's approval)
 - **What it does:** replaces one function, `public.cms_ref_fields()`, so the database's own list of link fields gains the six Phase 3 ones (project → related projects; technology → related technologies; region → technologies, team; FAQ → solutions, technologies). No table, row, policy, bucket or grant is touched.
 - **Why:** the Phase 2 publish guard and identity backfill read that list. Without the migration they ignore the six new fields; the application still binds and checks them on save and publish.

@@ -2,7 +2,7 @@
 
 An engineering navigation index: route or feature, where it starts, what it leans on, where its content comes from and the quickest relevant check. It is **not** `sitemap.xml` and not a public page. Paths are under `src/` unless they start with `scripts/`, `supabase/` or `docs/`.
 
-**Verified against:** the Phase 3 branch (based on `main` at `5e38587`), 16 December 2026: Phase 3 rows verified in this pass; other rows as of Phase 1 and 2. **Hosted database:** the owner reports both Phase 2 migrations applied (not verified by the build session). The optional Phase 3 migration is not applied (`docs/cms-setup.md` section 14).
+**Verified against:** `main` at `13599ee` (Phase 3 merged, PR #11), 16 December 2026: Phase 3 rows verified in this pass; other rows as of Phase 1 and 2. **Hosted database:** the owner reports both Phase 2 migrations applied (not verified by the build session). The optional Phase 3 migration is not applied (`docs/cms-setup.md` section 14).
 
 **Content pipeline (every public page):** `lib/cms/schema.ts` (types, fields, validation) → `lib/content/seed.ts` (starter content) → `lib/content/load.ts` `getContent()` (published rows, media, redirects under `/work`, `/technologies`, `/insights`, `/careers`; cache tag `content`) → `lib/content/assemble.ts` (mapping, safety re-checks) → `lib/content/lean.ts` → `components/SiteShell.tsx` → `components/ContentProvider.tsx` (`useContent()` in client components). A type is **starter** until an administrator adopts it; then the CMS is authoritative. More: `docs/architecture.md`, `docs/cms-setup.md`.
 
