@@ -2,9 +2,11 @@
 // client attribution and publication need confirmation before launch (see docs/content-todo.md).
 // Photography/video are not included: none has been approved for public use.
 
-export type Region3 = "uae" | "ksa" | "international";
+export type Region3 = "uae" | "ksa" | "europe" | "international";
 
 export interface Project {
+  /** Stable CMS id (absent for built-in starter content). Used where a link must survive a rename, such as the enquiry reference. */
+  id?: string;
   slug: string;
   title: string;
   /** Client / agency relationship exactly as stated in the profile. Empty = not stated; confirm before launch. */
@@ -13,7 +15,10 @@ export interface Project {
   location: string;
   region: Region3;
   year: number;
+  /** Industry as shown publicly: the name from the managed industry list when the stored text matches one (by name or other spelling), otherwise the stored text. */
   sector: string;
+  /** Country ids (src/content/countries.ts): the structured field when filled, otherwise what the Location text states unambiguously. */
+  countries?: string[];
   summary: string;
   technologies: string[];
   caseStudy?: boolean;
@@ -22,6 +27,21 @@ export interface Project {
   challenge?: string;
   experience?: string;
   outcomes?: { label: string; value: string; source?: string }[];
+  /** Phase 3 case-study content (all optional; a simple project has none of it). */
+  projectType?: string;
+  /** Approved agency or partner credit. */
+  partnerAttribution?: string;
+  concept?: string;
+  solution?: string;
+  scope?: string[];
+  execution?: string;
+  results?: string;
+  /** Photographs of the page gallery, in order, each with an optional caption. Falls back to `media` when the gallery field is empty. */
+  gallery?: { id: string; caption?: string }[];
+  /** Further videos shown with the gallery. */
+  videos?: { title?: string; video: import("@/lib/video").VideoSpec }[];
+  /** Explicitly related projects (slugs), shown before any suggestion. */
+  related?: string[];
   media?: string[];
   /** Media id of the chosen card cover (CMS field "Card cover / Video poster"). Independent of `video`: it applies with or without one. */
   cover?: string;

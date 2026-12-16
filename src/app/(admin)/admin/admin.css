@@ -203,3 +203,17 @@
 .adm-vcheck-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .adm-vcheck details { font-size: 0.86rem; color: var(--a-muted); } .adm-vcheck summary { cursor: pointer; color: var(--a-text); }
 .adm-vcheck dl { margin: 8px 0 0; display: grid; gap: 8px; } .adm-vcheck dt { color: var(--a-text); font-weight: 600; } .adm-vcheck dd { margin: 0; }
+
+/* Phase 3: foldable field groups, publication readiness, multi-select picker */
+.ed-fold { all: unset; cursor: pointer; display: inline-flex; gap: 10px; align-items: baseline; font: inherit; color: inherit; }
+.ed-fold::before { content: "▾"; display: inline-block; width: 1em; color: var(--a-muted); }
+.ed-fold[aria-expanded="false"]::before { content: "▸"; }
+.ed-fold:focus-visible { outline: 2px solid var(--a-brand); outline-offset: 3px; border-radius: 4px; }
+.ed-fold .adm-muted { font-family: var(--font-body, inherit), sans-serif; font-size: 0.78rem; font-weight: 400; }
+.adm-fieldset[data-open="false"] { padding-block: 12px; gap: 0; }
+.ed-groups { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.ed-ready { margin: 0 0 14px; display: grid; gap: 6px; font-size: 0.88rem; }
+.ed-ready p { margin: 0; }
+.adm-badge[data-s="rec"] { color: var(--a-info); border-color: rgba(125, 180, 255, 0.45); }
+.adm-picklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 14px; max-height: 220px; overflow: auto; padding: 10px; border: 1px solid var(--a-line); border-radius: 10px; }
+.tag-table td .adm-badge { margin-left: 6px; }

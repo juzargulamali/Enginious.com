@@ -5,8 +5,11 @@ import { TYPE_DEFS, validateForPublish, type ContentType, type Data } from "./sc
 import { GROUP_LABEL, editorHref, isLive, recordRef, type HealthGroup, type HealthIssue, type HealthSnapshot, type Severity } from "./health-types.ts";
 import { REF_CLASS_LABEL, auditRefs, type RefFinding } from "./refs.ts";
 import { projectMediaState, reviewNotes } from "./review.ts";
-import { effectiveTechCategories, resolveTechCategories } from "../../content/technologies.ts";
+import { effectiveTechCategories, resolveTechCategories, resolveTechTags } from "../../content/technologies.ts";
 import { seoIssues, regionalIssues } from "./seo-health.ts";
+import { industryOf, resolveIndustries } from "./dictionary.ts";
+import { sectorKey } from "../listing.ts";
+import { projectCountries } from "../../content/countries.ts";
 import { mediaIssues } from "./media-health.ts";
 
 export interface HealthOptions { starterSlugs?: Partial<Record<ContentType, readonly string[]>> }
@@ -174,9 +177,110 @@ export interface HealthReport {
 const ORDER: Severity[] = ["critical", "attention", "unverified", "recommended"];
 export const SEVERITY_ORDER = ORDER;
 
+/**
+ * Phase 3 fields. Deliberately few, aggregated issues: optional enrichment (specifications, galleries, FAQs…) is never reported,
+ * so adding the new fields does not flood the dashboard. Only things a visitor would miss, or an approval that is not on record.
+ */
+export function enrichmentIssues(snap: HealthSnapshot): HealthIssue[] {
+  const out: HealthIssue[] = [];
+  if (!snap.complete.items || !snap.complete.published || !snap.complete.adoption) return out;
+  const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : []);
+  const names = (xs: { title: string }[]) => { const n = xs.slice(0, 4).map((x) => `"${x.title}"`).join(", "); return xs.length > 4 ? `${n} and ${xs.length - 4} more` : n; };
+  const site = snap.items.find((i) => i.type === "setting" && i.slug === "site");
+  const settingsLive = snap.initialised.includes("setting") && site?.status === "published";
+  const liveTags = resolveTechTags(settingsLive ? site!.live?.technology_tags : undefined);
+  const workTags = resolveTechTags(site?.draft.technology_tags);
+  const techs = snap.items.filter((i) => i.type === "technology" && i.status !== "archived");
+  // 1. Tags on live technologies that visitors cannot see yet (the tag is only in the working copy of Site settings).
+  const pending = new Map<string, number>();
+  const unknown = new Map<string, number>();
+  for (const t of techs) {
+    const onSite = isLive(t, snap);
+    for (const k of new Set([...list(t.draft.tags), ...(onSite ? list(t.live!.tags) : [])])) {
+      const live = liveTags.find((x) => x.key === k), work = workTags.find((x) => x.key === k);
+      if (!live && !work) unknown.set(k, (unknown.get(k) ?? 0) + 1);
+      else if (!live && work && !work.retired && onSite && list(t.live!.tags).includes(k)) pending.set(k, (pending.get(k) ?? 0) + 1);
+    }
+  }
+  if (pending.size) {
+    const labels = [...pending.keys()].map((k) => `"${workTags.find((x) => x.key === k)?.label ?? k}"`).join(", ");
+    out.push({ id: "tag.pending:site", code: "tag.pending", group: "live", severity: "recommended", record: site ? recordRef(site) : null, scope: "site", visitorsAffected: false,
+      what: `${pending.size} technology tag${pending.size === 1 ? " is" : "s are"} used on live technologies but not public yet: ${labels}.`,
+      why: "The tag list is part of Site settings. Until Site settings is published, visitors do not see these tags or their filters. Nothing else is affected.",
+      fix: "Open Technology tags, check the list, then publish Site settings.", href: "/admin/tags" });
+  }
+  if (unknown.size) {
+    out.push({ id: "tag.unknown:site", code: "tag.unknown", group: "draft", severity: "recommended", record: null, scope: "draft", visitorsAffected: false,
+      what: `${unknown.size} tag${unknown.size === 1 ? "" : "s"} still stored on technologies ${unknown.size === 1 ? "is" : "are"} no longer in the tag list: ${[...unknown.keys()].map((k) => `"${k}"`).join(", ")}.`,
+      why: "The tag was deleted from the list while records still carried it. Visitors never see a tag that is not in the list.",
+      fix: "Open Technology tags: add the tag back, or remove it from the records listed there.", href: "/admin/tags" });
+  }
+  // 2. Approvals that are not on record for clients already on the public site (aggregated; never unpublishes anything).
+  const liveClients = snap.items.filter((i) => i.type === "client" && isLive(i, snap));
+  const noDisplay = liveClients.filter((c) => c.draft._display_approved !== true);
+  const noLogo = liveClients.filter((c) => (s(c.live!.logo) || s(c.live!.logo_dark)) && c.draft._logo_approved !== true);
+  if (noDisplay.length) out.push({ id: "client.display_unrecorded:site", code: "client.display_unrecorded", group: "live", severity: "recommended", record: null, scope: "live", visitorsAffected: false,
+    what: `${noDisplay.length} published client${noDisplay.length === 1 ? " has" : "s have"} no public display permission on record: ${names(noDisplay)}.`,
+    why: "These clients were published before the permission became a requirement. They stay on the site and nothing has been hidden, but each one cannot be published again until the permission is recorded.",
+    fix: "Open each client, confirm the permission with the owner and tick the name permission under Approvals, then publish. If there is no permission, unpublish the client.", href: "/admin/content/client" });
+  if (noLogo.length) out.push({ id: "client.logo_unrecorded:site", code: "client.logo_unrecorded", group: "live", severity: "recommended", record: null, scope: "live", visitorsAffected: false,
+    what: `${noLogo.length} published client logo${noLogo.length === 1 ? " has" : "s have"} no logo approval on record: ${names(noLogo)}.`,
+    why: "These logos were published before logo approval became a requirement. They stay on the site, but the client cannot be published again with a logo until the approval is recorded.",
+    fix: "Open each client, confirm the approval and tick \"Logo use approved\", or remove the logo (and the dark-background logo) to show the name as text, then publish.", href: "/admin/content/client" });
+  // 2b. A published project that names a client in its own text while no published client record with name permission matches it.
+  const liveProjects = snap.items.filter((i) => i.type === "project" && isLive(i, snap));
+  const okClients = liveClients.filter((c) => c.draft._display_approved === true);
+  const nameKey = (v: unknown) => s(v).normalize("NFKC").replace(/\s+/g, " ").toLowerCase();
+  const covered = (p: typeof liveProjects[number]) => { const n = nameKey(p.live!.client); return okClients.some((c) => { const t = nameKey(c.title); return (t && (n === t || n.includes(t))) || list(c.live!.projects).includes(p.slug); }); };
+  const uncredited = liveProjects.filter((p) => nameKey(p.live!.client) && !covered(p));
+  if (uncredited.length) out.push({ id: "project.client_unconfirmed:site", code: "project.client_unconfirmed", group: "live", severity: "recommended", record: null, scope: "live", visitorsAffected: false,
+    what: `${uncredited.length} published project${uncredited.length === 1 ? " names" : "s name"} a client with no approved client record behind it: ${names(uncredited)}.`,
+    why: "The \"Client (as shown)\" text on a project is public as typed. It is not tied to a client record, so the name permission recorded on clients does not cover it. Nothing has been hidden.",
+    fix: "For each project: confirm the client may be named, then create or approve and publish the client record and link the project to it. If the client may not be named, clear the Client text on the project and publish it.", href: "/admin/content/project" });
+  const unapprovedCredit = liveProjects.filter((p) => s(p.live!.client_attribution) && p.draft._attribution_approved !== true);
+  if (unapprovedCredit.length) out.push({ id: "project.attribution_unrecorded:site", code: "project.attribution_unrecorded", group: "live", severity: "recommended", record: null, scope: "live", visitorsAffected: false,
+    what: `${unapprovedCredit.length} published project${unapprovedCredit.length === 1 ? " shows" : "s show"} attribution wording with no approval on record: ${names(unapprovedCredit)}.`,
+    why: "The \"Approved attribution wording\" is shown on the project page. The approval box next to it is a record only; it does not stop publishing. Nothing has been hidden.",
+    fix: "Open each project, confirm the wording with the client and tick \"Attribution approved by the client\", or clear the wording and publish.", href: "/admin/content/project" });
+  // 2c. Industries: texts on published projects that are in no industry of the managed list (only once a list exists).
+  const industries = resolveIndustries(site?.draft.industries);
+  if (industries.length) {
+    const stray = new Map<string, number>();
+    for (const p of liveProjects) { const v = s(p.live!.sector); if (v && !industryOf(v, industries)) stray.set(sectorKey(v), (stray.get(sectorKey(v)) ?? 0) + 1); }
+    if (stray.size) out.push({ id: "industry.unlisted:site", code: "industry.unlisted", group: "live", severity: "recommended", record: null, scope: "live", visitorsAffected: false,
+      what: `${stray.size} industry text${stray.size === 1 ? "" : "s"} on published projects ${stray.size === 1 ? "is" : "are"} not in the industry list (${[...stray.values()].reduce((a, b) => a + b, 0)} project${[...stray.values()].reduce((a, b) => a + b, 0) === 1 ? "" : "s"}).`,
+      why: "Visitors see these texts as separate industries in the Work filter, next to the listed ones. Near-duplicates such as two spellings of one industry split the projects between two filter options.",
+      fix: "Open Industries. For each text choose: add it as an industry, or record it as another spelling of an existing one. Then publish Site settings.", href: "/admin/industries" });
+    const liveList = resolveIndustries(settingsLive ? site!.live?.industries : undefined);
+    if (JSON.stringify(liveList) !== JSON.stringify(industries)) out.push({ id: "industry.pending:site", code: "industry.pending", group: "draft", severity: "recommended", record: site ? recordRef(site) : null, scope: "draft", visitorsAffected: false,
+      what: "The industry list has changes that are not public yet.",
+      why: "The list is part of Site settings. Visitors see the previous list until Site settings is published. Publishing it does not publish any project.",
+      fix: "Open Industries to review the list, then publish Site settings.", href: "/admin/industries" });
+  }
+  // 2d. Places: a published project whose Location does not state a country clearly and that has no Countries chosen.
+  const noCountry = liveProjects.filter((p) => s(p.live!.location) && projectCountries(p.live!.countries, s(p.live!.location)).length === 0);
+  if (noCountry.length) out.push({ id: "project.country_unclear:site", code: "project.country_unclear", group: "live", severity: "recommended", record: null, scope: "live", visitorsAffected: false,
+    what: `${noCountry.length} published project${noCountry.length === 1 ? " has" : "s have"} a Location that does not name a country clearly: ${names(noCountry)}.`,
+    why: "The Country filter on the Work page only lists a project under a country it can be sure of. These projects are still listed and searchable, but do not appear under any country. Nothing is guessed.",
+    fix: "Open each project and choose its country or countries in \"Countries\" (Basics). The Location text stays as written.", href: "/admin/content/project" });
+  // 2e. Filter data: published projects that cannot be found by industry or by year.
+  const noSector = liveProjects.filter((p) => !s(p.live!.sector)), noYear = liveProjects.filter((p) => !(typeof p.live!.year === "number" && p.live!.year > 0));
+  if (noSector.length || noYear.length) out.push({ id: "project.filter_data:site", code: "project.filter_data", group: "live", severity: "recommended", record: null, scope: "live", visitorsAffected: false,
+    what: [noSector.length ? `${noSector.length} published project${noSector.length === 1 ? " has" : "s have"} no industry (${names(noSector)})` : "", noYear.length ? `${noYear.length} ${noSector.length ? "" : `published project${noYear.length === 1 ? "" : "s"} `}ha${noYear.length === 1 ? "s" : "ve"} no year (${names(noYear)})` : ""].filter(Boolean).join("; ") + ".",
+    why: "A project without an industry or a year is listed on the Work page but is left out when a visitor filters by that detail.",
+    fix: "Open each project and fill Industry and Year under Basics, then publish.", href: "/admin/content/project" });
+  // 3. Published results without an internal evidence note (verified-figures rule).
+  const noEvidence = snap.items.filter((i) => i.type === "project" && isLive(i, snap) && Array.isArray(i.live!.outcomes) && (i.live!.outcomes as unknown[]).length > 0 && !s(i.draft._evidence));
+  if (noEvidence.length) out.push({ id: "project.evidence_missing:site", code: "project.evidence_missing", group: "live", severity: "recommended", record: null, scope: "live", visitorsAffected: false,
+    what: `${noEvidence.length} published project${noEvidence.length === 1 ? " shows" : "s show"} figures with no evidence note: ${names(noEvidence)}.`,
+    why: "Figures on a case study should be traceable to a source. The evidence note is internal and never shown to visitors.",
+    fix: "Open each project and add where the figures came from in \"Evidence for the results (internal)\", or remove figures that cannot be verified.", href: "/admin/content/project" });
+  return out;
+}
+
 export function buildHealth(snap: HealthSnapshot, opts: HealthOptions = {}): HealthReport {
   const findings = relationshipFindings(snap, opts);
-  const issues = [...relationshipIssues(findings), ...categoryIssues(snap), ...draftIssues(snap), ...missingIssues(snap), ...mediaIssues(snap), ...seoIssues(snap), ...regionalIssues(snap)];
+  const issues = [...relationshipIssues(findings), ...categoryIssues(snap), ...enrichmentIssues(snap), ...draftIssues(snap), ...missingIssues(snap), ...mediaIssues(snap), ...seoIssues(snap), ...regionalIssues(snap)];
   const allRead = Object.values(snap.complete).every(Boolean);
   if (!allRead) issues.unshift({ id: "health.unverified:site", code: "health.unverified", group: "live", severity: "unverified", record: null, scope: "site", visitorsAffected: null,
     what: "Part of the CMS data could not be read, so this report is incomplete.", why: `Not read in full: ${Object.entries(snap.complete).filter(([, v]) => !v).map(([k]) => ({ items: "content records", published: "published versions", media: "media library", redirects: "redirects", history: "version history", adoption: "which content types the site serves from the CMS" }[k] ?? k)).join(", ")}. Checks that depend on them are marked "Unable to verify" rather than healthy.`, fix: "Reload this page. If the message stays, check the database connection.", href: "/admin/health" });

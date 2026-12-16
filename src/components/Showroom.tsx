@@ -7,10 +7,8 @@ import { reducedMotion } from "@/lib/scrollBus";
 import type { ImageAsset } from "@/content/images";
 import type { TechCategory, Technology } from "@/content/technologies";
 import { useContent } from "./ContentProvider";
-import { useBrief } from "./BriefProvider";
 import { AddToBrief } from "./AddToBrief";
-import { PreviewProvider } from "./video/PreviewProvider";
-import { CardMedia } from "./video/CardMedia";
+import { TechCatalogue } from "./TechCatalogue";
 import { Photo } from "./Photo";
 
 const bigUrl = (a: ImageAsset) => `${a.src}-${a.widths[a.widths.length - 1]}.webp`;
@@ -83,7 +81,6 @@ function Glyph({ category, seed }: { category: TechCategory; seed: number }) {
 }
 
 export function Showroom() {
-  const brief = useBrief();
   const { technologies: TECHNOLOGIES, techCategories: TECH_CATEGORIES, imageById } = useContent();
   // Only categories that have at least one published technology are offered (no empty filters). A technology whose category is missing or
   // no longer exists stays discoverable under All; with no usable category at all the stage simply shows every technology.
@@ -92,8 +89,6 @@ export function Showroom() {
   const cat: TechCategory = CATS.some((c) => c.key === catState) ? catState : CATS[0]?.key ?? "";
   const [selected, setSelected] = useState<string | null>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const [filterState, setFilter] = useState<TechCategory | "all">("all");
-  const filter = filterState === "all" || CATS.some((c) => c.key === filterState) ? filterState : "all";
 
   const inCat = useMemo(() => (cat ? TECHNOLOGIES.filter((t) => t.category === cat) : TECHNOLOGIES), [TECHNOLOGIES, cat]);
   const sel: Technology | undefined = TECHNOLOGIES.find((t) => t.slug === selected);
@@ -204,7 +199,6 @@ export function Showroom() {
 
   const meta = CATS.find((c) => c.key === cat);
   const catLabel = (key: string) => TECH_CATEGORIES.find((c) => c.key === key)?.label;
-  const list = TECHNOLOGIES.filter((t) => filter === "all" || t.category === filter);
 
   if (TECHNOLOGIES.length === 0) {
     return (
@@ -315,36 +309,7 @@ export function Showroom() {
         </p>
       </div>
 
-      <section id="browse" className="section" style={{ paddingBottom: 0 }}>
-        <p className="eyebrow">Browse</p>
-        <h2 style={{ marginTop: 10 }}>All technologies</h2>
-        <div role="group" aria-label="Filter the list by category" style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "1.5rem 0", alignItems: "center" }}>
-          <span className="eyebrow" aria-hidden="true" style={{ marginRight: 4 }}>Filter the list</span>
-          <button type="button" className="chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
-          {CATS.map((c) => (
-            <button key={c.key} type="button" className="chip" aria-pressed={filter === c.key} onClick={() => setFilter(c.key)}>{c.label}</button>
-          ))}
-        </div>
-        <PreviewProvider>
-        <ul className="tech-grid">
-          {list.map((t) => (
-            <li key={t.slug} id={`cat-${t.category}-${t.slug}`} className="panel tech-item" data-vcard>
-              <CardMedia id={`tech-${t.slug}`} title={t.name} video={t.video} cover={t.cover} media={t.media} />
-              <p className="eyebrow">{catLabel(t.category) ?? "Technology"}</p>
-              <h3 style={{ marginTop: 6 }}>
-                <Link href={`/technologies/${t.slug}`} className="accent">{t.name}</Link>
-              </h3>
-              <p className="muted" style={{ marginTop: 8, fontSize: "0.92rem" }}>{t.summary}</p>
-              <div style={{ marginTop: "auto", paddingTop: 14, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <button type="button" className="chip" aria-pressed={brief.has(t.slug)} onClick={() => brief.toggle(t.slug)}>
-                  {brief.has(t.slug) ? "✓ In brief" : "+ Brief"}
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-        </PreviewProvider>
-      </section>
+      <TechCatalogue />
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { inRegion } from "@/content/countries";
 import Link from "next/link";
 import "./regions.css";
 import "@/components/neon/neon.css";
@@ -10,7 +11,8 @@ import { SceneHead } from "./neon/SceneHead";
 import { Spine } from "./neon/Spine";
 import { RegionProjects } from "./RegionProjects";
 import { VideoPlayer } from "./video/VideoPlayer";
-import { breadcrumbLd } from "@/lib/seo/jsonld";
+import { breadcrumbLd, faqLd } from "@/lib/seo/jsonld";
+import { faqsFor } from "@/lib/content/related";
 import { SLOTS } from "@/content/images";
 import { PLACES_DATA } from "@/content/places";
 import type { RegionKey } from "@/content/site";
@@ -27,7 +29,7 @@ type Defaults = { eyebrow: string; h1: React.ReactNode; lede: string; storyTitle
 type Derived = { cities: string[]; count: number };
 
 const PATH: Record<RegionKey, string> = { uae: "/uae", ksa: "/saudi-arabia", europe: "/europe" };
-const REGION_OF: Record<RegionKey, Project["region"] | null> = { uae: "uae", ksa: "ksa", europe: null };
+const REGION_OF: Record<RegionKey, Project["region"] | null> = { uae: "uae", ksa: "ksa", europe: "europe" };
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 const DEFAULTS: Record<RegionKey, Defaults> = {
@@ -69,7 +71,7 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
   const wanted = REGION_OF[regionKey];
 
   // ---- facts derived from the published projects
-  const regionProjects = wanted ? content.projects.filter((p) => p.region === wanted) : [];
+  const regionProjects = wanted ? content.projects.filter((p) => inRegion(p, wanted)) : [];
   const cities = [...new Set(regionProjects.map((p) => cityOf(p.location)).filter((c) => c && !/multi-location|^UAE$/i.test(c)))];
   const derived: Derived = { cities, count: regionProjects.length };
   const featured = r.projects.map((s) => content.projects.find((p) => p.slug === s)).filter((p): p is Project => !!p);
@@ -87,13 +89,19 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
     ? [...local.map((s) => ({ s, badge: regionKey === "uae" ? "Delivered from Dubai headquarters" : `Delivered from ${r.cardTitle ?? r.name}`, kind: "local" })), ...viaDubai.filter((s) => !local.includes(s)).map((s) => ({ s, badge: "Supported by the Dubai team", kind: "dubai" }))]
     : content.solutions.map((s) => ({ s, badge: d.serviceBadge ?? "", kind: d.serviceBadge ? "local" : "" }));
 
+  // ---- Phase 3 enrichment (all from the CMS record; each block is absent when it has nothing to show)
+  const techs = r.technologies.map((s) => content.technologies.find((t) => t.slug === s)).filter((t): t is NonNullable<typeof t> => !!t);
+  const people = r.team.map((s) => content.people.find((x) => x.id === s)).filter((x): x is NonNullable<typeof x> => !!x);
+  const photos = r.media.filter((id) => content.images[id]).slice(0, 6);
+  const faqs = faqsFor(content.faqs, "regions", regionKey);
+
   const steps = r.process.length ? r.process : content.company.process?.steps ?? [];
   const europeLocations = regionKey === "europe" ? PLACES_DATA.filter((p) => p.project && p.group === "europe") : [];
 
   const facts: { label: string; value: React.ReactNode }[] = r.facts.length ? r.facts : [
     { label: "Role", value: r.role },
     ...(r.city ? [{ label: "City", value: r.city }] : []),
-    ...(wanted ? [{ label: "Projects delivered here", value: String(derived.count) }] : europeLocations.length ? [{ label: "European project locations", value: String(europeLocations.length) }] : []),
+    ...(regionKey !== "europe" || derived.count > 0 ? [{ label: "Projects delivered here", value: String(derived.count) }] : europeLocations.length ? [{ label: "European project locations", value: String(europeLocations.length) }] : []),
     { label: "Contact", value: <a href={`mailto:${email}`}>{email}</a> },
   ];
 
@@ -109,6 +117,7 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
   return (
     <>
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: r.name, path: PATH[regionKey] }])} />
+      <JsonLd data={faqLd(faqs)} />
       <NeonController />
       <section className="rg-hero">
         <div className="container rg-hero-in">
@@ -180,6 +189,30 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
           </section>
         )}
 
+        {(techs.length > 0 || r.industries.length > 0) && (
+          <section className="scene" aria-labelledby="rg-tech-h" data-region-section="technologies">
+            <div className="container">
+              <SceneHead eyebrow={techs.length ? "Technologies" : "Industries"} title={techs.length ? `Technologies we deliver through ${name}.` : `Industries we work with through ${name}.`} id="rg-tech-h" />
+              {techs.length > 0 && <ul className="rg-chips" style={{ marginTop: 24 }}>{techs.map((t) => <li key={t.slug}><Link href={`/technologies/${t.slug}`} className="chip">{t.name}</Link></li>)}</ul>}
+              {r.industries.length > 0 && (
+                <div className="rg-where" data-region-section="industries">
+                  {techs.length > 0 && <p className="eyebrow">Industries</p>}
+                  <ul className="rg-chips">{r.industries.map((x) => <li key={x}><span className="chip" style={{ cursor: "default" }}>{x}</span></li>)}</ul>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {photos.length > 0 && (
+          <section className="scene" aria-labelledby="rg-photos-h" data-region-section="media">
+            <div className="container">
+              <SceneHead eyebrow="In pictures" title={`${name}, on site.`} id="rg-photos-h" />
+              <ul className="rg-photos">{photos.map((id) => <li key={id}><Photo id={id} sizes="(max-width: 700px) 100vw, 420px" /></li>)}</ul>
+            </div>
+          </section>
+        )}
+
         {projects.length > 0 && (
           <section className="scene" aria-labelledby="rg-proj-h">
             <div className="container">
@@ -196,6 +229,30 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
               <ol className="rg-steps" data-neon>
                 {steps.map((st, i) => <li key={st.title}><i aria-hidden="true">{String(i + 1).padStart(2, "0")}</i><b>{st.title}</b>{st.body && <span>{st.body}</span>}</li>)}
               </ol>
+            </div>
+          </section>
+        )}
+
+        {people.length > 0 && (
+          <section className="scene" aria-labelledby="rg-people-h" data-region-section="team">
+            <div className="container">
+              <SceneHead eyebrow="Local team" title={`People you work with in ${name}.`} id="rg-people-h" />
+              <ul className="rg-people">
+                {people.map((x) => (
+                  <li key={x.id} className="panel">
+                    <span><b>{x.name}</b><span className="muted">{x.role}</span></span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+
+        {faqs.length > 0 && (
+          <section className="scene" aria-labelledby="rg-faq-h" data-region-section="faqs">
+            <div className="container">
+              <SceneHead eyebrow="Questions" title={`Working with ${name}.`} id="rg-faq-h" />
+              <div className="rg-faqs">{faqs.map((f) => <details key={f.slug}><summary>{f.question}</summary><div><Markdown source={f.answer} /></div></details>)}</div>
             </div>
           </section>
         )}

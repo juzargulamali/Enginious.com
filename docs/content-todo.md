@@ -120,3 +120,30 @@ Nothing on the hosted CMS was edited, repaired, published or migrated by the Pha
 - **Video dates.** Enter "Video date" on records whose video should carry structured data. Not entered for you.
 - **Regional short answers.** Supply approved wording; they now show on the regional pages.
 - **Crawler policy.** Confirm the two switches and open the vendor pages (table in `docs/cms-setup.md`) before indexing is enabled.
+
+## Phase 3 (December): owner and website-team actions
+Nothing on the hosted CMS was edited, published or migrated by the Phase 3 work. How to enter each item: `docs/content-entry-guide.md`.
+- **Carried over (owner-reported as still open):** four projects without a cover; one project whose year disagrees with its title; client publishing and attribution approval (draft clients stay drafts until published one by one).
+- **Decide on the optional migration** `20261218000000_phase3_link_fields.sql` (`docs/cms-setup.md` section 14).
+- **Tags.** Create the tag list on *Technology tags*, assign tags (bulk or per record), then publish Site settings. No tag was created for you.
+- **Technology pages.** Add, where confirmed: how visitors interact, how it works, ideal applications, suitable for, customisation, specifications (each ticked Confirmed), requirements, markets. Nothing was written or estimated for you.
+- **Projects.** Set Project type and check Region and Location ("City, Country") so the Work filters are right; add chapters, galleries and verified figures (with the internal evidence note) to flagship projects.
+- **Solutions.** Set *Commercial offering* on the events record and the experience-centres record, and **create a separate Permanent installations record** (today one record covers both; until then that section shows a short built-in introduction using the homepage wording). Add who it is for, typical applications and FAQs.
+- **Clients.** For each client: relationship kind, approved wording, the internal approval boxes (relationship, public display, logo), dark-background logo where supplied.
+- **Testimonials.** Real, approved quotes only; link each to its project.
+- **Regional pages.** Optional: highlighted technologies, industries, photographs, local team, FAQs. Local addresses, phone numbers and staff are still not supplied and are not shown.
+- **FAQs.** Write once; choose the solutions, technologies and regional pages each should appear on.
+
+### Phase 3 final correction pass: owner and website-team actions
+Nothing on the hosted CMS was edited, published or migrated. No migration is needed for this pass.
+- **Client permissions (owner).** For every client that should be public: confirm the permission, tick *Permission to show the name publicly* (and *Logo use approved* if a logo is used), then publish. Content health lists clients that are live without a recorded permission; they stay live until you decide.
+- **Client names on projects (owner).** Content health lists published projects whose *Client (as shown)* text has no approved, published client record behind it, and projects with attribution wording without its approval. Confirm each, or clear the text.
+- **Industries (owner decision; nothing was merged).** Recommended mappings to review in CMS > Industries: *Defense* → another spelling of **Defence & Aviation**; *Real Estate* → another spelling of **Real Estate & Development**. *Sport & Entertainment* and *Sports & Gaming*: decide whether these are one industry or two; if one, choose the public name and record the other as a spelling. Then publish Site settings.
+- **Countries (website team).** For projects that Content health lists as having no clear country (for example a Location that is a venue or a region), choose Countries on the project. Check multi-country projects such as the FIFA Arab Cup Roadshow 2025: its Location is read as five countries; choose Countries explicitly if that is not exactly right.
+- **Project type.** The Work page offers the Project type filter only when published projects carry at least two different types; set it on projects to bring the filter back.
+
+### Phase 3 sign-off corrections: owner and website-team actions
+Nothing on the hosted CMS was edited, published or migrated. No migration is needed.
+- **Owner: test on the preview.** Global Health Exhibition 2025 (13 technologies) with Tri-Helix and DNA XS already selected: all thirteen appear, a removed suggestion stays removed, the total is accurate. Then a Riyadh project: Contact names the office, suggests Riyadh and lets you choose.
+- **Website team: project Technologies.** Suggestions on Contact come from each project's Technologies field; review long lists so they name only what was actually delivered.
+- **Owner decision (optional, later).** The enquiry table's technology column keeps its twelve-item rule; longer selections are stored in full alongside it and shown in the CMS and the email. A small migration could lift the rule if exports straight from the database are ever needed. Not required.

@@ -1,0 +1,35 @@
+/* Technology detail page (/technologies/[slug]): decision sections, specifications, questions.
+   One rhythm for every section: the same space above each, one heading size, one gap between a heading and what follows it, and one
+   reading width for text (cards and galleries use the full container). */
+.td-title { overflow-wrap: anywhere; hyphens: auto; }
+.td-sec { padding-block: clamp(36px, 5vw, 64px) 0; }
+.td-sec > h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); line-height: 1.15; max-width: 820px; overflow-wrap: anywhere; }
+.td-sec > h2 + * { margin-top: 16px; }
+.td-sec > h2 + .tech-grid, .td-sec > h2 + .td-gallery { margin-top: 20px; }
+.td-body { max-width: 820px; }
+/* Headings typed inside a text field sit below the section heading, never level with it. */
+.td-body :is(h2, h3, h4) { font-size: 1.1rem; line-height: 1.3; margin-top: 1.2em; }
+.td-body > .md > :first-child { margin-top: 0; }
+.td-list { margin-bottom: 0; padding-left: 1.2rem; max-width: 820px; display: grid; gap: 6px; }
+.td-sub { margin-top: 22px; }
+.td-sub h3 { font-family: var(--font-code), monospace; font-size: 0.72rem; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.td-sub h3 + * { margin-top: 10px; }
+.td-pills { list-style: none; margin-bottom: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.td-pills li { display: inline-flex; align-items: center; min-height: 36px; padding: 0 0.95rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: #c4d7db; font-size: 0.9rem; }
+.td-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.td-tags .chip { min-height: 32px; padding: 0 0.8rem; font-size: 0.82rem; }
+.td-specs { margin-bottom: 0; max-width: 820px; border-top: 1px solid var(--line); }
+.td-specs > div { display: grid; grid-template-columns: minmax(140px, 1fr) 2fr; gap: 6px 20px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.td-specs dt { font-family: var(--font-code), monospace; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brand); align-self: center; }
+.td-specs dd { margin: 0; overflow-wrap: anywhere; }
+.td-note { margin-top: 12px; max-width: 820px; }
+.td-faqs { display: grid; gap: 10px; max-width: 820px; }
+.td-faqs details { padding: 14px 18px; }
+.td-faqs summary { cursor: pointer; font-weight: 600; }
+.td-faqs details > div { margin-top: 10px; }
+.td-sec .tech-item h3 { overflow-wrap: anywhere; }
+.td-cta { margin-top: clamp(40px, 6vw, 72px); padding: clamp(20px, 3vw, 32px); display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; justify-content: space-between; }
+.td-cta h2 { font-size: clamp(1.2rem, 2vw, 1.5rem); overflow-wrap: anywhere; }
+.td-cta > div:last-child { align-items: center; }
+@media (max-width: 560px) { .td-specs > div { grid-template-columns: 1fr; } .td-cta > div:last-child { width: 100%; } }
+.td-body + .td-list { margin-top: 14px; }

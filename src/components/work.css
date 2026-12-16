@@ -1,0 +1,78 @@
+/* Work listing filters and the project (case study) page. Brand colours on the dark theme; nothing here animates layout. */
+
+/* ----- /work filter bar */
+.wk-filters { display: grid; gap: 12px; margin: 1.5rem 0 0.9rem; }
+.wk-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.wk-chips .chip { min-height: 36px; }
+/* One compact row: search, then the dropdowns. Labels are kept for screen readers and shown small above each control. */
+.wk-bar { display: grid; gap: 10px 12px; grid-template-columns: minmax(200px, 1.2fr) 3.4fr; align-items: end; }
+.wk-bar[data-selects="0"] { grid-template-columns: minmax(200px, 520px); }
+.wk-search { position: relative; }
+.wk-search .input { padding-left: 2.5rem; }
+.wk-search svg { position: absolute; left: 0.85rem; bottom: 15px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.wk-label { display: block; margin-bottom: 0.3rem; font-family: var(--font-code), monospace; font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.wk-more-btn { display: none; }
+.wk-selects { display: grid; gap: 10px 12px; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
+.wk-selects > div { min-width: 0; }
+.wk-selects .select { width: 100%; appearance: none; padding-right: 2.2rem; background-image: linear-gradient(45deg, transparent 50%, #27cdd8 50%), linear-gradient(135deg, #27cdd8 50%, transparent 50%); background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%; background-size: 5px 5px; background-repeat: no-repeat; text-overflow: ellipsis; }
+.wk-selects .select[data-on="1"] { border-color: var(--brand); }
+.wk-active { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; list-style: none; padding: 0; margin: 0; }
+.wk-active .chip { min-height: 32px; padding: 0 0.75rem; font-size: 0.8rem; border-color: var(--brand-deep); max-width: 100%; }
+.wk-active .chip span[aria-hidden] { color: var(--brand); font-size: 1rem; line-height: 1; }
+.wk-clear { background: none; border: 0; padding: 0.3rem 0.2rem; font: inherit; font-size: 0.85rem; color: var(--brand); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.wk-count { margin: 0 0 14px; font-size: 0.9rem; }
+.wk-filters :is(button, select, input):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (max-width: 900px) { .wk-bar { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  /* Phones: region chips scroll sideways inside their own row (the page never does); the dropdowns sit behind one "Filters" button. */
+  .wk-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter, 20px) * -1); padding-inline: var(--gutter, 20px); scroll-padding-inline: var(--gutter, 20px); }
+  .wk-chips::-webkit-scrollbar { display: none; }
+  .wk-chips .chip { flex: none; }
+  .wk-more-btn { display: inline-flex; justify-self: start; }
+  .wk-selects { grid-template-columns: 1fr 1fr; margin-top: 10px; }
+  .wk-selects[data-open="0"] { display: none; }
+}
+@media (max-width: 340px) { .wk-selects { grid-template-columns: 1fr; } }
+
+/* ----- /work/[slug] */
+.pj-credit { margin-top: 14px; color: #b9cdd2; font-size: 0.95rem; }
+.pj-hero { position: relative; width: 100%; max-width: 980px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 14px; border: 1px solid var(--line); background: #04121a; }
+.pj-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px 28px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.pj-list li { position: relative; padding-left: 1.4rem; color: #c8dade; }
+.pj-list li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 8px; height: 8px; border-radius: 2px; background: var(--brand); box-shadow: 0 0 10px rgba(39, 205, 216, 0.5); }
+.pj-figures { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin: 0; }
+.pj-figures > div { padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: rgba(39, 205, 216, 0.05); display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px; }
+.pj-figures dt { color: var(--muted); font-size: 0.85rem; }
+.pj-figures dd { margin: 0; font-size: clamp(1.4rem, 2.4vw, 1.9rem); font-weight: 600; color: #fff; line-height: 1.15; overflow-wrap: anywhere; }
+.pj-figures dd small { display: block; margin-top: 4px; font-size: 0.72rem; font-weight: 400; color: var(--muted); }
+.pj-videos { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.pj-videos figure { margin: 0; }
+.pj-videos figcaption { margin-top: 8px; font-size: 0.9rem; color: #c8dade; }
+.pj-quote { margin: 0; padding: clamp(20px, 3vw, 36px); border-left: 3px solid var(--brand); }
+.pj-quote blockquote { margin: 0; font-size: clamp(1.1rem, 1.8vw, 1.4rem); line-height: 1.5; color: #fff; }
+.pj-quote figcaption { margin-top: 18px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: #b9cdd2; font-size: 0.92rem; }
+.pj-quote .who { position: relative; width: 52px; height: 52px; flex: none; border-radius: 50%; overflow: hidden; border: 1px solid var(--line-strong); }
+.pj-quote .logo { position: relative; width: 96px; height: 40px; flex: none; margin-left: auto; }
+.pj-quote .logo .photo { object-fit: contain; }
+.pj-cta { padding: clamp(20px, 3vw, 36px); }
+.pj-rel-media { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; margin-bottom: 12px; background: linear-gradient(160deg, #0b2a36, #04121a); }
+
+/* Gallery: thumbnails keep a fixed ratio so nothing moves while they load. */
+.pg-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.pg-item { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: #04121a; cursor: zoom-in; color: inherit; font: inherit; }
+.pg-item .photo { transition: transform 0.35s ease, opacity 0.2s; }
+.pg-item:hover .photo { transform: scale(1.03); }
+.pg-item:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.pg-item .cap { position: absolute; inset: auto 0 0 0; padding: 22px 12px 10px; font-size: 0.8rem; text-align: left; color: #fff; background: linear-gradient(180deg, transparent, rgba(2, 7, 11, 0.85)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 520px) { .pg-grid { grid-template-columns: 1fr 1fr; gap: 8px; } }
+@media (prefers-reduced-motion: reduce) { .pg-item .photo { transition: none; } .pg-item:hover .photo { transform: none; } }
+
+/* Chapters set their own inner rhythm (--stack), so the space BETWEEN chapters is set here rather than inherited. */
+.pj-sections.stack > * + * { margin-top: clamp(2.6rem, 5vw, 3.8rem); }
+.pj-sections h2 { font-size: clamp(1.5rem, 2.8vw, 2.2rem); line-height: 1.15; overflow-wrap: anywhere; }
+/* One gap between a chapter heading and whatever follows it. Lists and grids here reset their own margin (`margin: 0`), which has the same
+   weight as the generic `.stack > * + *` rule and silently won, leaving Scope, Photo gallery and Related projects touching their headings. */
+.pj-sections section > h2 + * { margin-top: 1.1rem; }
+.pj-sections h3 { overflow-wrap: anywhere; }
+.pj-title { overflow-wrap: anywhere; hyphens: auto; }
+.pj-cta .btn { max-width: 100%; }

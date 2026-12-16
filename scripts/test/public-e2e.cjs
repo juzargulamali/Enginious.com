@@ -81,7 +81,7 @@ const publish = async (p) => { await p.getByRole("button", { name: /Save and (pu
   r = await get("/uae"); ok("UAE page shows the confirmed Dubai contact", /info@enginious\.ae/.test(r.text) && /Dubai/.test(r.text));
   r = await get("/europe"); ok("Europe page has no internal editorial notes and no invented email", /contact our Poznań branch/.test(r.text) && !/not listed yet|supplied by the company/i.test(r.text) && !/@enginious\.eu/.test(r.text));
   r = await get("/work/whx"); ok("WHX case study still renders", r.status === 200 && /Case study/.test(r.text) && /American Hospital needed to stand out/.test(r.text));
-  r = await get("/technologies/tri-helix"); ok("Tri-Helix page renders its imported description", r.status === 200 && /Suitable applications/.test(r.text));
+  r = await get("/technologies/tri-helix"); ok("Tri-Helix page renders its imported description", r.status === 200 && /convertible display/.test(r.text) && /Ideal applications/.test(r.text));
 
   // ---- 3. a draft edit never changes the live page
   await openItem(p, "project", "World Health Expo");

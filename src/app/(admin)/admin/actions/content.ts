@@ -7,8 +7,9 @@ import { AuthError, assertAdministrator, assertStaff } from "@/lib/cms/auth";
 import { cleanData, SLUG_RE, slugify, typeDef, type Data } from "@/lib/cms/schema";
 import { fail, friendlyDbError, type ActionResult } from "@/lib/cms/result";
 import { getItem } from "@/lib/cms/items";
+import { INDUSTRY_KIND, TAG_KIND, dictionaryProblems, industryOf, keepRenamedLabels, resolveIndustries } from "@/lib/cms/dictionary";
 import { liveTechCategories, publishErrors, type PublishCheckClient } from "@/lib/cms/publish-check";
-import { resolveTechCategories } from "@/content/technologies";
+import { resolveTechCategories, resolveTechTags } from "@/content/technologies";
 import { bindLookups, bindRefIds, newInvalidRefs, refFieldsOf, refIdsOf, storedSlugs, type TargetLite } from "@/lib/cms/refs";
 import { CONTENT_TYPES, type ContentType } from "@/lib/cms/schema";
 
@@ -52,6 +53,43 @@ export interface SavePayload {
   featured?: boolean;
 }
 
+type Sb = NonNullable<Awaited<ReturnType<typeof supabaseUser>>>;
+/**
+ * Which records carry each tag key / belong to each industry: working copies, published copies and archived records alike
+ * (an archived record can be restored, so its tags and industry still count). Null when a read failed: callers then refuse the change.
+ */
+async function listUsage(sb: Sb, prevSettings: Data | null | undefined): Promise<{ tags: Map<string, string[]>; industries: Map<string, string[]> } | null> {
+  const [items, live] = await Promise.all([
+    sb.from("content_items").select("id,type,title,status,draft").in("type", ["technology", "project"]).limit(3000),
+    sb.from("content_published").select("item_id,type,title,data").in("type", ["technology", "project"]).limit(3000),
+  ]);
+  if (items.error || live.error) return null;
+  const tags = new Map<string, string[]>(), industries = new Map<string, string[]>();
+  const add = (m: Map<string, string[]>, key: string, name: string) => { const l = m.get(key) ?? []; if (!l.includes(name)) l.push(name); m.set(key, l); };
+  const list = resolveIndustries(prevSettings?.industries);
+  const see = (type: string, name: string, d: Data | null | undefined) => {
+    if (!d) return;
+    if (type === "technology" && Array.isArray(d.tags)) for (const k of d.tags) if (typeof k === "string" && k) add(tags, k, name);
+    if (type === "project") { const hit = industryOf(typeof d.sector === "string" ? d.sector : "", list); if (hit) add(industries, hit.key, name); }
+  };
+  const seen = new Map<string, string>();
+  for (const r of (items.data ?? []) as { id: string; type: string; title: string; status: string; draft: Data | null }[]) { const name = r.status === "archived" ? `${r.title} (archived)` : r.title; seen.set(r.id, name); see(r.type, name, r.draft); }
+  for (const r of (live.data ?? []) as { item_id: string; type: string; title: string; data: Data | null }[]) see(r.type, seen.get(r.item_id) ?? r.title, r.data);
+  return { tags, industries };
+}
+/** Integrity of the two managed lists in Site settings: `prev` is what they replace, `next` the submitted rows (before any trimming). */
+async function settingListErrors(sb: Sb, prev: Data | null | undefined, next: { technology_tags?: unknown; industries?: unknown }, opts: { newKeys?: boolean } = {}): Promise<Record<string, string> | null> {
+  const usage = await listUsage(sb, prev);
+  if (!usage) return null;
+  const out: Record<string, string> = {};
+  const t = dictionaryProblems(TAG_KIND, prev?.technology_tags, next.technology_tags, usage.tags, opts);
+  const i = dictionaryProblems(INDUSTRY_KIND, prev?.industries, next.industries, usage.industries, opts);
+  if (t.length) out.technology_tags = t.join(" ");
+  if (i.length) out.industries = i.join(" ");
+  return out;
+}
+const LISTS_UNREADABLE = "The records that use these lists could not be read, so nothing was changed. Try again in a moment.";
+
 export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version: number; updatedAt: string }>> {
   try { await assertStaff(); } catch (e) { return authFail(e); }
   const sb = await supabaseUser();
@@ -65,8 +103,29 @@ export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version:
   if (!title) errors.title = `${def.titleLabel} is required.`;
   if (!SLUG_RE.test(slug) || slug.length > 80) errors.slug = "Use lowercase letters, numbers and single hyphens.";
   if (def.fixedSlugs && !def.fixedSlugs.includes(slug)) errors.slug = `This type only allows: ${def.fixedSlugs.join(", ")}.`;
-  const { data, errors: fieldErrors } = cleanData(def, p.data);
+  let raw = p.data;
+  if (def.type === "setting" && item.slug === "site") {
+    // Tags and industries: a row that records still use cannot be removed or re-keyed here either (same rule as the Tag manager).
+    const src = (typeof raw === "object" && raw !== null ? raw : {}) as Data;
+    const listErrors = await settingListErrors(sb, item.draft, src);
+    if (listErrors === null) return fail(LISTS_UNREADABLE, "unavailable");
+    Object.assign(errors, listErrors);
+    raw = { ...src, industries: keepRenamedLabels(item.draft?.industries, src.industries) };
+  }
+  const { data, errors: fieldErrors } = cleanData(def, raw);
   Object.assign(errors, fieldErrors);
+  if (def.type === "technology" && !errors.tags) {
+    // A tag can only be ADDED from the current tag list; tags the record already carries are kept (a retired tag stays attached).
+    const had = new Set(Array.isArray(item.draft?.tags) ? (item.draft!.tags as unknown[]) : []);
+    const added = (Array.isArray(data.tags) ? (data.tags as string[]) : []).filter((k) => !had.has(k));
+    if (added.length) {
+      const { data: st, error: stError } = await sb.from("content_items").select("draft").eq("type", "setting").eq("slug", "site").maybeSingle();
+      if (stError) return fail("The tag list could not be read, so nothing was saved. Try again in a moment.", "unavailable");
+      const known = resolveTechTags((st?.draft as Data | undefined)?.technology_tags);
+      const bad = added.filter((k) => { const d = known.find((x) => x.key === k); return !d || d.retired; });
+      if (bad.length) errors.tags = `${bad.map((k) => `"${known.find((x) => x.key === k)?.label ?? k}"`).join(", ")} cannot be added: ${bad.length === 1 ? "it is" : "they are"} retired or no longer in the tag list. Reload the page to see the current tags.`;
+    }
+  }
   if (Object.keys(errors).length) return fail("Some fields need attention before this can be saved.", "validation", errors);
 
   // Tie each link to the stable identity of its record (two batched reads; a failed read keeps the links exactly as they were sent).
@@ -84,7 +143,6 @@ export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version:
   return { ok: true, data: { version: rows[0].version as number, updatedAt: rows[0].updated_at as string } };
 }
 
-type Sb = NonNullable<Awaited<ReturnType<typeof supabaseUser>>>;
 /** The records a set of link slugs / ids could stand for: every item holding one of the slugs, plus the items with the given ids. Null when a read fails. */
 async function linkTargets(sb: Sb, slugs: string[], ids: string[]): Promise<TargetLite[] | null> {
   const out = new Map<string, TargetLite>();
@@ -143,6 +201,13 @@ export async function publishItem(id: string): Promise<ActionResult<{ version: n
     const keep = new Set(resolveTechCategories(checked.value.data.technology_categories).map((c) => c.key));
     const blocked = live.value.filter((c) => !keep.has(c.key)).map((c) => ({ c, names: ((used.data ?? []) as { title: string; data: Data }[]).filter((t) => t.data?.category === c.key).map((t) => t.title) })).filter((x) => x.names.length);
     if (blocked.length) errors.technology_categories = blocked.map((x) => `The category "${x.c.label}" is still used by ${x.names.length} published technolog${x.names.length === 1 ? "y" : "ies"} (${x.names.slice(0, 6).join(", ")}${x.names.length > 6 ? ", ..." : ""}). Move ${x.names.length === 1 ? "it" : "them"} to another category first, or keep this category.`).join(" ");
+  }
+  if (def.type === "setting" && item.slug === "site") {
+    // Publishing may not take a tag or an industry away from records that carry it (compared with what is public now).
+    const pub = await sb.from("content_published").select("data").eq("type", "setting").eq("slug", "site").maybeSingle();
+    const listErrors = pub.error ? null : await settingListErrors(sb, (pub.data as { data?: Data } | null)?.data ?? null, checked.value.data, { newKeys: false });
+    if (listErrors === null) return fail("The records that use the tag and industry lists could not be checked, so Site settings were not published. Nothing has changed. Try again in a moment.", "unavailable");
+    Object.assign(errors, listErrors);
   }
   // Links: a publish may not put a NEW link live that points at nothing. Links that are already live are left to Content Health.
   const linkErrors = await newLinkErrors(sb, item.id, def.type, checked.value.data);
@@ -272,7 +337,7 @@ const BULK_FIELDS: Partial<Record<ContentType, string[]>> = { technology: ["cate
  * time, and reports each result; a record that fails is left as it was and does not stop the others. Setting a field saves a new
  * draft version (it does not publish).
  */
-export async function bulkUpdate(input: { type: string; ids: string[]; action: "publish" | "feature" | "unfeature" | "set"; field?: string; value?: string }): Promise<ActionResult<{ results: BulkResult[] }>> {
+export async function bulkUpdate(input: { type: string; ids: string[]; action: "publish" | "feature" | "unfeature" | "set" | "tag_add" | "tag_remove"; field?: string; value?: string }): Promise<ActionResult<{ results: BulkResult[] }>> {
   try { await assertStaff(); } catch (e) { return authFail(e); }
   const def = typeDef(input.type);
   if (!def) return fail("Unknown content type.", "validation");
@@ -297,6 +362,27 @@ export async function bulkUpdate(input: { type: string; ids: string[]; action: "
     const { error: e2 } = await sb.from("content_items").update({ featured: input.action === "feature" }).eq("type", def.type).in("id", rows.map((r) => r.id));
     if (e2) { const f = friendlyDbError(e2); return fail(f.error, f.code); }
     for (const r of rows) results.push({ id: r.id, title: r.title, ok: true, message: input.action === "feature" ? "Marked." : "Unmarked." });
+  } else if (input.action === "tag_add" || input.action === "tag_remove") {
+    // Adds or removes ONE tag on the ticked working copies. Every other tag, and every other field, is left exactly as it is.
+    const field = def.fields.find((f) => f.key === "tags" && f.optionsFrom === "tech_tags");
+    const key = (input.value ?? "").trim();
+    if (!field) return fail("This content type has no tags.", "validation");
+    if (!/^[a-z0-9-]{1,40}$/.test(key)) return fail("Choose a tag.", "validation");
+    if (input.action === "tag_add") {
+      const { data: st } = await sb.from("content_items").select("draft").eq("type", "setting").eq("slug", "site").maybeSingle();
+      const known = resolveTechTags((st?.draft as Data | undefined)?.technology_tags).find((t) => t.key === key);
+      if (!known || known.retired) return fail("That tag is not in the tag list, or it is retired. Nothing was changed.", "validation");
+    }
+    for (const r of rows) {
+      if (r.status === "archived") { results.push({ id: r.id, title: r.title, ok: false, message: "Archived: restore it first." }); continue; }
+      const have = Array.isArray(r.draft?.tags) ? (r.draft!.tags as unknown[]).filter((x): x is string => typeof x === "string") : [];
+      const next = input.action === "tag_add" ? (have.includes(key) ? have : [...have, key]) : have.filter((x) => x !== key);
+      if (next.length === have.length) { results.push({ id: r.id, title: r.title, ok: true, message: input.action === "tag_add" ? "Already had this tag; unchanged." : "Did not have this tag; unchanged." }); continue; }
+      const { data: cleaned, errors } = cleanData(def, { ...(r.draft ?? {}), tags: next });
+      if (Object.keys(errors).length) { results.push({ id: r.id, title: r.title, ok: false, message: "This record has other fields that need attention; open it in the editor." }); continue; }
+      const { data: saved, error: e3 } = await sb.from("content_items").update({ draft: cleaned }).eq("id", r.id).eq("version", r.version).select("version");
+      results.push(e3 ? { id: r.id, title: r.title, ok: false, message: friendlyDbError(e3).error } : !saved?.length ? { id: r.id, title: r.title, ok: false, message: "Changed by someone else at the same moment; left untouched." } : { id: r.id, title: r.title, ok: true, message: r.status === "published" ? "Saved as an unpublished edit (not live yet)." : "Saved." });
+    }
   } else {
     const field = def.fields.find((f) => f.key === input.field);
     if (!field || !BULK_FIELDS[def.type]?.includes(field.key)) return fail("That field cannot be set in bulk.", "validation");
@@ -312,4 +398,78 @@ export async function bulkUpdate(input: { type: string; ids: string[]; action: "
   for (const id of ids) if (!rows.some((r) => r.id === id)) results.push({ id, title: "(not found)", ok: false, message: "This record no longer exists." });
   await sb.rpc("cms_audit_log", { p_action: `content.bulk_${input.action}`, p_target: def.type, p_detail: { selected: ids.length, ok: results.filter((r) => r.ok).length, field: input.field ?? null, value: input.value ?? null } });
   return { ok: true, data: { results } };
+}
+
+/**
+ * Central tag management: replace the tag list in the WORKING COPY of Site settings. Nothing is published here; visitors see a
+ * change only after Site settings is published. Keys are never rewritten for existing rows, so a rename cannot break a record.
+ */
+export async function saveTechnologyTags(input: { tags: { label: string; key?: string; retired?: boolean }[]; expectedVersion: number }): Promise<ActionResult<{ version: number }>> {
+  try { await assertStaff(); } catch (e) { return authFail(e); }
+  const def = typeDef("setting")!;
+  const sb = await supabaseUser();
+  if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
+  const { data: row, error } = await sb.from("content_items").select("id,draft,version").eq("type", "setting").eq("slug", "site").maybeSingle();
+  if (error) return fail("Site settings could not be read, so nothing was changed.", "unavailable");
+  if (!row) return fail("Site settings has not been saved in the CMS yet. Open Site settings, save it once, then return here.", "validation");
+  if (row.version !== input.expectedVersion) return fail("Site settings was changed by someone else since this page was opened. Reload the page and try again.", "conflict");
+  // The interface disables Delete for a tag in use; the server decides independently, against the records as they are NOW.
+  const listErrors = await settingListErrors(sb, row.draft as Data | null, { technology_tags: input.tags, industries: (row.draft as Data | null)?.industries });
+  if (listErrors === null) return fail(LISTS_UNREADABLE, "unavailable");
+  if (listErrors.technology_tags) return fail(listErrors.technology_tags, "validation");
+  const rows = (Array.isArray(input.tags) ? input.tags : []).map((t) => ({ label: String(t.label ?? "").trim(), ...(t.key ? { key: String(t.key) } : {}), ...(t.retired ? { retired: true } : {}) }));
+  if (rows.some((t) => !t.label)) return fail("Every tag needs a name.", "validation");
+  const { data: cleaned, errors } = cleanData(def, { ...((row.draft as Data | null) ?? {}), technology_tags: rows });
+  const tagError = Object.entries(errors).find(([k]) => k.startsWith("technology_tags"));
+  if (tagError) return fail(tagError[1], "validation");
+  if (Object.keys(errors).length) return fail("Site settings has other fields that need attention; open Site settings to correct them first.", "validation");
+  const { data: saved, error: e2 } = await sb.from("content_items").update({ draft: cleaned }).eq("id", row.id).eq("version", row.version).select("version");
+  if (e2) { const f = friendlyDbError(e2); return fail(f.error, f.code); }
+  if (!saved?.length) return fail("Site settings was changed at the same moment; nothing was saved. Reload and try again.", "conflict");
+  await sb.rpc("cms_audit_log", { p_action: "content.tags_save", p_target: "setting/site", p_detail: { tags: rows.length, retired: rows.filter((t) => t.retired).length } });
+  revalidatePath("/admin/tags");
+  return { ok: true, data: { version: (saved[0] as { version: number }).version } };
+}
+
+/**
+ * Industries page: put a sector text that projects already carry into the managed list, either as a NEW industry or as another
+ * spelling of an existing one. Only the working copy of Site settings changes; no project record is edited, nothing is published.
+ */
+export async function mapIndustryValue(input: { value: string; toKey: string | null; expectedVersion: number }): Promise<ActionResult<{ version: number }>> {
+  try { await assertStaff(); } catch (e) { return authFail(e); }
+  const def = typeDef("setting")!;
+  const sb = await supabaseUser();
+  if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
+  const value = String(input.value ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").slice(0, 60);
+  if (!value) return fail("There is no industry text to add.", "validation");
+  const { data: row, error } = await sb.from("content_items").select("id,draft,version").eq("type", "setting").eq("slug", "site").maybeSingle();
+  if (error) return fail("Site settings could not be read, so nothing was changed.", "unavailable");
+  if (!row) return fail("Site settings has not been saved in the CMS yet. Open Site settings, save it once, then return here.", "validation");
+  if (row.version !== input.expectedVersion) return fail("Site settings was changed since this page was opened. Reload the page and try again.", "conflict");
+  const draft = (row.draft as Data | null) ?? {};
+  const list = resolveIndustries(draft.industries);
+  const already = industryOf(value, list);
+  if (already) return fail(`"${value}" already belongs to "${already.label}". Reload the page to see the current list.`, "conflict");
+  const current = (Array.isArray(draft.industries) ? draft.industries : []) as Record<string, unknown>[];
+  let next: Record<string, unknown>[];
+  if (input.toKey === null) {
+    if (list.length >= INDUSTRY_KIND.max) return fail(`The list already holds ${INDUSTRY_KIND.max} industries, which is the most it can hold.`, "validation");
+    next = [...current, { label: value }];
+  } else {
+    const target = list.find((i) => i.key === input.toKey);
+    if (!target) return fail("That industry is no longer in the list. Reload the page and choose again.", "conflict");
+    const aliases = [...target.aliases, value].join(", ");
+    if (aliases.length > 300) return fail(`"${target.label}" already holds as many other spellings as fit. Correct the Industry text on the projects instead.`, "validation");
+    next = current.map((r) => (resolveIndustries([r])[0]?.key === target.key ? { ...r, aliases } : r));
+  }
+  const { data: cleaned, errors } = cleanData(def, { ...draft, industries: next });
+  const own = Object.entries(errors).find(([k]) => k.startsWith("industries"));
+  if (own) return fail(own[1], "validation");
+  if (Object.keys(errors).length) return fail("Site settings has other fields that need attention; open Site settings to correct them first.", "validation");
+  const { data: saved, error: e2 } = await sb.from("content_items").update({ draft: cleaned }).eq("id", row.id).eq("version", row.version).select("version");
+  if (e2) { const f = friendlyDbError(e2); return fail(f.error, f.code); }
+  if (!saved?.length) return fail("Site settings was changed at the same moment; nothing was saved. Reload and try again.", "conflict");
+  await sb.rpc("cms_audit_log", { p_action: "content.industry_map", p_target: "setting/site", p_detail: { mode: input.toKey === null ? "add" : "alias" } });
+  revalidatePath("/admin/industries");
+  return { ok: true, data: { version: (saved[0] as { version: number }).version } };
 }

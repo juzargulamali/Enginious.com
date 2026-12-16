@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Edge } from "@/components/neon/Edge";
 import { TechForm } from "@/components/TechForm";
+import { Photo } from "@/components/Photo";
 import type { Testimonial } from "@/content/testimonials";
 import { useContent } from "@/components/ContentProvider";
 
@@ -18,7 +19,7 @@ const wantsSamples = () => new URLSearchParams(window.location.search).get("samp
  */
 export function Testimonials({ published, samples: sampleList }: { published: Testimonial[]; samples: Testimonial[] }) {
   // `samples` is empty on production builds (decided on the server), so fictional text is not even shipped there.
-  const { projectBySlug, techBySlug } = useContent();
+  const { projectBySlug, techBySlug, imageById } = useContent();
   const samples = useSyncExternalStore(subscribe, wantsSamples, () => false);
   const list = samples && sampleList.length ? sampleList : published;
   const [i, setI] = useState(0);
@@ -59,7 +60,11 @@ export function Testimonials({ published, samples: sampleList }: { published: Te
             <figure className="tm-quote">
               {t.sample && <span className="tm-sample">Sample · fictional · not a real client</span>}
               <blockquote>{t.quote}</blockquote>
-              <figcaption><b>{t.name}</b><span>{t.role}, {t.organisation}</span></figcaption>
+              <figcaption>
+                {t.photo && imageById(t.photo) && <span className="tm-face"><Photo id={t.photo} sizes="52px" label={false} /></span>}
+                <span className="tm-who"><b>{t.name}</b><span>{[t.role, t.organisation].filter(Boolean).join(", ")}</span></span>
+                {t.logo && imageById(t.logo) && <span className="tm-logo"><Photo id={t.logo} sizes="96px" label={false} style={{ objectFit: "contain" }} /></span>}
+              </figcaption>
               {project && <Link href={`/work/${project.slug}`} className="accent">View project →</Link>}
             </figure>
           </div>

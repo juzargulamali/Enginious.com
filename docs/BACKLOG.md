@@ -11,10 +11,28 @@
 - [x] P1-07 Regional enquiry: address, cards, office shown and payload agree; Back/Forward and refresh restore the choice.
 - [x] Owner review of the preview and merge approval.
 - [ ] **Owner:** CMS repairs in `docs/content-todo.md` (section "Phase 1"). Not a blocker for the merge.
-- [ ] Follow-up found in Phase 1 (not done): sharper UAE basemap and country-level pins for Qatar and Oman via `scripts/build-map.mjs`; card eyebrow shows "· 0" when a project has no Location or Year; a separate Solutions section for permanent installations (content).
+- [ ] Follow-up found in Phase 1 (not done): sharper UAE basemap and country-level pins for Qatar and Oman via `scripts/build-map.mjs`; card eyebrow shows "· 0" when a project has no Location or Year; a separate Solutions section for permanent installations (destination built in Phase 3; its own content record is still an owner task).
 
 ## Future phases (backlog only: do not start without the owner's go-ahead)
 **Boundary for every future phase (owner decision, 16 December 2026):** Marketing & Growth lives in Enginious OS. The website CMS keeps publishing, technical SEO, GEO, AEO, content health and future integration support. Do not build a duplicate marketing management system inside the website CMS.
+### Phase 3: portfolio, content and technology catalogue (DEVELOPED: draft PR #11 open, not merged; owner review pending)
+- [x] P3-00 Owner-reported Phase 2 completion recorded as owner-reported (`docs/HANDOVER.md`).
+- [x] P3-01 Content model: tags, case-study chapters, gallery and videos, verified figures, client approvals and relationship kinds, testimonial media, solution offerings, region enrichment, FAQ placement; derived relationships and deterministic recommendations.
+- [x] P3-02 Technology catalogue (search, category and tag filters, shareable address) under the unchanged showroom; decision-ready technology pages.
+- [x] P3-03 Work discovery and flexible case studies with lightbox gallery.
+- [x] P3-04 Client showcase, testimonials, three Solutions offerings with fixed anchors, regional enrichment.
+- [x] P3-05 CMS: tag manager, bulk tags, foldable groups, readiness summary, multi-select and multi-media pickers, grouped Content health reminders. CSV import assessed and not built (reason in `docs/HANDOVER.md`).
+- [x] P3-06 Targeted checks: unit, database, one production build, `phase3-e2e` and affected suites.
+- [x] P3-07 Docs and `docs/content-entry-guide.md`.
+- [x] **Final correction pass (after independent review of `b2f4628`; same draft PR #11):** C1 client permissions enforced on every publishing path · C2 tag list protected on the server · C3 structured countries and alias-aware country filter · C4 managed industry list and CMS > Industries · C5 reference project and all technologies carried into the enquiry · C6 technology pages without empty headings · C7 compact Work filters · C8 case-study spacing and wrapping · C9 grouped Content health lines · new suite `correction-e2e`.
+- [x] **Sign-off corrections (after the owner's test with real content; same draft PR #11):** S1 every technology of the reference project offered as individually selectable suggestions, no silent cut at twelve, no automatic refill, final choice on the enquiry page and in the email · S2 reference project identified by record id (renamed, reused, unpublished and missing handled; title at submission kept) · S3 destination shown, changeable, earlier choice kept, project's office only suggested · S4 `reference-e2e` (45 checks). No migration.
+- [x] **Source-path correction (review of `9d285fa`):** submitted `sourcePath` reduced to a plain internal pathname; reference and extra-technology metadata written only by the server from validated published records; regression checks in `enquiry.test.ts` and `reference-e2e` section 6b (no reference, rejected reference, forged metadata, 14 unique technologies through to the CMS and the email).
+- [ ] **Before the Enginious OS integration (needs a reviewed migration; not started):** replace the twelve-item workaround on `enquiries.technologies`. Lift the column rule so the whole selection sits in one column, give the reference project its own columns (id, slug, title at submission) instead of `source_path`, backfill existing rows from `source_path`, and leave `source_path` as the pathname only. Enginious OS should read columns, not parse an address.
+- [ ] **Owner:** record name and logo permissions on clients before publishing or re-publishing them; review the recommended industry mappings in `docs/content-todo.md`; choose Countries on projects that Content health lists.
+- [ ] **Owner:** review the draft PR and preview; approve or decline the optional migration `20261218000000_phase3_link_fields.sql` (`docs/cms-setup.md` section 14).
+- [ ] **Owner / website team:** content tasks in `docs/content-todo.md` section "Phase 3" (tags, technology details, case-study chapters, client approvals, split of the experience-centres and permanent-installations record, regional content, the four missing project covers and the one year discrepancy).
+- [ ] Follow-ups (not done): portraits on the regional "local team" block; enquiry prefill from a Solutions offering; real-device checks of the lightbox; reference project as a column in the enquiry inbox list; enforcing approvals inside the database publish functions (needs a migration; today the application enforces them); an approval gate on a project's client text and attribution wording (today reported by Content health only).
+
 ### Phase 2: CMS workflow and media controls (DEVELOPMENT DONE: merged to `main` via PR #9, `a4b688d`, 16 December 2026. Open items below are hosted actions for the owner, not code.)
 - [x] Bulk reviewed-import publish runs the same publish check as single publish, in the server action (correction pass; no migration).
 - [x] Technology publication is validated against the published category list, with settings-read errors refused explicitly (correction pass).
@@ -29,8 +47,8 @@
 - [x] Enginious OS boundary documented (`docs/architecture.md`); nothing built.
 - [x] Final correction pass: identity kept for unresolved links, history-checked binding on save, identity-based publish exemption (app and SQL), history fallback for reused slugs, deleted owners kept in history; repair screen scopes, counts, scoped accept, remembered dismissals, revalidation; category counts and wording; effective upload limit; showroom positioning; stock review note; regional short answers on pages; video structured data; crawler tokens checked; deployment sequence and read-only preflight.
 - [x] Closing corrections: repair selections limited to the visible view; backfill skips archived records; media rollback restores recorded bucket limits.
-- [ ] **Owner approval, then apply the two Phase 2 migrations to the hosted database** (order, checks and rollback in `docs/cms-setup.md` section 12). Afterwards run "Bind link identities" once on Content Health.
-- [ ] On the hosted preview: read the real Content Health report, work through the repair queue, publish the corrected records (owner decision per record).
+- [x] (owner-reported 16 December 2026, not verified by the build session) **Owner approval, then apply the two Phase 2 migrations to the hosted database** (order, checks and rollback in `docs/cms-setup.md` section 12). Afterwards run "Bind link identities" once on Content Health.
+- [x] (owner-reported, not verified by the build session) Repair queue worked: 83 outdated relationships repaired (47 technology corrections published, 36 client corrections in drafts), 24 working copies categorised, zero visitor-facing relationship issues in the latest audit. Client publishing and attribution approval remain open.
 - [ ] Verify on hosted Supabase: signed direct upload and Storage CORS for files over 4 MB; the publish guards with real data.
 - [x] Intercept Back/Forward with unsaved edits (tab close and in-app links are covered).
 - [ ] `/work/whx` experience tabs render only the selected tab in the HTML. Region hero videos have no date field, so they emit no video structured data.
@@ -40,7 +58,22 @@
 - [ ] Remove the unused `lib/content/links.ts` once nothing refers to it.
 ### Phase 3: approved content
 - [ ] Owner-approved copy, client relationships and attributions, project media, leadership messages (`docs/content-todo.md`).
-### Phase 4: visual storytelling and global presence
+### Phase 4: visual storytelling and global presence (BACKLOG ONLY: not started, nothing implemented)
+**Design objective (owner, 16 December 2026):** a futuristic, premium, interactive experiential technology website that immediately demonstrates its capabilities and international presence.
+- [ ] Visual technology catalogue cards.
+- [ ] Real product photography and transparent assets.
+- [ ] Muted video and motion previews.
+- [ ] Distinct showroom illustrations instead of repetitive generic shapes.
+- [ ] Interactive product demonstrations.
+- [ ] Cinematic project and case-study presentations.
+- [ ] More immersive global presence and regional pages.
+- [ ] Visual project brief builder.
+- [ ] Interactive technology discovery.
+- [ ] Premium transitions and micro-interactions.
+- [ ] Improved visual storytelling.
+- [ ] Performance, accessibility and reduced-motion requirements apply to every item above.
+- **Boundary:** Marketing and Growth remains in Enginious OS. The website CMS keeps technical SEO, GEO, AEO, publishing, content health and integration support. No duplicate marketing system.
+- **Standing constraints:** do not reintroduce the Digital Atrium, oversized platforms, overlapping slabs, tunnel effects or excessive scroll animation; never invent specifications or figures.
 ### Phase 5: Inside the Build, experience finder and brief configurator
 ### Phase 6: regional SEO, launch, and separately approved Arabic / RTL
 

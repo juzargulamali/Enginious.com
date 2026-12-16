@@ -54,6 +54,31 @@ Content Health (`lib/cms/health.ts`, `health-load.ts`) is computed on request fr
 
 Database backstop (`supabase/migrations/20261217000000_relationships_publish_guards.sql`, applied only with owner approval): `content_slug_history`, `cms_publish_guard` inside `cms_publish` and the reviewed import (serialised with an advisory transaction lock), and the id backfill. The application behaves correctly without it; with it, the rules also hold for direct database calls and concurrent publishes.
 
+## Phase 3: content model, relationship ownership and recommendations
+All Phase 3 content is optional fields in the existing draft/published JSON (`lib/cms/schema.ts`); nothing needs a migration to work. Internal fields are top-level keys starting with `_` and never reach `content_published`.
+
+| Relationship | Edited on (authoritative) | Derived on |
+|---|---|---|
+| Project ↔ Technology | `project.technologies` | technology page "See it in action" (`projectsForTechnology`; `technology.projects` only adds extras) |
+| Project ↔ Client | `client.projects` | project page credit, client showcase |
+| Project ↔ Region | `project.region` (where it was delivered) and `location` | Work filters, regional pages; `region.projects` is an editorial "featured" pick |
+| Project ↔ Testimonial | `testimonial.project` | case study (`testimonialForProject`) |
+| Technology ↔ Solution | `solution.technologies` (picks) + `technology.event_types` | Solutions offering (`technologiesForSolution`) |
+| Project ↔ Solution | `solution.projects` (picks) + `project.project_type` | Solutions offering (`projectsForSolution`) |
+| FAQ ↔ Solution / Technology / Region | `faq.solutions`, `faq.technologies`, `faq.regions` | those pages (`faqsFor`), with FAQ structured data where the questions are visible |
+| Technology ↔ Technology, Project ↔ Project | optional picks `related` | filled up by scoring (`relatedTechnologies`, `similarProjects`) |
+
+Link fields use the Phase 2 identity system (`ref_ids`); the database list `cms_ref_fields()` is brought in line by the optional migration `20261218000000_phase3_link_fields.sql` and checked against the schema by `lib/cms/refs-sql.test.ts`. Recommendations (`lib/content/related.ts`) are pure, deterministic functions over **published** content: editor picks first, then a score (projects: shared technology 3, industry 2, type 2, region +1 only alongside another match; technologies: shared tag 2, category 1), ties by title; never the record itself, never twice.
+
+**Categories and tags.** One category per technology (`setting.technology_categories`), any number of tags (`setting.technology_tags`: label, stable key, retired). Records store keys, so a rename never breaks a link. The public site uses the **published** Site settings; the CMS shows the working list and marks what is not public yet.
+
+**Correction pass (December 2026).** Three small pure modules own the new rules, so the public site, the CMS and the tests agree:
+- `lib/cms/dictionary.ts`: integrity of the two managed lists in Site settings (`technology_tags`, `industries`) and industry matching (key, name or listed spelling). Projects keep `sector` as free text; `assemble.ts` shows the list's name when the text matches.
+- `src/content/countries.ts`: country ids, names, aliases; `projectCountries` (structured field first, then an unambiguous Location), `inRegion` (the Region field, or country `ae` / `sa` for the UAE and Saudi Arabia pages and filters).
+- `lib/enquiry.ts` `referencePath` / `parseReferencePath`: the reference project of an enquiry, kept in the existing `source_path` column.
+
+Publishing rules live in `validateForPublish` (`schema.ts`), which every publishing path calls; database functions do not repeat them (see `docs/HANDOVER.md`, known limitations).
+
 ## Integration boundary with Enginious OS (documented only; nothing is built)
 The website stays the publishing system; Marketing & Growth (campaigns, leads pipeline, attribution reporting, social scheduling, competitor monitoring, ROI) lives in Enginious OS. Neither system reads the other's database.
 

@@ -11,7 +11,7 @@ const strVal = (v: unknown) => (typeof v === "string" ? v : "");
 function Shell({ field, id, error, children, count }: { field: Field; id: string; error?: string; children: React.ReactNode; count?: string }) {
   return (
     <div className="adm-field" data-invalid={!!error} data-field={field.key}>
-      <label htmlFor={id}>{field.label}{field.required && <span className="req" title="Required to publish">*</span>}{field.internal && <span className="adm-badge" style={{ marginLeft: 8 }}>internal</span>}</label>
+      <label htmlFor={id}>{field.label}{field.required && <span className="req" title="Required to publish">*</span>}{field.recommended && !field.required && <span className="adm-badge" data-s="rec" style={{ marginLeft: 8 }} title="Not needed to publish, but the public page is better with it">recommended</span>}{field.internal && <span className="adm-badge" style={{ marginLeft: 8 }} title="Only staff see this. It is never shown on the public site">internal</span>}</label>
       {children}
       {count && <span className="adm-count">{count}</span>}
       {field.help && <p className="adm-help" id={`${id}-help`}>{field.help}</p>}
@@ -82,12 +82,71 @@ function Chips({ items, label, onRemove }: { items: { key: string; text: string 
   );
 }
 
+/** Tick several options from a list that can be long: chosen ones as chips, a search box, and a short scrolling list. */
+function MultiPick({ field, id, value, onChange, describedBy }: { field: Field; id: string; value: string[]; onChange: (v: string[] | undefined) => void; describedBy?: string }) {
+  const [q, setQ] = useState("");
+  const options = field.options ?? [];
+  const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? `${v} (not in the list)`;
+  const shown = options.filter((o) => !q.trim() || o.label.toLowerCase().includes(q.trim().toLowerCase()));
+  const toggle = (v: string) => { const next = value.includes(v) ? value.filter((x) => x !== v) : [...value, v]; onChange(next.length ? next : undefined); };
+  return (
+    <div data-multipick>
+      <Chips items={value.map((v) => ({ key: v, text: labelOf(v) }))} label={field.label} onRemove={(k) => toggle(k)} />
+      {options.length > 8 && <input id={id} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${options.length} options`} aria-label={`Search ${field.label}`} aria-describedby={describedBy} data-multipick-search />}
+      {options.length === 0 ? <p className="adm-help">Nothing to choose from yet.</p> : (
+        <div className="adm-picklist" role="group" aria-label={field.label}>
+          {shown.map((o) => <label key={o.value} className="adm-check"><input type="checkbox" checked={value.includes(o.value)} onChange={() => toggle(o.value)} data-multipick-option={o.value} /><span>{o.label}</span></label>)}
+          {shown.length === 0 && <span className="adm-help">No option matches &quot;{q}&quot;.</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Add several photographs to a gallery in one go (each becomes a row that can then be captioned and reordered). */
+function AddSeveral({ media, taken, onAdd, label }: { media: MediaOption[]; taken: string[]; onAdd: (ids: string[]) => void; label: string }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const options = media.filter((m) => m.kind !== "document" && !taken.includes(m.id) && (!q || (m.alt + m.id + m.title).toLowerCase().includes(q.toLowerCase())));
+  const close = () => { setOpen(false); setPicked([]); setQ(""); };
+  return (
+    <>
+      <button type="button" className="adm-btn adm-btn-sm" onClick={() => setOpen(true)} data-add-several>Add several from Media</button>
+      {open && (
+        <div className="adm-dialog" role="dialog" aria-modal="true" aria-label={`Add several to ${label}`} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
+          <div>
+            <div className="adm-head" style={{ marginBottom: 12 }}>
+              <h2>Add several photographs</h2>
+              <span style={{ display: "flex", gap: 8 }}>
+                <button type="button" className="adm-btn adm-btn-sm adm-btn-primary" disabled={!picked.length} onClick={() => { onAdd(picked); close(); }} data-add-several-confirm>Add {picked.length || ""} selected</button>
+                <button type="button" className="adm-btn adm-btn-sm" onClick={close}>Cancel</button>
+              </span>
+            </div>
+            <input type="search" autoFocus placeholder="Search by description" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search media" />
+            {options.length === 0 ? <p className="adm-hint" style={{ margin: "14px 0" }}>No more matching media. Upload files in the <a href="/admin/media" target="_blank" rel="noopener">media library</a>, then reopen this picker.</p> : (
+              <div className="adm-mgrid" style={{ marginTop: 14 }}>
+                {options.map((m) => { const on = picked.includes(m.id); return (
+                  <button type="button" key={m.id} className="adm-mcard" aria-pressed={on} style={{ textAlign: "left", cursor: "pointer", color: "inherit", font: "inherit", outline: on ? "2px solid var(--a-accent, #27cdd8)" : undefined }} onClick={() => setPicked(on ? picked.filter((x) => x !== m.id) : [...picked, m.id])}>
+                    <span className="im" style={m.thumb ? { backgroundImage: `url(${m.thumb})` } : undefined}>{!m.thumb && "No preview"}</span>
+                    <span className="tx"><b style={{ overflowWrap: "anywhere" }}>{on ? "✓ " : ""}{m.alt || m.title || m.id}</b><span className="adm-help">{m.status} · {m.kind}{m.visibility !== "public" ? " · private: not shown publicly" : ""}</span></span>
+                  </button>); })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function FieldInput(props: FieldProps) {
   const { field, value, onChange, error, errors, path, media, refs } = props;
   const rid = useId();
   const id = `f-${path.replace(/\./g, "-")}-${rid}`;
   const [draftText, setDraftText] = useState("");
   const [preview, setPreview] = useState(false);
+  const [refQ, setRefQ] = useState("");
   const describedBy = [field.help ? `${id}-help` : "", error ? `${id}-err` : ""].filter(Boolean).join(" ") || undefined;
 
   switch (field.type) {
@@ -128,6 +187,8 @@ export function FieldInput(props: FieldProps) {
           </select>
         </Shell>
       );
+    case "multiselect":
+      return <Shell field={field} id={id} error={error}><MultiPick field={field} id={id} value={Array.isArray(value) ? (value as string[]) : []} onChange={onChange} describedBy={describedBy} /></Shell>;
     case "media":
       return <MediaPicker field={field} value={strVal(value) || undefined} onChange={onChange} media={media} id={id} error={error} />;
     case "mediaList": {
@@ -161,12 +222,14 @@ export function FieldInput(props: FieldProps) {
     case "refs": {
       const list = Array.isArray(value) ? (value as string[]) : [];
       const opts = (field.refType && refs[field.refType]) || [];
-      const avail = opts.filter((o) => !list.includes(o.slug));
+      const all = opts.filter((o) => !list.includes(o.slug));
+      const avail = refQ.trim() ? all.filter((o) => `${o.title} ${o.slug}`.toLowerCase().includes(refQ.trim().toLowerCase())) : all;
       return (
         <Shell field={field} id={id} error={error}>
           <Chips items={list.map((s) => ({ key: s, text: opts.find((o) => o.slug === s)?.title ?? s }))} label={field.label} onRemove={(k) => onChange(list.filter((x) => x !== k))} />
-          <select id={id} value="" onChange={(e) => { if (e.target.value) onChange([...list, e.target.value]); }} aria-describedby={describedBy}>
-            <option value="">{avail.length ? "Add..." : opts.length ? "Everything is already added" : "Nothing to link to yet"}</option>
+          {all.length > 10 && <input type="search" value={refQ} onChange={(e) => setRefQ(e.target.value)} placeholder={`Search ${all.length} records, then choose below`} aria-label={`Search ${field.label}`} data-ref-search />}
+          <select id={id} value="" onChange={(e) => { if (e.target.value) { onChange([...list, e.target.value]); setRefQ(""); } }} aria-describedby={describedBy}>
+            <option value="">{avail.length ? (refQ.trim() ? `Add one of ${avail.length} matching...` : "Add...") : refQ.trim() ? "No record matches the search" : opts.length ? "Everything is already added" : "Nothing to link to yet"}</option>
             {avail.map((o) => <option key={o.slug} value={o.slug}>{o.title}{o.status !== "published" ? ` (${o.status})` : ""}</option>)}
           </select>
           {list.some((s) => opts.find((o) => o.slug === s)?.status && opts.find((o) => o.slug === s)?.status !== "published") && <p className="adm-help">Links to unpublished items stay hidden on the public site until those are published.</p>}
@@ -205,7 +268,10 @@ export function FieldInput(props: FieldProps) {
                 </div>
               </div>
             ))}
-            <div><button type="button" id={id} className="adm-btn adm-btn-sm" onClick={() => onChange([...rows, {}])}>Add {singularLabel(field.label)}</button></div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" id={id} className="adm-btn adm-btn-sm" onClick={() => onChange([...rows, {}])}>Add {singularLabel(field.label)}</button>
+              {field.fields?.[0]?.type === "media" && field.fields[0].mediaKind === "image" && <AddSeveral media={media} label={field.label} taken={rows.map((r) => strVal(r[field.fields![0].key])).filter(Boolean)} onAdd={(ids) => onChange([...rows, ...ids.map((m) => ({ [field.fields![0].key]: m }))])} />}
+            </div>
           </div>
         </Shell>
       );

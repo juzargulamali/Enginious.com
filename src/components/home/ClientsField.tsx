@@ -15,7 +15,11 @@ import type { Client } from "@/content/clients";
  * Phones: a swipeable strip with the story underneath.
  */
 export function ClientsField() {
-  const { clients: CLIENTS, projectBySlug, imageById, hasConfirmedRelationships } = useContent();
+  const { clients: ALL, projectBySlug, imageById } = useContent();
+  // Clients the admin marked as featured come first; the CMS order is kept within each group.
+  const CLIENTS = [...ALL.filter((c) => c.featured), ...ALL.filter((c) => !c.featured)];
+  // The legend only names relationship kinds that are confirmed AND present, so nothing is implied about anyone else.
+  const has = (...r: Client["relationship"][]) => CLIENTS.some((c) => r.includes(c.relationship));
   // Only clients with at least one published, linked project can be selected. The others are shown as plain names: no button, no empty panel.
   const linked = CLIENTS.map((c, i) => ({ i, related: c.projects.map(projectBySlug).filter((p) => !!p) })).filter((x) => x.related.length > 0);
   const [picked, setSel] = useState<number | null>(null);
@@ -35,12 +39,12 @@ export function ClientsField() {
     if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); step(1); }
     else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); step(-1); }
   };
-  const node = (x: Client) => { const logo = x.logo ? imageById(x.logo) : undefined; return logo ? <span className="logo"><Photo id={logo.id} sizes="140px" label={false} style={{ objectFit: "contain" }} /></span> : <span className="nm">{x.name}</span>; };
+  const node = (x: Client) => { const logo = (x.logoDark ? imageById(x.logoDark) : undefined) ?? (x.logo ? imageById(x.logo) : undefined); return logo ? <span className="logo"><Photo id={logo.id} sizes="140px" label={false} style={{ objectFit: "contain" }} /><span className="sr-only">{x.name}</span></span> : <span className="nm">{x.name}</span>; };
 
   return (
     <div className="cl">
-      {hasConfirmedRelationships && (
-        <p className="cl-legend" aria-hidden="true"><i className="d" /> Direct client <i className="a" /> Agency partner</p>
+      {(has("direct") || has("agency", "partner")) && (
+        <p className="cl-legend" aria-hidden="true">{has("direct") && <><i className="d" /> Direct client</>}{has("agency", "partner") && <><i className="a" /> Agency or partner</>}</p>
       )}
       <div className="cl-field" data-trace-scope>
         <svg className="cl-paths" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">

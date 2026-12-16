@@ -66,7 +66,7 @@ export async function listItems(q: ListQuery): Promise<{ rows: ItemListRow[]; co
   return { rows, count: count ?? rows.length };
 }
 
-export interface ListFilters { /** Exact match on a draft field, e.g. { region: "ksa" }. "" matches records where the field is empty. */ where?: Record<string, string>; featured?: boolean; ids?: ReadonlySet<string> }
+export interface ListFilters { /** Exact match on a draft field, e.g. { region: "ksa" }. "" matches records where the field is empty. */ where?: Record<string, string>; /** A list field of the draft must contain this value, e.g. { tags: "sports" }. */ has?: Record<string, string>; featured?: boolean; ids?: ReadonlySet<string> }
 
 /**
  * The same list with filters the database query cannot express simply (a field inside the draft, a set of ids from Content Health).
@@ -86,6 +86,7 @@ export async function listItemsFiltered(q: ListQuery, f: ListFilters): Promise<{
     if (f.featured !== undefined && r.featured !== f.featured) return false;
     if (f.ids && !f.ids.has(r.id)) return false;
     for (const [k, v] of Object.entries(f.where ?? {})) { const have = typeof r.draft?.[k] === "string" ? (r.draft[k] as string) : ""; if (have !== v) return false; }
+    for (const [k, v] of Object.entries(f.has ?? {})) { const list = r.draft?.[k]; if (!Array.isArray(list) || !list.includes(v)) return false; }
     return true;
   });
   const t = (x: string) => new Date(x).getTime();

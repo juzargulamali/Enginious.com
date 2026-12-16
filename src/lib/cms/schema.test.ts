@@ -32,10 +32,15 @@ test("testimonials cannot be published without permission or when they are sampl
 
 test("a direct or agency client needs approval and approved wording; an unconfirmed one does not", () => {
   const def = TYPE_DEFS.client;
-  assert.deepEqual(validateForPublish(def, "C", { relationship: "unconfirmed" }), {});
-  const e = validateForPublish(def, "C", { relationship: "direct" });
+  assert.deepEqual(validateForPublish(def, "C", { relationship: "unconfirmed", _display_approved: true }), {});
+  // Name permission is required for every client; a logo (either version) also needs logo approval; a name-only client needs none.
+  assert.deepEqual(Object.keys(validateForPublish(def, "C", { relationship: "unconfirmed" })), ["_display_approved"]);
+  assert.deepEqual(Object.keys(validateForPublish(def, "C", { _display_approved: true, logo: "m1" })), ["_logo_approved"]);
+  assert.deepEqual(Object.keys(validateForPublish(def, "C", { _display_approved: true, logo_dark: "m2" })), ["_logo_approved"]);
+  assert.deepEqual(validateForPublish(def, "C", { _display_approved: true, _logo_approved: true, logo: "m1", logo_dark: "m2" }), {});
+  const e = validateForPublish(def, "C", { relationship: "direct", _display_approved: true });
   assert.ok(e._relationship_approved && e.attribution);
-  assert.deepEqual(validateForPublish(def, "C", { relationship: "agency", _relationship_approved: true, attribution: "Delivered through Agency X" }), {});
+  assert.deepEqual(validateForPublish(def, "C", { relationship: "agency", _display_approved: true, _relationship_approved: true, attribution: "Delivered through Agency X" }), {});
 });
 
 test("unverified outcomes and unconfirmed specifications block publishing", () => {

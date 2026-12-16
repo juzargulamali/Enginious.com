@@ -4,7 +4,7 @@
 // `relationship` is "unconfirmed" until the owner confirms whether each is a direct client or an agency partner;
 // the UI only shows the direct/agency distinction for entries whose relationship is confirmed.
 
-export type Relationship = "direct" | "agency" | "unconfirmed";
+export type Relationship = "direct" | "agency" | "partner" | "end_brand" | "unconfirmed";
 
 export interface Client {
   id: string;
@@ -16,6 +16,11 @@ export interface Client {
   /** Approved attribution wording (CMS). Shown only for a direct or agency relationship. */
   attribution?: string;
   website?: string;
+  /** Optional light logo for dark backgrounds, industry and country (CMS). */
+  logoDark?: string;
+  industry?: string;
+  country?: string;
+  featured?: boolean;
 }
 
 export const CLIENTS: Client[] = [

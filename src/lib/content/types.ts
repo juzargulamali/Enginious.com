@@ -37,8 +37,8 @@ export interface SiteSettings {
   crawlers: { aiSearch: boolean; aiTraining: boolean };
 }
 
-export interface Faq { slug: string; question: string; answer: string; category?: string; order: number }
-export interface Solution { slug: string; title: string; summary: string; body?: string; benefits: string[]; process: { title: string; body?: string }[]; technologies: string[]; projects: string[]; media: string[]; order: number; featured: boolean }
+export interface Faq { slug: string; question: string; answer: string; category?: string; order: number; /** Where else the question appears (set on the FAQ record): solution slugs, technology slugs, region keys. */ solutions: string[]; technologies: string[]; regions: string[] }
+export interface Solution { slug: string; title: string; summary: string; body?: string; benefits: string[]; process: { title: string; body?: string }[]; technologies: string[]; projects: string[]; media: string[]; order: number; featured: boolean; /** Commercial offering this record is (event | centre | permanent), or undefined for a supporting service. */ kind?: string; audience: string[]; applications: string[]; ctaLabel?: string }
 export interface Article { slug: string; title: string; excerpt: string; body: string; category?: string; author?: string; publishedOn?: string; cover?: string; technologies: string[]; projects: string[]; featured: boolean; seo: SeoFields; updatedAt?: string }
 export interface JobRole { slug: string; title: string; department?: string; location: string; employmentType?: string; description: string; requirements?: string; applyUrl?: string; applyEmail?: string; closesOn?: string; order: number; seo: SeoFields; publishedAt?: string }
 export interface CompanySection { slug: string; title: string; body: string; steps: { title: string; body?: string }[] }
@@ -65,6 +65,11 @@ export interface RegionContent extends Region {
   address?: string;
   capabilities: string[];
   projects: string[];
+  /** Phase 3 (all optional, all hidden when empty): highlighted technologies, industries, local people (person slugs), regional photographs. */
+  technologies: string[];
+  industries: string[];
+  team: string[];
+  media: string[];
 }
 
 /** A place the owner added in Site settings: shown on the homepage map with the projects whose location mentions it. */
@@ -76,6 +81,12 @@ export interface SiteContent {
   projects: Project[];
   technologies: Technology[];
   techCategories: TechCategoryDef[];
+  /** Public secondary tags (published Site settings, retired tags left out). */
+  techTags: import("@/content/technologies").TechTagDef[];
+  /** The managed industry list (Site settings): key, public name and other spellings. */
+  industries: import("@/lib/cms/dictionary").IndustryDef[];
+  /** Old project slug -> current slug ("" = ambiguous, do not trust). From enabled redirects only. */
+  projectAliases: Record<string, string>;
   mapPlaces: MapPlaceInput[];
   people: Person[];
   leaders: Record<string, LeaderInfo>;
