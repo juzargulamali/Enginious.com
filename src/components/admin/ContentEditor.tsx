@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { archiveItem, checkSlug, deleteItem, publishItem, restoreItem, restoreRevision, saveDraft, unpublishItem } from "@/app/(admin)/admin/actions/content";
 import { FieldInput } from "./fields/Fields";
 import { ShowroomPreview } from "./ShowroomPreview";
@@ -208,6 +208,19 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
     return out;
   }, [def.fields]);
 
+  // Long forms: any group can be folded away. The choice is remembered per content type in this browser; a group with an error is always shown.
+  const groupsKey = `enginious-cms:groups:${def.type}`;
+  // Read after hydration (the server cannot know it), as an external store so no effect has to set state.
+  const foldedRaw = useSyncExternalStore((cb) => { window.addEventListener("enginious-cms:groups", cb); return () => window.removeEventListener("enginious-cms:groups", cb); }, () => { try { return window.localStorage.getItem(groupsKey) ?? "{}"; } catch { return "{}"; } }, () => "{}");
+  const closed = useMemo<Record<string, boolean>>(() => { try { const v = JSON.parse(foldedRaw); return v && typeof v === "object" ? v : {}; } catch { return {}; } }, [foldedRaw]);
+  const setFolded = (next: Record<string, boolean>) => { try { window.localStorage.setItem(groupsKey, JSON.stringify(next)); } catch { /* not remembered */ } window.dispatchEvent(new Event("enginious-cms:groups")); };
+  const filled = (f: Field) => { const v = state.data[f.key]; return !(v === undefined || v === null || v === "" || v === false || (Array.isArray(v) && v.length === 0)); };
+  const groupHasError = (g: { fields: Field[] }) => g.fields.some((f) => Object.keys(errors).some((k) => k === f.key || k.startsWith(`${f.key}.`)));
+  const gid = (name: string) => `g-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  // What still stands between this record and a good public page: needed to publish, and recommended (never blocking).
+  const needed = [...(state.title.trim() ? [] : [{ key: "title", label: def.titleLabel, group: "" }]), ...def.fields.filter((f) => f.required && !filled(f)).map((f) => ({ key: f.key, label: f.label, group: f.group ?? "Details" }))];
+  const advised = def.fields.filter((f) => f.recommended && !f.required && !filled(f)).map((f) => ({ key: f.key, label: f.label, group: f.group ?? "Details" }));
+
   // Review notes follow what is typed. They never stop a draft from being saved; a "block" note stops publishing (the server checks it too).
   const notes = useMemo(() => (review ? reviewNotes({ type: def.type as ContentType, fields: def.fields }, { title: state.title, data: state.data }, review) : []), [review, def.type, def.fields, state.title, state.data]);
 
@@ -308,10 +321,22 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
             </div>
           </fieldset>
 
-          {groups.map((g) => (
-            <fieldset className="adm-fieldset" key={g.name} id={`g-${g.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
-              <legend>{g.name}</legend>
-              {g.fields.map((f) => (
+          {(needed.length > 0 || advised.length > 0) && (
+            <div className="adm-note ed-ready" role="status" data-readiness>
+              {needed.length > 0 && <p data-readiness-needed><b>Needed to publish:</b> {needed.map((n, i) => <span key={n.key}>{i > 0 && ", "}<a href={n.group ? `#${gid(n.group)}` : "#ed-title"} onClick={() => { if (n.group && closed[n.group]) setFolded({ ...closed, [n.group]: false }); }}>{n.label}</a></span>)}. A draft can be saved without them.</p>}
+              {advised.length > 0 && <p data-readiness-advised><b>Recommended</b> (the page is better with these, but nothing here stops publishing): {advised.map((n, i) => <span key={n.key}>{i > 0 && ", "}<a href={`#${gid(n.group)}`} onClick={() => { if (closed[n.group]) setFolded({ ...closed, [n.group]: false }); }}>{n.label}</a></span>)}.</p>}
+            </div>
+          )}
+          {groups.length > 3 && (
+            <nav className="ed-groups" aria-label="Sections of this form" data-group-nav>
+              {groups.map((g) => <a key={g.name} href={`#${gid(g.name)}`} className="adm-btn adm-btn-sm adm-btn-ghost" onClick={() => { if (closed[g.name]) setFolded({ ...closed, [g.name]: false }); }}>{g.name} <span className="adm-muted">{g.fields.filter(filled).length}/{g.fields.length}</span></a>)}
+              <button type="button" className="adm-btn adm-btn-sm" onClick={() => setFolded(Object.values(closed).some(Boolean) ? {} : Object.fromEntries(groups.map((g) => [g.name, true])))} data-group-toggle-all>{Object.values(closed).some(Boolean) ? "Expand all" : "Collapse all"}</button>
+            </nav>
+          )}
+          {groups.map((g) => { const open = !closed[g.name] || groupHasError(g); return (
+            <fieldset className="adm-fieldset" key={g.name} id={gid(g.name)} data-group={g.name} data-open={open}>
+              <legend><button type="button" className="ed-fold" aria-expanded={open} onClick={() => setFolded({ ...closed, [g.name]: open })}>{g.name} <span className="adm-muted">{g.fields.every((f) => f.internal) ? "internal, never public · " : ""}{g.fields.filter(filled).length} of {g.fields.length} filled</span></button></legend>
+              {open && g.fields.map((f) => (
                 <div key={f.key} style={{ display: "grid", gap: 6 }}>
                   <FieldInput field={f} value={state.data[f.key]} onChange={(v) => setData(f.key, v)} error={errors[f.key]} errors={errors} path={f.key} media={media} refs={refs} />
                   {f.video && f.type === "url" && <VideoCheck url={str(f.key)} />}
@@ -319,7 +344,7 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
                 </div>
               ))}
             </fieldset>
-          ))}
+          ); })}
 
           {hasSeo && (
             <fieldset className="adm-fieldset" data-search-preview>

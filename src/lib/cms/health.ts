@@ -5,7 +5,7 @@ import { TYPE_DEFS, validateForPublish, type ContentType, type Data } from "./sc
 import { GROUP_LABEL, editorHref, isLive, recordRef, type HealthGroup, type HealthIssue, type HealthSnapshot, type Severity } from "./health-types.ts";
 import { REF_CLASS_LABEL, auditRefs, type RefFinding } from "./refs.ts";
 import { projectMediaState, reviewNotes } from "./review.ts";
-import { effectiveTechCategories, resolveTechCategories } from "../../content/technologies.ts";
+import { effectiveTechCategories, resolveTechCategories, resolveTechTags } from "../../content/technologies.ts";
 import { seoIssues, regionalIssues } from "./seo-health.ts";
 import { mediaIssues } from "./media-health.ts";
 
@@ -174,9 +174,68 @@ export interface HealthReport {
 const ORDER: Severity[] = ["critical", "attention", "unverified", "recommended"];
 export const SEVERITY_ORDER = ORDER;
 
+/**
+ * Phase 3 fields. Deliberately few, aggregated issues: optional enrichment (specifications, galleries, FAQs…) is never reported,
+ * so adding the new fields does not flood the dashboard. Only things a visitor would miss, or an approval that is not on record.
+ */
+export function enrichmentIssues(snap: HealthSnapshot): HealthIssue[] {
+  const out: HealthIssue[] = [];
+  if (!snap.complete.items || !snap.complete.published || !snap.complete.adoption) return out;
+  const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : []);
+  const names = (xs: { title: string }[]) => { const n = xs.slice(0, 4).map((x) => `"${x.title}"`).join(", "); return xs.length > 4 ? `${n} and ${xs.length - 4} more` : n; };
+  const site = snap.items.find((i) => i.type === "setting" && i.slug === "site");
+  const settingsLive = snap.initialised.includes("setting") && site?.status === "published";
+  const liveTags = resolveTechTags(settingsLive ? site!.live?.technology_tags : undefined);
+  const workTags = resolveTechTags(site?.draft.technology_tags);
+  const techs = snap.items.filter((i) => i.type === "technology" && i.status !== "archived");
+  // 1. Tags on live technologies that visitors cannot see yet (the tag is only in the working copy of Site settings).
+  const pending = new Map<string, number>();
+  const unknown = new Map<string, number>();
+  for (const t of techs) {
+    const onSite = isLive(t, snap);
+    for (const k of new Set([...list(t.draft.tags), ...(onSite ? list(t.live!.tags) : [])])) {
+      const live = liveTags.find((x) => x.key === k), work = workTags.find((x) => x.key === k);
+      if (!live && !work) unknown.set(k, (unknown.get(k) ?? 0) + 1);
+      else if (!live && work && !work.retired && onSite && list(t.live!.tags).includes(k)) pending.set(k, (pending.get(k) ?? 0) + 1);
+    }
+  }
+  if (pending.size) {
+    const labels = [...pending.keys()].map((k) => `"${workTags.find((x) => x.key === k)?.label ?? k}"`).join(", ");
+    out.push({ id: "tag.pending:site", code: "tag.pending", group: "live", severity: "recommended", record: site ? recordRef(site) : null, scope: "site", visitorsAffected: false,
+      what: `${pending.size} technology tag${pending.size === 1 ? " is" : "s are"} used on live technologies but not public yet: ${labels}.`,
+      why: "The tag list is part of Site settings. Until Site settings is published, visitors do not see these tags or their filters. Nothing else is affected.",
+      fix: "Open Technology tags, check the list, then publish Site settings.", href: "/admin/tags" });
+  }
+  if (unknown.size) {
+    out.push({ id: "tag.unknown:site", code: "tag.unknown", group: "draft", severity: "recommended", record: null, scope: "draft", visitorsAffected: false,
+      what: `${unknown.size} tag${unknown.size === 1 ? "" : "s"} still stored on technologies ${unknown.size === 1 ? "is" : "are"} no longer in the tag list: ${[...unknown.keys()].map((k) => `"${k}"`).join(", ")}.`,
+      why: "The tag was deleted from the list while records still carried it. Visitors never see a tag that is not in the list.",
+      fix: "Open Technology tags: add the tag back, or remove it from the records listed there.", href: "/admin/tags" });
+  }
+  // 2. Approvals that are not on record for clients already on the public site (aggregated; never unpublishes anything).
+  const liveClients = snap.items.filter((i) => i.type === "client" && isLive(i, snap));
+  const noDisplay = liveClients.filter((c) => c.draft._display_approved !== true);
+  const noLogo = liveClients.filter((c) => s(c.live!.logo) && c.draft._logo_approved !== true);
+  if (noDisplay.length) out.push({ id: "client.display_unrecorded:site", code: "client.display_unrecorded", group: "live", severity: "recommended", record: null, scope: "live", visitorsAffected: false,
+    what: `${noDisplay.length} published client${noDisplay.length === 1 ? " has" : "s have"} no public display permission on record: ${names(noDisplay)}.`,
+    why: "The client is shown on the site, but the internal approval box has not been ticked. This is a record-keeping reminder; nothing has been hidden.",
+    fix: "Open each client, confirm the permission with the owner and tick \"Permission to show the name publicly\", or unpublish the client.", href: "/admin/content/client" });
+  if (noLogo.length) out.push({ id: "client.logo_unrecorded:site", code: "client.logo_unrecorded", group: "live", severity: "recommended", record: null, scope: "live", visitorsAffected: false,
+    what: `${noLogo.length} published client logo${noLogo.length === 1 ? " has" : "s have"} no logo approval on record: ${names(noLogo)}.`,
+    why: "The logo is shown on the site, but the internal approval box has not been ticked. This is a record-keeping reminder; nothing has been hidden.",
+    fix: "Open each client, confirm the approval and tick \"Logo use approved\", or remove the logo to show the name as text.", href: "/admin/content/client" });
+  // 3. Published results without an internal evidence note (verified-figures rule).
+  const noEvidence = snap.items.filter((i) => i.type === "project" && isLive(i, snap) && Array.isArray(i.live!.outcomes) && (i.live!.outcomes as unknown[]).length > 0 && !s(i.draft._evidence));
+  if (noEvidence.length) out.push({ id: "project.evidence_missing:site", code: "project.evidence_missing", group: "live", severity: "recommended", record: null, scope: "live", visitorsAffected: false,
+    what: `${noEvidence.length} published project${noEvidence.length === 1 ? " shows" : "s show"} figures with no evidence note: ${names(noEvidence)}.`,
+    why: "Figures on a case study should be traceable to a source. The evidence note is internal and never shown to visitors.",
+    fix: "Open each project and add where the figures came from in \"Evidence for the results (internal)\", or remove figures that cannot be verified.", href: "/admin/content/project" });
+  return out;
+}
+
 export function buildHealth(snap: HealthSnapshot, opts: HealthOptions = {}): HealthReport {
   const findings = relationshipFindings(snap, opts);
-  const issues = [...relationshipIssues(findings), ...categoryIssues(snap), ...draftIssues(snap), ...missingIssues(snap), ...mediaIssues(snap), ...seoIssues(snap), ...regionalIssues(snap)];
+  const issues = [...relationshipIssues(findings), ...categoryIssues(snap), ...enrichmentIssues(snap), ...draftIssues(snap), ...missingIssues(snap), ...mediaIssues(snap), ...seoIssues(snap), ...regionalIssues(snap)];
   const allRead = Object.values(snap.complete).every(Boolean);
   if (!allRead) issues.unshift({ id: "health.unverified:site", code: "health.unverified", group: "live", severity: "unverified", record: null, scope: "site", visitorsAffected: null,
     what: "Part of the CMS data could not be read, so this report is incomplete.", why: `Not read in full: ${Object.entries(snap.complete).filter(([, v]) => !v).map(([k]) => ({ items: "content records", published: "published versions", media: "media library", redirects: "redirects", history: "version history", adoption: "which content types the site serves from the CMS" }[k] ?? k)).join(", ")}. Checks that depend on them are marked "Unable to verify" rather than healthy.`, fix: "Reload this page. If the message stays, check the database connection.", href: "/admin/health" });

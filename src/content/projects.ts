@@ -2,7 +2,7 @@
 // client attribution and publication need confirmation before launch (see docs/content-todo.md).
 // Photography/video are not included: none has been approved for public use.
 
-export type Region3 = "uae" | "ksa" | "international";
+export type Region3 = "uae" | "ksa" | "europe" | "international";
 
 export interface Project {
   slug: string;
@@ -22,6 +22,21 @@ export interface Project {
   challenge?: string;
   experience?: string;
   outcomes?: { label: string; value: string; source?: string }[];
+  /** Phase 3 case-study content (all optional; a simple project has none of it). */
+  projectType?: string;
+  /** Approved agency or partner credit. */
+  partnerAttribution?: string;
+  concept?: string;
+  solution?: string;
+  scope?: string[];
+  execution?: string;
+  results?: string;
+  /** Photographs of the page gallery, in order, each with an optional caption. Falls back to `media` when the gallery field is empty. */
+  gallery?: { id: string; caption?: string }[];
+  /** Further videos shown with the gallery. */
+  videos?: { title?: string; video: import("@/lib/video").VideoSpec }[];
+  /** Explicitly related projects (slugs), shown before any suggestion. */
+  related?: string[];
   media?: string[];
   /** Media id of the chosen card cover (CMS field "Card cover / Video poster"). Independent of `video`: it applies with or without one. */
   cover?: string;

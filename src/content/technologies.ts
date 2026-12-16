@@ -75,11 +75,66 @@ export function techCategoryCounts(liveCats: readonly TechCategoryDef[], workCat
   return { rows, none, uncategorisedDraftOfLive, liveInvalid };
 }
 
+/** A secondary tag. The list is edited in Site settings ("Technology tags"); a technology stores keys, so a rename never breaks a record. */
+export interface TechTagDef { key: string; label: string; retired?: boolean }
+
+/** Every tag in a Site settings record, retired ones included, without duplicates. Empty or invalid input gives an empty list (there are no built-in tags). */
+export function resolveTechTags(records: unknown): TechTagDef[] {
+  const out: TechTagDef[] = [];
+  if (Array.isArray(records)) {
+    for (const r of records as Record<string, unknown>[]) {
+      const label = typeof r?.label === "string" ? r.label.trim() : "";
+      if (!label) continue;
+      const key = catSlug(typeof r.key === "string" && r.key.trim() ? r.key : label);
+      if (!key || out.some((c) => c.key === key || c.label.toLowerCase() === label.toLowerCase())) continue;
+      out.push(r.retired === true ? { key, label, retired: true } : { key, label });
+    }
+  }
+  return out;
+}
+/** The tags visitors can see: the published Site settings list without retired tags. Starter settings carry none. */
+export function publicTechTags(settingsFromCms: boolean, publishedSiteData: unknown): TechTagDef[] {
+  const d = settingsFromCms && typeof publishedSiteData === "object" && publishedSiteData !== null ? (publishedSiteData as Record<string, unknown>) : {};
+  return resolveTechTags(d.technology_tags).filter((t) => !t.retired);
+}
+const keysOf = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && x !== ""))] : []);
+
+export interface TechTagCount { key: string; label: string; state: "live" | "draft" | "retired" | "unknown"; published: number; working: number }
+/**
+ * Usage of every tag: on the public site (published copies) and in the CMS (working copies). `state`: live = in the published list;
+ * draft = only in the working copy of Site settings (publish Site settings to make it public); retired = hidden but kept on records;
+ * unknown = a key some record still carries that is in neither list (the tag row was deleted). Archived records are left out by the caller.
+ */
+export function techTagCounts(liveTags: readonly TechTagDef[], workTags: readonly TechTagDef[], techs: readonly { draftTags: unknown; liveTags: unknown | null }[]): TechTagCount[] {
+  const rows: TechTagCount[] = workTags.map((w) => ({ key: w.key, label: w.label, state: w.retired ? "retired" : liveTags.some((l) => l.key === w.key && !l.retired) ? "live" : "draft", published: 0, working: 0 }));
+  for (const l of liveTags) if (!rows.some((r) => r.key === l.key)) rows.push({ key: l.key, label: l.label, state: "unknown", published: 0, working: 0 });
+  const row = (key: string) => { let r = rows.find((x) => x.key === key); if (!r) { r = { key, label: key, state: "unknown", published: 0, working: 0 }; rows.push(r); } return r; };
+  for (const t of techs) {
+    for (const k of keysOf(t.draftTags)) row(k).working++;
+    if (t.liveTags !== null) for (const k of keysOf(t.liveTags)) row(k).published++;
+  }
+  return rows;
+}
+
 export interface Technology {
   slug: string;
   name: string;
   category: TechCategory;
   summary: string;
+  /** Keys of the public (published, not retired) tags this technology carries. */
+  tags?: string[];
+  /** CMS-only decision content. Every one is optional; the page hides what is empty. */
+  interaction?: string;
+  howItWorks?: string;
+  /** Project types it suits (values of PROJECT_TYPE_OPTS). */
+  eventTypes?: string[];
+  customisation?: string;
+  requirements?: string;
+  /** Markets where availability is confirmed (values of MARKET_OPTS). */
+  markets?: string[];
+  availabilityNote?: string;
+  /** Explicitly related technologies (slugs), shown before any suggestion. */
+  related?: string[];
   /** Project slugs where the profile records this technology in use. */
   projects: string[];
   /** Full page exists. Others are listed with a "page in preparation" state. */
@@ -87,7 +142,7 @@ export interface Technology {
   /** CMS-only fields. */
   description?: string;
   useCases?: string[];
-  specs?: { label: string; value: string }[];
+  specs?: { label: string; value: string; unit?: string }[];
   media?: string[];
   /** Media id of the chosen card cover (CMS field "Card cover / Video poster"). Independent of `video`: it applies with or without one. */
   cover?: string;

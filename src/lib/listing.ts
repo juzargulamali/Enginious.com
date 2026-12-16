@@ -51,3 +51,50 @@ export function duplicateGroups<T extends { id: string; title: string }>(rows: r
   for (const r of rows) { const k = r.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim(); if (!k) continue; const l = by.get(k) ?? []; l.push(r); by.set(k, l); }
   return [...by.values()].filter((g) => g.length > 1);
 }
+
+// ----- Work listing: filters kept in the address (?q=&sector=&region=&country=&tech=&type=&year=), so a filtered view can be shared and Back/Forward work.
+
+export const WORK_PARAMS = ["q", "sector", "region", "country", "tech", "type", "year"] as const;
+export type WorkParam = (typeof WORK_PARAMS)[number];
+export type WorkFilters = Record<WorkParam, string>;
+export const EMPTY_WORK_FILTERS: WorkFilters = { q: "", sector: "", region: "", country: "", tech: "", type: "", year: "" };
+
+/** Text folded for comparison: case, accents, punctuation and repeated spaces are ignored. */
+export const foldText = (s: string | undefined | null) => (s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** The filters an address asks for. Unknown parameters are ignored; the search text is trimmed to 80 characters. */
+export function readWorkFilters(search: string): WorkFilters {
+  const p = new URLSearchParams(search);
+  const f = { ...EMPTY_WORK_FILTERS };
+  for (const k of WORK_PARAMS) f[k] = (p.get(k) ?? "").trim().slice(0, 80);
+  return f;
+}
+
+/** The query string for a set of filters ("" or "?..."). Parameters that are not filters (campaign tags and the like) are kept. */
+export function writeWorkFilters(search: string, f: WorkFilters): string {
+  const p = new URLSearchParams(search);
+  for (const k of WORK_PARAMS) { const v = f[k].trim(); if (v) p.set(k, v); else p.delete(k); }
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+export interface WorkFacets { title: string; client?: string; event?: string; location?: string; sector?: string; region?: string; year?: number; projectType?: string; technologies: string[]; /** Derived by the caller: country from the location, names of the technologies. */ country?: string; techNames?: string[] }
+
+/** Whether a project passes every chosen filter. Every word of the search must appear in the title, client, event, location, sector or a technology name. */
+export function matchesWork(p: WorkFacets, f: WorkFilters): boolean {
+  if (f.sector && sectorKey(p.sector) !== f.sector) return false;
+  if (f.region && p.region !== f.region) return false;
+  if (f.country && sectorKey(p.country) !== f.country) return false;
+  if (f.tech && !p.technologies.includes(f.tech)) return false;
+  if (f.type && p.projectType !== f.type) return false;
+  if (f.year && String(p.year ?? "") !== f.year) return false;
+  const words = foldText(f.q).split(" ").filter(Boolean);
+  if (words.length === 0) return true;
+  const hay = ` ${foldText([p.title, p.client, p.event, p.location, p.sector, ...(p.techNames ?? [])].join(" "))}`;
+  return words.every((w) => hay.includes(` ${w}`) || (w.length > 2 && hay.includes(w)));
+}
+
+/** Featured projects first; everything else keeps the order it came in (the administrator's order). */
+export function featuredFirst<T extends { featured?: boolean }>(rows: readonly T[]): T[] {
+  return [...rows.filter((r) => r.featured), ...rows.filter((r) => !r.featured)];
+}

@@ -5,14 +5,15 @@ import { useRouter } from "next/navigation";
 import { bulkUpdate, type BulkResult } from "@/app/(admin)/admin/actions/content";
 
 interface Sel { id: string; title: string; state: string }
-type Pending = { action: "publish" | "feature" | "unfeature" } | { action: "set"; field: string; value: string; label: string };
+type Pending = { action: "publish" | "feature" | "unfeature" } | { action: "set"; field: string; value: string; label: string } | { action: "tag_add" | "tag_remove"; value: string; label: string };
 
 /** Actions on the ticked rows of a content list. Nothing runs until the scope and the consequences have been shown and confirmed. */
-export function BulkBar({ type, plural, featurable, featureLabel, setField }: { type: string; plural: string; featurable: boolean; featureLabel?: string; setField?: { key: string; label: string; options: { value: string; label: string }[] } }) {
+export function BulkBar({ type, plural, featurable, featureLabel, setField, tags }: { type: string; plural: string; featurable: boolean; featureLabel?: string; setField?: { key: string; label: string; options: { value: string; label: string }[] }; tags?: { value: string; label: string }[] }) {
   const router = useRouter();
   const [sel, setSel] = useState<Sel[]>([]);
   const [ask, setAsk] = useState<Pending | null>(null);
   const [value, setValue] = useState("");
+  const [tag, setTag] = useState("");
   const [results, setResults] = useState<BulkResult[] | null>(null);
   const [lastAction, setLastAction] = useState<Pending["action"] | null>(null);
   const [error, setError] = useState("");
@@ -34,9 +35,9 @@ export function BulkBar({ type, plural, featurable, featureLabel, setField }: { 
     if (!ask) return;
     setError("");
     start(async () => {
-      const r = await bulkUpdate({ type, ids: sel.map((s) => s.id), action: ask.action, field: ask.action === "set" ? ask.field : undefined, value: ask.action === "set" ? ask.value : undefined });
+      const r = await bulkUpdate({ type, ids: sel.map((s) => s.id), action: ask.action, field: ask.action === "set" ? ask.field : undefined, value: ask.action === "set" || ask.action === "tag_add" || ask.action === "tag_remove" ? ask.value : undefined });
       if (!r.ok) { setError(r.error); return; }
-      setLastAction(ask.action); setResults(r.data!.results); setValue(""); clear(); router.refresh();
+      setLastAction(ask.action); setResults(r.data!.results); setValue(""); setTag(""); clear(); router.refresh();
     });
   };
   const toPublish = sel.filter((s) => s.state !== "live" && s.state !== "archived");
@@ -48,7 +49,7 @@ export function BulkBar({ type, plural, featurable, featureLabel, setField }: { 
         <div className="bulk-confirm" role="status" data-bulk-results style={{ borderTop: 0, paddingTop: 0 }}>
           <b>{results.filter((r) => r.ok).length} of {results.length} done.</b>
           <ul>{results.map((r) => <li key={r.id} style={r.ok ? undefined : { color: "var(--a-warn)" }}>{r.title}: {r.message}</li>)}</ul>
-          {lastAction === "set" && <p data-bulk-set-done>Only working copies were changed. Nothing was published: the public site is the same as before. Review the records, then publish the ones that are ready (tick them and use Publish selected, or publish each from its own page).</p>}
+          {(lastAction === "set" || lastAction === "tag_add" || lastAction === "tag_remove") && <p data-bulk-set-done>Only working copies were changed. Nothing was published: the public site is the same as before. Review the records, then publish the ones that are ready (tick them and use Publish selected, or publish each from its own page).</p>}
           <button type="button" className="adm-btn adm-btn-sm" onClick={() => setResults(null)}>Dismiss</button>
         </div>
       )}
@@ -64,6 +65,14 @@ export function BulkBar({ type, plural, featurable, featureLabel, setField }: { 
               <button type="button" className="adm-btn adm-btn-sm" disabled={busy || !value} onClick={() => setAsk({ action: "set", field: setField.key, value, label: setField.options.find((o) => o.value === value)?.label ?? value })} data-bulk-set>Apply</button>
             </>
           )}
+          {tags && tags.length > 0 && (
+            <>
+              <label className="skip" htmlFor="bulk-tag">Tag</label>
+              <select id="bulk-tag" data-bulk-tag value={tag} onChange={(e) => setTag(e.target.value)}><option value="">Choose a tag...</option>{tags.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+              <button type="button" className="adm-btn adm-btn-sm" disabled={busy || !tag} onClick={() => setAsk({ action: "tag_add", value: tag, label: tags.find((o) => o.value === tag)?.label ?? tag })} data-bulk-tag-add>Add tag</button>
+              <button type="button" className="adm-btn adm-btn-sm" disabled={busy || !tag} onClick={() => setAsk({ action: "tag_remove", value: tag, label: tags.find((o) => o.value === tag)?.label ?? tag })} data-bulk-tag-remove>Remove tag</button>
+            </>
+          )}
           <button type="button" className="adm-btn adm-btn-sm adm-btn-ghost" disabled={busy} onClick={clear}>Clear</button>
         </>
       )}
@@ -74,6 +83,8 @@ export function BulkBar({ type, plural, featurable, featureLabel, setField }: { 
               <p><b>Publish {toPublish.length} of the {sel.length} selected {plural.toLowerCase()}?</b> Their saved working copies go live on the public site straight away. No other record is published.{sel.length - toPublish.length > 0 ? ` ${sel.length - toPublish.length} selected record${sel.length - toPublish.length === 1 ? " is" : "s are"} already live with nothing new, or archived, and will be skipped.` : ""} Each record is checked like the Publish button; one that fails is left unchanged and reported.</p>
               <ul>{toPublish.map((s) => <li key={s.id}>{s.title} <span className="adm-muted">({s.state === "pending" ? "updates the live page" : "goes live for the first time"})</span></li>)}</ul>
             </>
+          ) : ask.action === "tag_add" || ask.action === "tag_remove" ? (
+            <><p><b>{ask.action === "tag_add" ? "Add" : "Remove"} the tag &quot;{ask.label}&quot; {ask.action === "tag_add" ? "to" : "from"} {sel.length === 1 ? "this record" : `these ${sel.length} records`}?</b> Only this one tag changes, and only on the records ticked here; their other tags, category and text stay as they are. This saves a new draft version of each record that changes. Nothing is published: live records keep their current public version and show &quot;unpublished edits&quot; until you publish them.</p><ul>{sel.map((s) => <li key={s.id}>{s.title}</li>)}</ul></>
           ) : ask.action === "set" ? (
             <><p><b>Set {setField!.label.toLowerCase()} to &quot;{ask.label}&quot; on {sel.length === 1 ? "this record" : `these ${sel.length} records`}?</b> Check every name: the same value is given to all of them, and only to the records ticked here. This saves a new draft version of each. Nothing is published: live records keep their current public version and show &quot;unpublished edits&quot; until you publish them.</p><ul data-bulk-set-names>{sel.map((s) => <li key={s.id}>{s.title} <span className="adm-muted">({s.state === "live" || s.state === "pending" ? "live: the public page does not change until you publish" : s.state === "archived" ? "archived" : "draft"})</span></li>)}</ul></>
           ) : (

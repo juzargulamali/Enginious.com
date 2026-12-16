@@ -48,14 +48,8 @@ export default async function Home() {
   const byFeatured = c.projects.filter((p) => p.featured);
   const picks = [...byFeatured, ...REEL_SLUGS.map((s) => c.projects.find((p) => p.slug === s)).filter((p): p is NonNullable<typeof p> => !!p)];
   const REEL = [...new Map(picks.map((p) => [p.slug, p])).values()].slice(0, 6);
-  // Capability cards open the matching Solutions section. Only anchors that exist in the published services are used;
-  // experience centres and permanent installations share one service until each has its own (docs/content-todo.md).
-  const solutionHref = (...slugs: string[]) => { const hit = slugs.find((s) => c.solutions.some((x) => x.slug === s)); return hit ? `/solutions#${hit}` : "/solutions"; };
-  const capHref = {
-    events: solutionHref("events-exhibitions-and-activations"),
-    centres: solutionHref("experience-centres", "experience-centres-and-permanent-installations"),
-    permanent: solutionHref("permanent-installations", "experience-centres-and-permanent-installations"),
-  };
+  // Capability cards open the matching offering on the Solutions page; these three anchors always exist there.
+  const capHref = { events: "/solutions#events", centres: "/solutions#experience-centres", permanent: "/solutions#permanent-installations" };
   const techName = (s: string) => c.technologies.find((t) => t.slug === s)?.name;
   return (
     <>

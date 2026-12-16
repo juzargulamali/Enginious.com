@@ -120,3 +120,16 @@ Nothing on the hosted CMS was edited, repaired, published or migrated by the Pha
 - **Video dates.** Enter "Video date" on records whose video should carry structured data. Not entered for you.
 - **Regional short answers.** Supply approved wording; they now show on the regional pages.
 - **Crawler policy.** Confirm the two switches and open the vendor pages (table in `docs/cms-setup.md`) before indexing is enabled.
+
+## Phase 3 (December): owner and website-team actions
+Nothing on the hosted CMS was edited, published or migrated by the Phase 3 work. How to enter each item: `docs/content-entry-guide.md`.
+- **Carried over (owner-reported as still open):** four projects without a cover; one project whose year disagrees with its title; client publishing and attribution approval (draft clients stay drafts until published one by one).
+- **Decide on the optional migration** `20261218000000_phase3_link_fields.sql` (`docs/cms-setup.md` section 14).
+- **Tags.** Create the tag list on *Technology tags*, assign tags (bulk or per record), then publish Site settings. No tag was created for you.
+- **Technology pages.** Add, where confirmed: how visitors interact, how it works, ideal applications, suitable for, customisation, specifications (each ticked Confirmed), requirements, markets. Nothing was written or estimated for you.
+- **Projects.** Set Project type and check Region and Location ("City, Country") so the Work filters are right; add chapters, galleries and verified figures (with the internal evidence note) to flagship projects.
+- **Solutions.** Set *Commercial offering* on the events record and the experience-centres record, and **create a separate Permanent installations record** (today one record covers both; until then that section shows a short built-in introduction using the homepage wording). Add who it is for, typical applications and FAQs.
+- **Clients.** For each client: relationship kind, approved wording, the internal approval boxes (relationship, public display, logo), dark-background logo where supplied.
+- **Testimonials.** Real, approved quotes only; link each to its project.
+- **Regional pages.** Optional: highlighted technologies, industries, photographs, local team, FAQs. Local addresses, phone numbers and staff are still not supplied and are not shown.
+- **FAQs.** Write once; choose the solutions, technologies and regional pages each should appear on.

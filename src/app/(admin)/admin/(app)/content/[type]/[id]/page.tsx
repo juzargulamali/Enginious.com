@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { requireStaffPage } from "@/lib/cms/auth";
 import { getItem, getRevisions, listOptions } from "@/lib/cms/items";
 import { listMediaOptions } from "@/lib/cms/media-list";
-import { CONTENT_TYPES, typeDef, type ContentType } from "@/lib/cms/schema";
+import { CONTENT_TYPES, typeDef, type ContentType, type Field } from "@/lib/cms/schema";
 import { supabaseUser } from "@/lib/supabase/server";
-import { resolveTechCategories, TECH_CATEGORIES } from "@/content/technologies";
+import { resolveTechCategories, resolveTechTags, TECH_CATEGORIES } from "@/content/technologies";
 import { ContentEditor } from "@/components/admin/ContentEditor";
 import type { RefMap } from "@/components/admin/fields/types";
 import type { ReviewContext } from "@/lib/cms/review";
@@ -52,6 +52,21 @@ export default async function EditItem({ params, searchParams }: { params: Promi
   const review: ReviewContext = { refs, publicImages: media.filter((m) => m.kind !== "document" && m.visibility === "public").map((m) => m.id) };
   const defaultCats = TECH_CATEGORIES.map((c) => ({ label: c.label, key: c.key, blurb: c.blurb }));
   if (def.type === "setting" && data.technology_categories === undefined) data = { ...data, technology_categories: defaultCats };
+  let tagFields: (f: Field) => Field = (f) => f;
+  if (def.fields.some((f) => f.optionsFrom === "tech_tags")) {
+    // Tags come from the working copy of Site settings. A retired or deleted tag stays visible on a record that already carries it, marked, so nothing is lost silently.
+    const sbT = await supabaseUser();
+    const [{ data: wr }, { data: lr }] = sbT ? await Promise.all([
+      sbT.from("content_items").select("draft").eq("type", "setting").eq("slug", "site").maybeSingle(),
+      sbT.from("content_published").select("data").eq("type", "setting").eq("slug", "site").maybeSingle(),
+    ]) : [{ data: null }, { data: null }];
+    const workTags = resolveTechTags((wr?.draft as Record<string, unknown> | undefined)?.technology_tags);
+    const liveKeys = new Set(resolveTechTags((lr?.data as Record<string, unknown> | undefined)?.technology_tags).filter((t) => !t.retired).map((t) => t.key));
+    const have = Array.isArray(data.tags) ? (data.tags as unknown[]).filter((x): x is string => typeof x === "string") : [];
+    const options = workTags.filter((t) => !t.retired || have.includes(t.key)).map((t) => ({ value: t.key, label: t.retired ? `${t.label} (retired: hidden from visitors)` : liveKeys.has(t.key) ? t.label : `${t.label} (not public until Site settings is published)` }));
+    for (const k of have) if (!options.some((o) => o.value === k)) options.push({ value: k, label: `${k} (no longer in the tag list)` });
+    tagFields = (f) => (f.optionsFrom === "tech_tags" ? { ...f, options, help: `${f.help ?? ""}${workTags.length ? "" : " No tags exist yet: add the first ones under Technology tags."}` } : f);
+  }
   if (def.fields.some((f) => f.optionsFrom === "tech_categories")) {
     const sb = await supabaseUser();
     const { data: row } = sb ? await sb.from("content_items").select("draft").eq("type", "setting").eq("slug", "site").maybeSingle() : { data: null };
@@ -60,6 +75,7 @@ export default async function EditItem({ params, searchParams }: { params: Promi
     const options = cats.map((c) => ({ value: c.key, label: c.label }));
     if (have && !options.some((o) => o.value === have)) options.push({ value: have, label: `${have} (no longer in the category list)` }); // never blank out an existing choice
     fields = def.fields.map((f) => f.optionsFrom === "tech_categories" ? { ...f, options } : f);
+    fields = fields.map(tagFields);
     review.categories = cats.map((c) => ({ key: c.key, label: c.label }));
     // The list that decides what may go live is the published one. If it cannot be read the editor still guides from the working copy; publishing itself re-reads it and refuses on a failed read.
     const live = sb ? await liveTechCategories(sb as unknown as PublishCheckClient) : null;

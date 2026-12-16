@@ -13,7 +13,7 @@ import { RowActions } from "@/components/admin/RowActions";
 import { ListTools } from "@/components/admin/ListTools";
 import { canImport } from "@/lib/content/seed";
 import { supabaseUser } from "@/lib/supabase/server";
-import { resolveTechCategories, techCategoryCounts, type TechCategoryCounts, type TechCategoryDef } from "@/content/technologies";
+import { resolveTechCategories, resolveTechTags, techCategoryCounts, type TechCategoryCounts, type TechCategoryDef, type TechTagDef } from "@/content/technologies";
 import { liveTechCategories, type PublishCheckClient } from "@/lib/cms/publish-check";
 import { readAll } from "@/lib/cms/media-list";
 
@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Content" };
 
 const STATUSES = [["all", "All"], ["published", "Published"], ["draft", "Drafts"], ["pending", "Unpublished edits"], ["archived", "Archived"]] as const;
 
-export default async function ContentList({ params, searchParams }: { params: Promise<{ type: string }>; searchParams: Promise<{ q?: string; status?: string; page?: string; sort?: string; show?: string; featured?: string; f?: string; v?: string; lc?: string }> }) {
+export default async function ContentList({ params, searchParams }: { params: Promise<{ type: string }>; searchParams: Promise<{ q?: string; status?: string; page?: string; sort?: string; show?: string; featured?: string; f?: string; v?: string; lc?: string; tag?: string }> }) {
   const staff = await requireStaffPage();
   const { type } = await params;
   const def = typeDef(type);
@@ -40,6 +40,7 @@ export default async function ContentList({ params, searchParams }: { params: Pr
   const str = (x: unknown) => (typeof x === "string" ? x.trim() : "");
 
   // Technologies: categories on the public site (published copies) and in the CMS (working copies), read in two paged requests.
+  let workTags: TechTagDef[] = [];
   let cats: { live: TechCategoryDef[] | null; work: TechCategoryDef[]; counts: TechCategoryCounts; liveCat: Map<string, string>; draftOfLive: Set<string>; liveBad: Set<string>; differs: Set<string>; complete: boolean } | null = null;
   if (def.type === "technology") {
     const sb = await supabaseUser();
@@ -51,6 +52,7 @@ export default async function ContentList({ params, searchParams }: { params: Pr
         readAll<{ item_id: string; data: Record<string, unknown> | null }>((a, b) => sb.from("content_published").select("item_id,data").eq("type", "technology").order("item_id", { ascending: true }).range(a, b)),
       ]);
       const work = resolveTechCategories((st?.draft as Record<string, unknown> | undefined)?.technology_categories);
+      workTags = resolveTechTags((st?.draft as Record<string, unknown> | undefined)?.technology_tags);
       const live = liveList.ok ? liveList.value : null;
       const liveKeys = (live ?? work).map((c) => c.key), workKeys = work.map((c) => c.key);
       const pubById = new Map(pubs.rows.map((r) => [r.item_id, r.data ?? {}]));
@@ -89,15 +91,17 @@ export default async function ContentList({ params, searchParams }: { params: Pr
   if (cats && show === "catdiff") ids = cats.differs;
   if (cats && lc !== undefined) { const m = new Set([...cats.liveCat].filter(([, k]) => k === lc).map(([id]) => id)); ids = ids ? new Set([...ids].filter((id) => m.has(id))) : m; }
   const featuredOnly = sp.featured === "1" && def.featurable;
-  const extra = !!(ff && fv !== undefined) || !!ids || featuredOnly;
+  // Technologies carrying one tag in their working copy (from the Technology tags page).
+  const tag = def.type === "technology" && sp.tag && /^[a-z0-9-]{1,40}$/.test(sp.tag) ? sp.tag : undefined;
+  const extra = !!(ff && fv !== undefined) || !!ids || featuredOnly || !!tag;
   const listed = extra
-    ? await listItemsFiltered({ type: def.type, status, q: sp.q, page, pageSize, sort }, { where: ff && fv !== undefined ? { [ff.key]: fv } : undefined, featured: featuredOnly ? true : undefined, ids })
+    ? await listItemsFiltered({ type: def.type, status, q: sp.q, page, pageSize, sort }, { where: ff && fv !== undefined ? { [ff.key]: fv } : undefined, has: tag ? { tags: tag } : undefined, featured: featuredOnly ? true : undefined, ids })
     : { ...(await listItems({ type: def.type, status, q: sp.q, page, pageSize, sort })), complete: true };
   const { rows, count, error } = listed;
   const pages = Math.max(1, Math.ceil(count / pageSize));
   const qs = (over: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams();
-    const merged = { q: sp.q, status: status === "all" ? undefined : status, sort: sp.sort, show, featured: featuredOnly ? "1" : undefined, f: fv !== undefined ? ff?.key : undefined, v: fv, lc, page: undefined, ...over } as Record<string, string | number | undefined>;
+    const merged = { q: sp.q, status: status === "all" ? undefined : status, sort: sp.sort, show, featured: featuredOnly ? "1" : undefined, f: fv !== undefined ? ff?.key : undefined, v: fv, lc, tag, page: undefined, ...over } as Record<string, string | number | undefined>;
     // An empty v or lc is a real filter ("no category"), so it is kept: dropping it made page 2 of that filter show every record.
     for (const [k, v] of Object.entries(merged)) if (v !== undefined && (v !== "" || k === "v" || k === "lc")) p.set(k, String(v));
     const s = p.toString();
@@ -237,7 +241,8 @@ export default async function ContentList({ params, searchParams }: { params: Pr
           <ol style={{ margin: "8px 0 0", paddingLeft: 22, columns: "2 240px" }}>{livePub.slice(0, 24).map((r) => <li key={r.id}>{r.featured ? "★ " : ""}{r.title}</li>)}</ol>
           <p style={{ marginTop: 6 }}>Display order as saved here, published records only{livePub.length > 24 ? ", first 24" : ""}. The public pages follow it after &quot;Apply order to live site&quot; or the next publish; featured records may be pulled forward on some pages.</p>
         </details>) : null; })()}
-      <BulkBar type={def.type} plural={def.plural} featurable={def.featurable} featureLabel={def.featureLabel} setField={bulkField} />
+      {tag && <p className="adm-alert adm-alert-info" role="status" data-tag-filter>Showing technologies whose working copy carries the tag &quot;{workTags.find((t) => t.key === tag)?.label ?? tag}&quot;: {count} found. <Link href={base}>Show all</Link> · <Link href="/admin/tags">Technology tags</Link></p>}
+      <BulkBar type={def.type} plural={def.plural} featurable={def.featurable} featureLabel={def.featureLabel} setField={bulkField} tags={def.type === "technology" ? workTags.filter((t) => !t.retired).map((t) => ({ value: t.key, label: t.label })) : undefined} />
       {error && <p className="adm-alert adm-alert-error" role="alert">Could not load this list. Please reload.</p>}
       {!error && rows.length === 0 ? (
         <div className="adm-empty">

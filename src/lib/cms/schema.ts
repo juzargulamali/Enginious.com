@@ -22,7 +22,9 @@ export interface Field {
   help?: string;
   placeholder?: string;
   /** Options come from a live list edited elsewhere in the CMS (the editor page fills `options`); any slug-like value is accepted when saving. */
-  optionsFrom?: "tech_categories";
+  optionsFrom?: "tech_categories" | "tech_tags";
+  /** Not needed to publish, but the public page is noticeably better with it. Shown as "recommended" in the editor; never blocks. */
+  recommended?: boolean;
   /** Required to PUBLISH (saving a draft may leave it empty). */
   required?: boolean;
   /** Text length, or the largest allowed value for a number. */
@@ -79,9 +81,19 @@ export const DEPT_OPTS: Option[] = [
   { value: "leadership", label: "Leadership" }, { value: "engineering", label: "Engineering" }, { value: "creative", label: "Creative" },
   { value: "software", label: "Software" }, { value: "delivery", label: "Delivery" }, { value: "business", label: "Business" },
 ];
-const RELATIONSHIP_OPTS: Option[] = [
-  { value: "unconfirmed", label: "Not confirmed (name only)" }, { value: "direct", label: "Direct client" }, { value: "agency", label: "Delivered through an agency" },
+export const RELATIONSHIP_OPTS: Option[] = [
+  { value: "unconfirmed", label: "Not confirmed (name only)" }, { value: "direct", label: "Direct client" }, { value: "agency", label: "Client served through an agency" },
+  { value: "partner", label: "Agency or partner" }, { value: "end_brand", label: "End brand (the work was commissioned by someone else)" },
 ];
+/** Relationships that say something about a commercial link, so they need approval and approved wording before they go public. */
+export const CONFIRMED_RELATIONSHIPS = ["direct", "agency", "partner", "end_brand"] as const;
+/** What kind of work a project is. Shared by projects, technologies ("suitable for") and solutions ("this offering"), so the three can be matched. */
+export const PROJECT_TYPE_OPTS: Option[] = [
+  { value: "event", label: "Event or exhibition" }, { value: "activation", label: "Brand activation" },
+  { value: "centre", label: "Experience centre" }, { value: "permanent", label: "Permanent installation" },
+];
+export const MARKET_OPTS: Option[] = [{ value: "uae", label: "UAE" }, { value: "ksa", label: "Saudi Arabia" }, { value: "europe", label: "Europe" }, { value: "international", label: "Other countries" }];
+const OFFICE_OPTS: Option[] = [{ value: "uae", label: "UAE page" }, { value: "ksa", label: "Saudi Arabia page" }, { value: "europe", label: "Europe page" }];
 
 export const TYPE_DEFS: Record<ContentType, TypeDef> = {
   project: {
@@ -96,11 +108,19 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "location", label: "Location", type: "text", max: 120, group: "Basics", placeholder: "Dubai, UAE" },
       { key: "region", label: "Region", type: "select", options: REGION_OPTS, group: "Basics" },
       { key: "year", label: "Year", type: "number", group: "Basics" },
-      { key: "sector", label: "Sector", type: "text", max: 80, group: "Basics" },
-      { key: "summary", label: "Summary", type: "textarea", required: true, max: 400, group: "Story", help: "One or two plain sentences." },
-      { key: "challenge", label: "Challenge", type: "markdown", group: "Story" },
-      { key: "experience", label: "The experience", type: "markdown", group: "Story" },
-      { key: "technologies", label: "Technologies used", type: "refs", refType: "technology", group: "Links" },
+      { key: "sector", label: "Industry (sector)", type: "text", max: 80, group: "Basics", recommended: true, help: "The client's industry, for example Healthcare or Automotive. Used by the Industry filter on the Work page. Reuse an existing spelling where one fits." },
+      { key: "project_type", label: "Project type", type: "select", options: PROJECT_TYPE_OPTS, group: "Basics", recommended: true, help: "Used by the Project type filter on the Work page and to suggest similar projects and suitable technologies." },
+      { key: "partner_attribution", label: "Agency or partner credit (approved wording)", type: "text", max: 200, group: "Basics", placeholder: "In partnership with agency Y", help: "Optional. Shown on the project page only when the approval below is ticked. Leave empty unless the agency or partner has agreed to be named." },
+      { key: "_partner_approved", label: "Agency or partner credit approved", type: "boolean", internal: true, group: "Basics", help: "Internal. Required to publish a credit." },
+      { key: "summary", label: "Summary", type: "textarea", required: true, max: 400, group: "Story", help: "One or two plain sentences. This is the project overview: a simple project page needs nothing else." },
+      { key: "challenge", label: "The challenge", type: "markdown", group: "Story", help: "Optional. What the client needed. Every section below is optional and appears on the page only when it has text." },
+      { key: "concept", label: "The creative concept", type: "markdown", group: "Story" },
+      { key: "solution", label: "The engineering solution", type: "markdown", group: "Story" },
+      { key: "experience", label: "The visitor experience", type: "markdown", group: "Story" },
+      { key: "scope", label: "Enginious scope of delivery", type: "strings", max: 120, group: "Story", help: "Short phrases, one per item, for example Concept design, Software, Fabrication, On-site operation. Only what Enginious actually delivered." },
+      { key: "execution", label: "Installation and execution", type: "markdown", group: "Story" },
+      { key: "technologies", label: "Technologies used", type: "refs", refType: "technology", group: "Links", recommended: true, help: "This is the one place to record which technologies a project used. Each technology's page then lists the project automatically; nothing needs to be repeated there." },
+      { key: "related", label: "Related projects (optional)", type: "refs", refType: "project", group: "Links", help: "Optional. Projects picked here are shown first under Related projects. When empty, similar published projects are suggested from shared technologies, industry, project type and region." },
       { key: "case_study", label: "Show as a case study", type: "boolean", group: "Links", help: "Every published project has its own page. This only adds the Case study label and wording." },
       { key: "video_url", label: "Main video (YouTube, Google Drive or direct video file)", type: "url", video: true, group: "Video", help: "One link used for both the card preview and the full player on the page. YouTube (public or unlisted), a Google Drive file link (shared as Anyone with the link; plays in the full player on the page, cards show the poster and no automatic preview unless you add a separate preview file), or a direct https link to a .mp4 / .webm file. SharePoint and OneDrive sharing pages do not work. Leave empty for no video." },
       { key: "video_preview_start", label: "Card preview start (seconds)", type: "number", min: 0, max: 36000, group: "Video", help: "Where the card preview begins. Default 0. The full player is not affected." },
@@ -108,14 +128,27 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "video_poster", label: "Card cover / Video poster", type: "media", mediaKind: "image", group: "Video", help: "Optional. The picture on the listing card, and the still shown before the video plays. It works without a video: a record with no Main video still shows this picture on its card (with no Play button). The image must be public in Media. If empty, the first public image in the media list is used, then the YouTube or Google Drive thumbnail, then the branded text panel." },
       { key: "video_preview_url", label: "Separate preview video (advanced, optional)", type: "url", video: "file", group: "Video", help: "Optional. A short direct video file used only for the card preview (never required)." },
       { key: "video_date", label: "Video publication date (optional)", type: "date", group: "Video", help: "Optional. The date this video was first published (for example its YouTube upload date). Enter it only when you know it; never estimate. With this date, a Main video and a public Card cover / Video poster, the page describes the video to search engines in its structured data. Without any one of them it does not. This does not guarantee a video result in search." },
-      { key: "media", label: "Project media", type: "mediaList", mediaKind: "image", group: "Media", help: "Only authentic project media. Concepts and previews are labelled as such." },
-      { key: "outcomes", label: "Verified outcomes", type: "records", group: "Outcomes", help: "Only results the client has confirmed. An outcome must be marked verified to publish.",
+      { key: "gallery", label: "Photo gallery", type: "records", group: "Gallery", recommended: true, help: "The photographs on the project page, in this order (use the arrows to reorder). Each opens full screen. Only authentic project photographs, set to Public in Media. The focal point of each photograph is set in Media. The card cover is chosen separately, under Video.",
         fields: [
-          { key: "label", label: "Outcome", type: "text", max: 120 },
-          { key: "value", label: "Result", type: "text", max: 120 },
-          { key: "source", label: "Source or confirmation", type: "text", max: 160 },
+          { key: "image", label: "Photograph", type: "media", mediaKind: "image" },
+          { key: "caption", label: "Caption (optional)", type: "text", max: 200 },
+        ] },
+      { key: "media", label: "Project media (earlier list)", type: "mediaList", mediaKind: "image", group: "Gallery", help: "The earlier, caption-free list. Used for the page only when the Photo gallery above is empty; the first public image here is also the card cover when no Card cover is chosen." },
+      { key: "videos", label: "More videos", type: "records", group: "Gallery", help: "Optional. Further approved videos shown with the gallery. The Main video (under Video) stays the hero. One video plays at a time.",
+        fields: [
+          { key: "title", label: "Title", type: "text", max: 120 },
+          { key: "video_url", label: "Video (YouTube, Google Drive or direct video file)", type: "url", video: true },
+          { key: "video_poster", label: "Poster image (optional)", type: "media", mediaKind: "image" },
+        ] },
+      { key: "results", label: "Results and impact (text)", type: "markdown", group: "Results and impact", help: "Optional. Confirmed results in words. Never estimate." },
+      { key: "outcomes", label: "Verified figures", type: "records", group: "Results and impact", help: "Optional figures such as installations, activations, countries covered, visitors engaged or event duration. Only results that have been confirmed; a figure must be marked verified to publish. Leave the list empty when nothing is confirmed.",
+        fields: [
+          { key: "label", label: "What was measured", type: "text", max: 120, placeholder: "Visitors engaged" },
+          { key: "value", label: "Figure", type: "text", max: 120, placeholder: "12,000" },
+          { key: "source", label: "Public source line (optional, shown beside the figure)", type: "text", max: 160 },
           { key: "verified", label: "Verified", type: "boolean" },
         ] },
+      { key: "_evidence", label: "Evidence for the results (internal)", type: "textarea", internal: true, max: 2000, group: "Results and impact", help: "Internal. Where each figure comes from (an email, a report, who confirmed it). Never shown publicly." },
       ...seo(),
     ],
   },
@@ -127,16 +160,26 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "category", label: "Category", type: "select", required: true, options: TECH_CATEGORY_OPTS, optionsFrom: "tech_categories", group: "Basics", help: "Categories are managed in Site settings, under Technology categories. A category is required to publish, and it must be in the published category list. Saving a draft without one is allowed." },
       { key: "summary", label: "Summary", type: "textarea", required: true, max: 400, group: "Basics" },
       { key: "short_answer", label: "Short answer: what it is", type: "textarea", max: 320, group: "Basics", help: "Optional. What this technology is, in one or two plain factual sentences, as you would answer someone who asked. Shown as text on the technology page and used as the search description when none is set. Search engines and AI assistants may use a short direct answer; nothing guarantees that they do. Confirmed facts only." },
+      { key: "tags", label: "Tags", type: "multiselect", optionsFrom: "tech_tags", group: "Basics", recommended: true, help: "Secondary labels such as Sports, Photography or Simulation. A technology keeps one Category and can carry several tags. Visitors can search and filter the Technologies page by them, and they drive the related technologies suggestions. Tags are managed centrally under Technology tags." },
       { key: "detailed", label: "Mark as a fully written page", type: "boolean", group: "Basics", help: "Every published technology has its own page. This only records that the page text is complete; it does not turn the page on or off." },
-      { key: "description", label: "Description", type: "markdown", group: "Content" },
-      { key: "use_cases", label: "Use cases", type: "strings", group: "Content" },
-      { key: "specs", label: "Confirmed specifications", type: "records", group: "Content", help: "Only specifications Enginious has confirmed. Each must be marked confirmed to publish.",
+      { key: "description", label: "What it does", type: "markdown", group: "Content", recommended: true, help: "The main description. Every section in this group is optional and appears on the page only when it has content." },
+      { key: "interaction", label: "How visitors interact with it", type: "markdown", group: "Content" },
+      { key: "how_it_works", label: "How it works", type: "markdown", group: "Content" },
+      { key: "use_cases", label: "Ideal applications", type: "strings", group: "Content", help: "Short phrases, one per item." },
+      { key: "event_types", label: "Suitable for", type: "multiselect", options: PROJECT_TYPE_OPTS, group: "Content", help: "The kinds of project this technology suits. Shown on the page and used to list it on the matching Solutions section." },
+      { key: "customisation", label: "Customisation possibilities", type: "markdown", group: "Content" },
+      { key: "specs", label: "Technical specifications", type: "records", group: "Specifications and requirements", help: "Optional. Only specifications Enginious has confirmed; each must be marked confirmed to publish. Never estimate a dimension, weight, capacity or performance figure.",
         fields: [
-          { key: "label", label: "Specification", type: "text", max: 80 },
-          { key: "value", label: "Value", type: "text", max: 120 },
+          { key: "label", label: "Specification", type: "text", max: 80, placeholder: "Footprint" },
+          { key: "value", label: "Value", type: "text", max: 120, placeholder: "3 x 2" },
+          { key: "unit", label: "Unit (optional)", type: "text", max: 20, placeholder: "m" },
           { key: "confirmed", label: "Confirmed", type: "boolean" },
         ] },
-      { key: "projects", label: "Related projects", type: "refs", refType: "project", group: "Links" },
+      { key: "requirements", label: "Space and installation requirements", type: "markdown", group: "Specifications and requirements", help: "Optional. Confirmed requirements only (space, power, network, set-up time)." },
+      { key: "markets", label: "Available in", type: "multiselect", options: MARKET_OPTS, group: "Specifications and requirements", help: "Optional. Tick only markets where availability is confirmed. Empty shows nothing." },
+      { key: "availability_note", label: "Availability note", type: "text", max: 200, group: "Specifications and requirements", help: "Optional. One confirmed sentence, for example about lead time. Never estimate." },
+      { key: "projects", label: "Related projects (optional extra)", type: "refs", refType: "project", group: "Links", help: "Usually leave empty. A project lists its technologies in its own record (Technologies used), and this page then shows that project automatically. Add a project here only when it should appear on this page without being listed on the project." },
+      { key: "related", label: "Related technologies (optional)", type: "refs", refType: "technology", group: "Links", help: "Optional. Technologies picked here are shown first. When empty, published technologies that share tags or the category are suggested." },
       { key: "showcase_image", label: "Showroom image (transparent background)", type: "media", mediaKind: "image", group: "Showroom", help: "The resting pose, shown in the homepage showroom and on the Technologies page in place of the line drawing. Use a PNG or WebP with a transparent background (a JPEG cannot be transparent), and choose an image whose Visibility is Public. PNG or WebP with a transparent background, the product only, about 1200 px wide with a little empty space around it. Leave empty to keep the line drawing." },
       { key: "showcase_animation", label: "Showroom animation (optional, transparent animated WebP)", type: "media", mediaKind: "image", group: "Showroom", help: "Optional. Plays only while this technology is the selected one in the centre; neighbours and reduced-motion visitors see the resting pose. Animated WebP only (not GIF or APNG), same framing as the resting image, up to 4 MB uploaded, 1200 px wide, 240 frames, 3.5 MB after processing. It loops for as long as the exhibit stays selected; it cannot hold the last frame or play backwards." },
       { key: "showcase_scale", label: "Showroom size (%)", type: "number", min: 50, max: 150, group: "Showroom", help: "Optional. 100 is the default. The same value is used for the resting image and the animation, so switching never jumps." },
@@ -159,10 +202,14 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "summary", label: "Summary", type: "textarea", required: true, max: 400, group: "Basics" },
       { key: "short_answer", label: "Short answer: what this service is", type: "textarea", max: 320, group: "Basics", help: "Optional. What a client gets, in one or two plain factual sentences. Shown as text under the summary on the Solutions page and in the page's structured data. Leave empty if the Summary already says it plainly." },
       { key: "body", label: "Description", type: "markdown", group: "Basics" },
-      { key: "benefits", label: "Benefits", type: "strings", group: "Content" },
-      { key: "process", label: "Process", type: "records", group: "Content", fields: [{ key: "title", label: "Step", type: "text", max: 80 }, { key: "body", label: "What happens", type: "textarea", max: 300 }] },
-      { key: "technologies", label: "Related technologies", type: "refs", refType: "technology", group: "Links" },
-      { key: "projects", label: "Related projects", type: "refs", refType: "project", group: "Links" },
+      { key: "kind", label: "Commercial offering", type: "select", options: PROJECT_TYPE_OPTS.filter((o) => o.value !== "activation").map((o) => (o.value === "event" ? { value: "event", label: "Events, exhibitions and brand activations" } : o.value === "centre" ? { value: "centre", label: "Experience centres" } : { value: "permanent", label: "Permanent installations" })), group: "Basics", help: "Set this on the three main offerings (one record each). Such a record is shown first on the Solutions page, is where the homepage capability card leads, and automatically lists matching projects and technologies. Leave empty for supporting services." },
+      { key: "benefits", label: "What we offer", type: "strings", group: "Content" },
+      { key: "audience", label: "Who it is for", type: "strings", max: 160, group: "Content", help: "Short phrases, for example Exhibitors and event agencies." },
+      { key: "applications", label: "Typical applications", type: "strings", max: 160, group: "Content" },
+      { key: "process", label: "Delivery process", type: "records", group: "Content", fields: [{ key: "title", label: "Step", type: "text", max: 80 }, { key: "body", label: "What happens", type: "textarea", max: 300 }] },
+      { key: "cta_label", label: "Enquiry button text (optional)", type: "text", max: 60, group: "Content", placeholder: "Discuss a permanent installation" },
+      { key: "technologies", label: "Relevant technologies", type: "refs", refType: "technology", group: "Links", help: "Optional. Picked technologies are shown first. For a commercial offering, technologies marked Suitable for it are added automatically." },
+      { key: "projects", label: "Relevant projects", type: "refs", refType: "project", group: "Links", help: "Optional. Picked projects are shown first. For a commercial offering, published projects of the matching Project type are added automatically." },
       { key: "media", label: "Media", type: "mediaList", mediaKind: "image", group: "Media" },
     ],
   },
@@ -223,20 +270,30 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "address", label: "Address", type: "textarea", max: 300, group: "Contact" },
       { key: "capabilities", label: "Focus areas (short phrases)", type: "strings", group: "Services and work", help: "Optional short phrases shown as chips under the services." },
       { key: "projects", label: "Featured projects", type: "refs", refType: "project", group: "Services and work", help: "Pick from the existing Projects. Empty shows the projects recorded for this region." },
+      { key: "technologies", label: "Relevant technologies", type: "refs", refType: "technology", group: "Services and work", help: "Optional. Technologies to highlight on this regional page. Empty shows nothing; technologies are never assumed to be available locally." },
+      { key: "industries", label: "Industries served", type: "strings", max: 80, group: "Services and work", help: "Optional. Only industries with delivered work in this region." },
+      { key: "media", label: "Regional photographs", type: "mediaList", mediaKind: "image", group: "Page", help: "Optional. Authentic photographs from this region, set to Public in Media." },
+      { key: "team", label: "Local team members", type: "refs", refType: "person", group: "Page", help: "Optional. Only people who are based in, or assigned to, this office. Empty shows no team section." },
       { key: "_notify_to", label: "Enquiry notification recipients", type: "strings", internal: true, group: "Enquiries", help: "Internal. Email addresses notified about enquiries sent to this region." },
     ],
   },
   client: {
     type: "client", label: "Client", plural: "Clients", titleLabel: "Client display name",
     description: "Approved client names. Logos only when the client has supplied them.",
-    path: null, orderable: true, featurable: false, seo: false, listKeys: ["relationship"],
+    path: null, orderable: true, featurable: true, featureLabel: "Shown first in the client showcase", seo: false, listKeys: ["relationship"],
     fields: [
-      { key: "relationship", label: "Relationship", type: "select", options: RELATIONSHIP_OPTS, group: "Basics" },
-      { key: "attribution", label: "Approved attribution wording", type: "text", max: 200, group: "Basics", help: "Required for a direct or agency relationship." },
-      { key: "_relationship_approved", label: "Relationship approved", type: "boolean", internal: true, group: "Basics", help: "Internal. Required to publish a direct or agency relationship." },
-      { key: "logo", label: "Logo", type: "media", mediaKind: "logo", group: "Basics", help: "Only a logo the client has approved. Never recreated or approximated." },
-      { key: "website", label: "Website", type: "url", group: "Basics" },
-      { key: "projects", label: "Related projects", type: "refs", refType: "project", group: "Links" },
+      { key: "relationship", label: "Relationship (public)", type: "select", options: RELATIONSHIP_OPTS, group: "Public wording", help: "What may be said publicly. Not confirmed shows the name only, with no claim. Any other choice needs the approval below and approved wording, and is never implied from the internal notes." },
+      { key: "attribution", label: "Approved attribution wording", type: "text", max: 200, group: "Public wording", help: "Required for any relationship other than Not confirmed. Shown publicly exactly as written." },
+      { key: "industry", label: "Industry", type: "text", max: 80, group: "Public wording" },
+      { key: "country", label: "Country", type: "text", max: 80, group: "Public wording" },
+      { key: "website", label: "Website", type: "url", group: "Public wording" },
+      { key: "logo", label: "Logo", type: "media", mediaKind: "logo", group: "Logo", help: "Only a logo the client has approved. Never recreated or approximated. Prefer an SVG-like transparent PNG or WebP; all logos are shown at the same visual height." },
+      { key: "logo_dark", label: "Logo for dark backgrounds (optional)", type: "media", mediaKind: "logo", group: "Logo", help: "Optional. A light or white version supplied by the client. The site is dark, so this version is used when present." },
+      { key: "projects", label: "Related projects", type: "refs", refType: "project", group: "Links", help: "The one place to connect a client to its projects. An approved client's name then leads to these projects." },
+      { key: "_relationship_approved", label: "Relationship approved", type: "boolean", internal: true, group: "Approvals (internal)", help: "Internal. Required to publish any relationship other than Not confirmed." },
+      { key: "_display_approved", label: "Permission to show the name publicly", type: "boolean", internal: true, group: "Approvals (internal)", help: "Internal record of the permission. Content health lists published clients without it as a recommended check; it does not block publishing." },
+      { key: "_logo_approved", label: "Logo use approved", type: "boolean", internal: true, group: "Approvals (internal)", help: "Internal record that the client approved use of the logo. Content health lists published logos without it as a recommended check." },
+      { key: "_internal_relationship", label: "Internal relationship notes", type: "textarea", internal: true, max: 1000, group: "Approvals (internal)", help: "Internal. How the work actually came about (direct, through which agency, who the end brand was). Never shown publicly and never used to word the public relationship." },
     ],
   },
   testimonial: {
@@ -248,8 +305,10 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "speaker_name", label: "Person", type: "text", required: true, max: 120, group: "Quote" },
       { key: "speaker_role", label: "Role", type: "text", required: true, max: 160, group: "Quote" },
       { key: "organisation", label: "Organisation", type: "text", required: true, max: 160, group: "Quote" },
+      { key: "photo", label: "Speaker photograph (optional)", type: "media", mediaKind: "image", group: "Quote", help: "Optional. Only a photograph the person approved." },
+      { key: "logo", label: "Company logo (optional)", type: "media", mediaKind: "logo", group: "Quote", help: "Optional. Only a logo the organisation approved." },
       { key: "client", label: "Client record", type: "ref", refType: "client", group: "Links" },
-      { key: "project", label: "Related project", type: "ref", refType: "project", group: "Links" },
+      { key: "project", label: "Related project", type: "ref", refType: "project", group: "Links", help: "The one place to connect a quote to a project. The project page then shows this quote automatically." },
       { key: "_permission_confirmed", label: "Written permission confirmed", type: "boolean", internal: true, group: "Approval", help: "Internal. Required to publish." },
       { key: "_sample", label: "Fictional sample", type: "boolean", internal: true, group: "Approval", help: "Sample text for layout testing. Can never be published." },
     ],
@@ -288,11 +347,14 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
   },
   faq: {
     type: "faq", label: "FAQ", plural: "FAQs", titleLabel: "Question",
-    description: "Frequently asked questions shown on the Contact page.",
+    description: "Frequently asked questions. Shown on the Contact page, and on the solutions, technologies and regional pages they are attached to.",
     path: null, orderable: true, featurable: false, seo: false, listKeys: ["category"],
     fields: [
       { key: "answer", label: "Answer", type: "markdown", required: true, group: "Answer" },
       { key: "category", label: "Category", type: "text", max: 60, group: "Answer" },
+      { key: "solutions", label: "Show on these solutions", type: "refs", refType: "solution", group: "Where it appears", help: "Optional. The question also appears in that section of the Solutions page. Attach a question here, once; nothing needs to be set on the solution." },
+      { key: "technologies", label: "Show on these technologies", type: "refs", refType: "technology", group: "Where it appears" },
+      { key: "regions", label: "Show on these regional pages", type: "multiselect", options: OFFICE_OPTS, group: "Where it appears" },
     ],
   },
   setting: {
@@ -319,6 +381,13 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
           { key: "label", label: "Name", type: "text", required: true, max: 40 },
           { key: "key", label: "Key (optional)", type: "text", max: 40 },
           { key: "blurb", label: "One line description", type: "text", max: 160 },
+        ] },
+      { key: "technology_tags", label: "Technology tags", type: "records", group: "Technology tags",
+        help: "The secondary tags a technology can carry (for example Sports, Photography, Simulation). Add a tag, rename it by changing its Name, or retire it. Leave Key empty for a new tag (it is made from the name). The Key is what technologies store, so renaming never breaks anything; do not change a Key once it is in use. Retired hides a tag from visitors and from the picker while technologies keep it, so it can be brought back. Changes reach the public site when Site settings is published. Usage counts and bulk tagging are under Technology tags in the menu.",
+        fields: [
+          { key: "label", label: "Name", type: "text", required: true, max: 40 },
+          { key: "key", label: "Key (optional)", type: "text", max: 40 },
+          { key: "retired", label: "Retired", type: "boolean" },
         ] },
       { key: "map_places", label: "Extra map locations", type: "records", group: "Map",
         help: "Add a place to the homepage map, for example a new project city. Give its name exactly as it appears in the project's Location (the map lists every project whose Location mentions the name), then its latitude and longitude from any map service (in Google Maps, right-click the place and click the numbers). The built-in places stay as they are. The map covers longitudes -128 to 128 and latitudes -36 to 62.",
@@ -372,6 +441,8 @@ const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]{2
 const MEDIA_ID = /^[a-z0-9-]{1,80}$/;
 
 export type Data = Record<string, unknown>;
+/** The key made from a category or tag name (same rule as content/technologies.ts and the database). */
+export const listKey = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 export type FieldErrors = Record<string, string>;
 
 const isEmpty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
@@ -419,7 +490,9 @@ function cleanField(f: Field, v: unknown, errors: FieldErrors, path: string): un
       return s;
     }
     case "multiselect": {
-      const a = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+      const a = [...new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : [])];
+      // A live list (tags): any key-shaped value is kept, so a tag that was retired or renamed elsewhere never makes a record unsaveable.
+      if (f.optionsFrom) { const ok = a.filter((x) => /^[a-z0-9-]{1,40}$/.test(x)).slice(0, 30); if (ok.length !== a.length) errors[path] = `${f.label}: choose from the listed options.`; return ok.length ? ok : undefined; }
       const bad = a.some((x) => !f.options?.some((o) => o.value === x)); if (bad) errors[path] = `${f.label}: choose from the listed options.`;
       return a.length ? a : undefined;
     }
@@ -476,6 +549,20 @@ export function cleanData(def: TypeDef, raw: unknown): { data: Data; errors: Fie
   // Stable identities of the linked records (see refs.ts): kept only for slugs still stored in a link field.
   const refIds = cleanRefIds(def, data, src[REF_IDS_KEY]);
   if (refIds) data[REF_IDS_KEY] = refIds;
+  if (def.type === "setting") {
+    for (const key of ["technology_tags", "technology_categories"] as const) {
+      const seen = new Map<string, number>();
+      ((data[key] as Data[] | undefined) ?? []).forEach((r, i) => {
+        const label = typeof r.label === "string" ? r.label.trim() : "";
+        const k = listKey(typeof r.key === "string" && r.key.trim() ? r.key : label);
+        for (const id of [`k:${k}`, `l:${label.toLowerCase()}`]) {
+          if (id.length <= 2) continue;
+          if (seen.has(id) && seen.get(id) !== i) errors[`${key}.${i}.label`] = `"${label}" is already in this list (row ${seen.get(id)! + 1}). Rename one of them or remove the duplicate.`;
+          else seen.set(id, i);
+        }
+      });
+    }
+  }
   if (def.type === "page_seo" || def.seo) {
     const c = data.seo_canonical;
     if (typeof c === "string" && (!c.startsWith("/") || c.startsWith("//") || /[\s\\]/.test(c))) errors.seo_canonical = "Canonical must be a path on this site, starting with a single /.";
@@ -500,7 +587,8 @@ export function validateForPublish(def: TypeDef, title: string, data: Data): Fie
     if (data._permission_confirmed !== true) errors._permission_confirmed = "Written permission must be confirmed before publishing.";
     if (data._sample === true) errors._sample = "Sample testimonials can never be published.";
   }
-  if (def.type === "client" && (data.relationship === "direct" || data.relationship === "agency")) {
+  if (def.type === "project" && !isEmpty(data.partner_attribution) && data._partner_approved !== true) errors._partner_approved = "Tick the approval before publishing an agency or partner credit, or remove the credit.";
+  if (def.type === "client" && (CONFIRMED_RELATIONSHIPS as readonly string[]).includes(String(data.relationship ?? ""))) {
     if (data._relationship_approved !== true) errors._relationship_approved = "Approve the relationship before publishing it.";
     if (isEmpty(data.attribution)) errors.attribution = "Approved attribution wording is required.";
   }

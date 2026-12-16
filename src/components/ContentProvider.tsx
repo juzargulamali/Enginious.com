@@ -20,6 +20,7 @@ export interface ClientContent {
   projects: Project[];
   technologies: Technology[];
   techCategories: TechCategoryDef[];
+  techTags: import("@/content/technologies").TechTagDef[];
   mapPlaces: MapPlaceInput[];
   people: Person[];
   leaders: Record<string, LeaderInfo>;

@@ -62,3 +62,18 @@ and passes in static mode. It is not part of the Milestone 2 suite.
 
 ## Run of the second round (draft-only imports, guards, hosted script)
 `scripts/test/all.sh` logs: typecheck, lint, unit, db, migration-guards, admin-e2e, public-e2e, auth-e2e, enquiry-e2e, media-e2e, admin-visual, hosted-rehearsal and consent all exit 0. The indexing suite failed once because its SQL fixture published items of starter-backed types before adoption (the new database rule correctly refused); the fixture now adopts those types first and the suite passes (31 checks), rerun on its own.
+
+## Phase 3 (16 December 2026): portfolio, content and technology catalogue
+Local stand-ins only (local Postgres 16, mock Supabase, production build, emulated Chromium at 1440 px and 390 px). Nothing was run against the hosted project.
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit`, `npx eslint src` | clean |
+| `npm test` (unit) | 154 passed, 0 failed |
+| `bash scripts/test/rls.sh` (database, Phase 3 migration applied locally) | 212 passed, 0 failed |
+| `phase3-e2e` (new: tags, bulk tags, editor, catalogue, technology page, case study, lightbox, Work filters, solutions, FAQs, regions, private fields, Content health, phone width) | 71 passed, 0 failed |
+| `site-fixes-e2e` | 131 passed, 0 failed |
+| `public-e2e` | 49 passed, 0 failed |
+| `health-e2e` 97 · `media-e2e` 81 · `regions-e2e` 34 · `admin-e2e` 27 · `cms-fixes-e2e` 26 · `showroom-lifecycle-e2e` 16 · `video-region-e2e` 16 · `showroom-visual-e2e` 3 | all passed (run on the build before three last small changes: chapter spacing CSS, the Solutions anchor offset and two field labels; the suites those touch were rerun above) |
+
+Found and fixed by these runs: a doubled anchor offset on the new Solutions sections; two new field labels that made older label lookups ambiguous; no space between case-study chapters. Not run: `auth-e2e`, `enquiry-e2e`, `admin-visual` (untouched areas). Not verified: hosted data, real browsers other than Chromium, real phones, YouTube playback.

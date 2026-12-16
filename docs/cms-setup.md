@@ -244,6 +244,25 @@ After migration 2:
 - **Media.** Search and filter the library (kind, visibility, unused, incomplete details, "marked real, possibly stock"). An asset page shows where it is used; *Replace the file* keeps every use; deleting warns when the asset is in use. The page states the upload limit it could confirm with storage: 15 MB today, 25 MB after migration 2; if storage cannot be asked, it says the limit is unconfirmed and keeps to 15 MB. A file that is too large is refused before the upload starts. Files up to 4 MB go through the server, larger ones straight to private storage with a progress bar; a failed upload can be retried and leaves nothing behind. PNG transparency and animated WebP are kept. Showroom images sit bottom centre on the stage regardless of the focal point. "Possibly stock" notes are for review only and say whether they rest on the licence/source fields or on the file name.
 - **Search readiness.** Each record has a search preview. "Short answer" fields (technologies, solutions, regions) appear on the page and feed descriptions and structured data. Video structured data is emitted only when a record has a valid main video, a public card cover and a "Video date" you entered. Site settings has two separate crawler switches: AI search and answer engines, and AI model training. They state what crawlers are allowed to do; they do not promise inclusion anywhere, and they have no effect until indexing is switched on at launch (`LAUNCH.md`).
 
+## 14. Phase 3: optional migration and operating notes
+
+**Nothing in Phase 3 requires a migration.** Every new field is optional JSON in the existing tables; the code runs on the database as it is.
+
+### 14.1 Optional migration `20261218000000_phase3_link_fields.sql` (apply only with the owner's approval)
+- **What it does:** replaces one function, `public.cms_ref_fields()`, so the database's own list of link fields gains the six Phase 3 ones (project → related projects; technology → related technologies; region → technologies, team; FAQ → solutions, technologies). No table, row, policy, bucket or grant is touched.
+- **Why:** the Phase 2 publish guard and identity backfill read that list. Without the migration they ignore the six new fields; the application still binds and checks them on save and publish.
+- **Requires:** the Phase 2 migration `20261217000000_relationships_publish_guards.sql` (owner-reported as applied).
+- **Order:** back up → run `supabase/preflight/phase3_preflight.sql` (read-only; reports the current function and how many records use the new fields) → apply the migration → verify.
+- **Verify:** `select count(*) from public.cms_ref_fields();` returns **19**. Publish one technology with a related technology and confirm it goes live.
+- **Rollback:** re-run the `create or replace function public.cms_ref_fields()` statement from `20261217000000_relationships_publish_guards.sql` (13 rows). No data is involved.
+- **Tested locally only:** `bash scripts/test/rls.sh` and `lib/cms/refs-sql.test.ts`. Not applied to hosted Supabase.
+
+### 14.2 Operating notes
+- **Technology tags** (left menu). One list for the whole site; see `docs/content-entry-guide.md` section 1. Tag changes are part of Site settings and go public when Site settings is published.
+- **Media formats** are unchanged: photographs JPEG, PNG or WebP (transparent PNG and animated WebP kept for the showroom); videos by link (YouTube, Google Drive, direct file). Gallery captions are stored on the project; focal points on the media asset.
+- **Content health** adds four grouped reminders and nothing per optional field.
+- **Indexing** stays disabled; FAQ structured data is emitted only for questions that are visible on the page.
+
 ## Field note: Card cover / Video poster (Projects and Technologies)
 - Where: the record's Video group. Stored as `video_poster` (the name is historical; the field does not need a video).
 - What it does: the picture on the listing card (Work, Technologies, regional project lists) and the still shown before the video plays.

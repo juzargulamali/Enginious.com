@@ -102,3 +102,23 @@ test("client links resolve only to published projects: exact slug, else one unam
   assert.deepEqual(r(["a", "b"]), ["b"], "no duplicates");
   assert.deepEqual(r(["gone", "out", "etihad", "f1"]), [], "drafts, external targets and look-alike names are never linked");
 });
+
+test("work filters: read from and written to the address, other parameters kept", async () => {
+  const { readWorkFilters, writeWorkFilters, EMPTY_WORK_FILTERS } = await import("./listing.ts");
+  const f = readWorkFilters("?sector=probe+sector&region=uae&year=2025&utm_source=x&q=%20kinetic%20");
+  assert.deepEqual(f, { ...EMPTY_WORK_FILTERS, sector: "probe sector", region: "uae", year: "2025", q: "kinetic" });
+  assert.equal(writeWorkFilters("?utm_source=x&sector=old", { ...EMPTY_WORK_FILTERS, tech: "triaxis" }), "?utm_source=x&tech=triaxis");
+  assert.equal(writeWorkFilters("?sector=old", EMPTY_WORK_FILTERS), "");
+  assert.deepEqual(readWorkFilters(writeWorkFilters("", f)), f, "round trip");
+});
+
+test("work filters: every chosen filter must match; search covers title, client, event, location, sector and technology names", async () => {
+  const { matchesWork, featuredFirst, EMPTY_WORK_FILTERS: E } = await import("./listing.ts");
+  const p = { title: "World Defense Show 2026", client: "SAMI", event: "WDS", location: "Riyadh, Saudi Arabia", country: "Saudi Arabia", sector: "Defence &  Aviation", region: "ksa", year: 2026, projectType: "event", technologies: ["triaxis"], techNames: ["TriAxis"] };
+  assert.equal(matchesWork(p, E), true);
+  assert.equal(matchesWork(p, { ...E, sector: "defence & aviation", region: "ksa", country: "saudi arabia", tech: "triaxis", type: "event", year: "2026" }), true);
+  for (const miss of [{ sector: "healthcare" }, { region: "uae" }, { country: "uae" }, { tech: "dna-xs" }, { type: "permanent" }, { year: "2025" }, { q: "hologram" }]) assert.equal(matchesWork(p, { ...E, ...miss }), false, JSON.stringify(miss));
+  for (const q of ["defense", "sami", "RIYADH  triaxis", "aviation", "wds", "Défense"]) assert.equal(matchesWork(p, { ...E, q }), true, q);
+  assert.equal(matchesWork(p, { ...E, q: "riyadh hologram" }), false, "every word must match");
+  assert.deepEqual(featuredFirst([{ id: 1 }, { id: 2, featured: true }, { id: 3 }, { id: 4, featured: true }]).map((x) => x.id), [2, 4, 1, 3]);
+});

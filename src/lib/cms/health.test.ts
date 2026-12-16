@@ -133,3 +133,24 @@ test("return links: only Content health is accepted as a return target; links ke
   assert.deepEqual(["Technology categories", "Verified outcomes", "Confirmed specifications", "Process", "Steps (for the process section)", "Extra map locations", "Delivery process for this region"].map(singularLabel),
     ["technology category", "verified outcome", "confirmed specification", "process", "step", "extra map location", "delivery process for this region"]);
 });
+
+test("Phase 3 fields: few aggregated reminders, never one per optional field", async () => {
+  const { enrichmentIssues } = await import("./health.ts");
+  const site = (live: Data, draft: Data) => item("setting", "site", draft, { live });
+  const tech = (id: string, tags: string[], live: boolean) => item("technology", id, { tags }, live ? {} : { status: "draft", live: null });
+  const client = (id: string, d: Data) => item("client", id, d);
+  const tags = [{ label: "LED", key: "led" }];
+  // A bare technology with none of the new optional fields raises nothing.
+  assert.deepEqual(enrichmentIssues(snap([site({ technology_tags: tags }, { technology_tags: tags }), tech("a", [], true), tech("b", ["led"], true)])), []);
+  // A tag only in the working list, used on a live technology: one site-wide reminder, however many records use it.
+  const work = [...tags, { label: "Touch", key: "touch" }];
+  const pending = enrichmentIssues(snap([site({ technology_tags: tags }, { technology_tags: work }), tech("a", ["touch"], true), tech("b", ["touch"], true), tech("c", ["gone"], false)]));
+  assert.deepEqual(codes(pending), ["tag.pending", "tag.unknown"]);
+  assert.ok(pending.every((i) => i.severity === "recommended" && i.visitorsAffected === false));
+  // Clients: one line per kind of missing approval, not one per client.
+  const cl = enrichmentIssues(snap([client("x", { logo: "m1" }), client("y", { logo: "m2", _logo_approved: true, _display_approved: true }), client("z", {})]));
+  assert.deepEqual(codes(cl), ["client.display_unrecorded", "client.logo_unrecorded"]);
+  assert.match(cl.find((i) => i.code === "client.display_unrecorded")!.what, /^2 published clients/);
+  // Unreadable data: says nothing rather than something wrong.
+  assert.deepEqual(enrichmentIssues(snap([client("x", {})], { complete: { items: false, published: true, media: true, redirects: true, history: true, adoption: true } })), []);
+});

@@ -12,6 +12,10 @@ export interface Testimonial {
   /** Optional links into confirmed data. */
   clientId?: string;
   projectSlug?: string;
+  /** Optional approved photograph of the speaker and organisation logo (media ids). */
+  photo?: string;
+  logo?: string;
+  featured?: boolean;
   published: boolean;
   /** Fictional sample for layout testing. Never published. */
   sample?: boolean;
