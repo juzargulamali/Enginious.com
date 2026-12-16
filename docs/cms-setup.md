@@ -248,7 +248,7 @@ After migration 2:
 
 **Nothing in Phase 3 requires a migration.** Every new field is optional JSON in the existing tables; the code runs on the database as it is.
 
-Status, 16 December 2026: Phase 3 is merged to `main` (`13599ee`) and deployed. The optional migration below is **not applied** to the hosted database and awaits the owner's approval.
+Status, 16 December 2026: Phase 3 is merged to `main` (`13599ee`) and deployed. The migration below is **applied to the hosted database and verified with the post-migration preflight by the owner (owner-reported on 16 December 2026; not independently verified by the build session)**. The steps are kept as the record of what was run and for rollback.
 
 ### 14.1 Optional migration `20261218000000_phase3_link_fields.sql` (apply only with the owner's approval)
 - **What it does:** replaces one function, `public.cms_ref_fields()`, so the database's own list of link fields gains the six Phase 3 ones (project → related projects; technology → related technologies; region → technologies, team; FAQ → solutions, technologies). No table, row, policy, bucket or grant is touched.
@@ -257,7 +257,7 @@ Status, 16 December 2026: Phase 3 is merged to `main` (`13599ee`) and deployed. 
 - **Order:** back up → run `supabase/preflight/phase3_preflight.sql` (read-only; reports the current function and how many records use the new fields) → apply the migration → verify.
 - **Verify:** `select count(*) from public.cms_ref_fields();` returns **19**. Publish one technology with a related technology and confirm it goes live.
 - **Rollback:** re-run the `create or replace function public.cms_ref_fields()` statement from `20261217000000_relationships_publish_guards.sql` (13 rows). No data is involved.
-- **Tested locally only:** `bash scripts/test/rls.sh` and `lib/cms/refs-sql.test.ts`. Not applied to hosted Supabase.
+- **Tested locally by the build session:** `bash scripts/test/rls.sh` and `lib/cms/refs-sql.test.ts`. Applied to hosted Supabase by the owner (see the status line above).
 
 ### 14.2 Operating notes
 - **Technology tags** (left menu). One list for the whole site; see `docs/content-entry-guide.md` section 1. Tag changes are part of Site settings and go public when Site settings is published.
@@ -267,7 +267,7 @@ Status, 16 December 2026: Phase 3 is merged to `main` (`13599ee`) and deployed. 
 
 ### 14.3 Correction pass: no migration; what changes for people using the CMS
 - **No migration and no environment change.** The correction pass adds optional fields (`project.countries`, `setting.industries`) to the existing JSON and stores an enquiry's reference project in the existing `source_path` column.
-- **Deployment order:** merge the code → nothing to run. The optional Phase 3 migration in 14.1 is unrelated and can be applied before or after.
+- **Deployment order:** merge the code → nothing to run. The Phase 3 migration in 14.1 is unrelated (now applied by the owner).
 - **First publish of a client after deployment** needs the name permission ticked (and logo approval if a logo is filled). Clients already live stay live; Content health lists the ones without a recorded permission.
 - **Industries** (left menu, under Projects): start the list from the texts already in use, then publish Site settings. Until a list exists the site behaves exactly as before.
 - **Publishing Site settings publishes the lists (tags, industries, categories), not the records that use them.** A tag put on a technology is public only when both the technology and the tag list are published.
@@ -296,3 +296,6 @@ Status, 16 December 2026: Phase 3 is merged to `main` (`13599ee`) and deployed. 
 | CCBot, Bytespider | training | not verifiable from the build session; kept in a separate unverified list |
 
 Open the vendor pages yourself before indexing is enabled; token names change.
+
+## 15. Phase 4: no migration; new optional fields
+Phase 4 adds four optional technology fields stored in the existing JSON data (`card_style`, `demo_type`, `demo_hidden`, `demo_media`). **No migration, no SQL and no environment variable is needed**, and nothing on the hosted database was changed. Existing records keep working; an empty selector means "Automatic". `demo_media` is a media list, so it is included in media usage and in the publish checks like any other media field. Content health gains grouped reminders for missing pictures (group "Media readiness", severity "Recommended"); they never block publishing.

@@ -11,6 +11,7 @@ import { industryOf, resolveIndustries } from "./dictionary.ts";
 import { sectorKey } from "../listing.ts";
 import { projectCountries } from "../../content/countries.ts";
 import { mediaIssues } from "./media-health.ts";
+import { visualIssues } from "./visual-health.ts";
 
 export interface HealthOptions { starterSlugs?: Partial<Record<ContentType, readonly string[]>> }
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -280,7 +281,7 @@ export function enrichmentIssues(snap: HealthSnapshot): HealthIssue[] {
 
 export function buildHealth(snap: HealthSnapshot, opts: HealthOptions = {}): HealthReport {
   const findings = relationshipFindings(snap, opts);
-  const issues = [...relationshipIssues(findings), ...categoryIssues(snap), ...enrichmentIssues(snap), ...draftIssues(snap), ...missingIssues(snap), ...mediaIssues(snap), ...seoIssues(snap), ...regionalIssues(snap)];
+  const issues = [...relationshipIssues(findings), ...categoryIssues(snap), ...enrichmentIssues(snap), ...draftIssues(snap), ...missingIssues(snap), ...mediaIssues(snap), ...visualIssues(snap), ...seoIssues(snap), ...regionalIssues(snap)];
   const allRead = Object.values(snap.complete).every(Boolean);
   if (!allRead) issues.unshift({ id: "health.unverified:site", code: "health.unverified", group: "live", severity: "unverified", record: null, scope: "site", visitorsAffected: null,
     what: "Part of the CMS data could not be read, so this report is incomplete.", why: `Not read in full: ${Object.entries(snap.complete).filter(([, v]) => !v).map(([k]) => ({ items: "content records", published: "published versions", media: "media library", redirects: "redirects", history: "version history", adoption: "which content types the site serves from the CMS" }[k] ?? k)).join(", ")}. Checks that depend on them are marked "Unable to verify" rather than healthy.`, fix: "Reload this page. If the message stays, check the database connection.", href: "/admin/health" });

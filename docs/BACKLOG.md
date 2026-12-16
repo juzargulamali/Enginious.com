@@ -36,7 +36,7 @@
 - [ ] **(Now also listed under "Mandatory before launch".) Before the Enginious OS integration (needs a reviewed migration; not started):** replace the twelve-item workaround on `enquiries.technologies`. Lift the column rule so the whole selection sits in one column, give the reference project its own columns (id, slug, title at submission) instead of `source_path`, backfill existing rows from `source_path`, and leave `source_path` as the pathname only. Enginious OS should read columns, not parse an address.
 - [ ] **Owner:** record name and logo permissions on clients before publishing or re-publishing them; review the recommended industry mappings in `docs/content-todo.md`; choose Countries on projects that Content health lists.
 - [x] **Owner:** reviewed and approved PR #11 (merged `13599ee`).
-- [ ] **Owner:** approve or decline the optional migration `20261218000000_phase3_link_fields.sql` (`docs/cms-setup.md` section 14).
+- [x] **Owner:** migration `20261218000000_phase3_link_fields.sql` applied to the hosted database and the post-migration preflight verified (owner-reported, 16 December 2026; `docs/cms-setup.md` section 14).
 - [ ] **Owner / website team:** content tasks in `docs/content-todo.md` section "Phase 3" (tags, technology details, case-study chapters, client approvals, split of the experience-centres and permanent-installations record, regional content, the four missing project covers and the one year discrepancy).
 - [ ] Follow-ups (not done): portraits on the regional "local team" block; enquiry prefill from a Solutions offering; real-device checks of the lightbox; reference project as a column in the enquiry inbox list; enforcing approvals inside the database publish functions (needs a migration; today the application enforces them); an approval gate on a project's client text and attribution wording (today reported by Content health only).
 
@@ -65,20 +65,25 @@
 - [ ] Remove the unused `lib/content/links.ts` once nothing refers to it.
 ### Phase 3: approved content
 - [ ] Owner-approved copy, client relationships and attributions, project media, leadership messages (`docs/content-todo.md`).
-### Phase 4: visual storytelling and global presence (BACKLOG ONLY: not started, nothing implemented)
+### Phase 4: visual storytelling, interactive experiences and global presence (DEVELOPMENT DONE on the review branch `claude/quirky-knuth-ra1tk2`, one draft PR; NOT merged; awaiting the owner's review)
 **Design objective (owner, 16 December 2026):** a futuristic, premium, interactive experiential technology website that immediately demonstrates its capabilities and international presence.
-- [ ] Visual technology catalogue cards.
-- [ ] Real product photography and transparent assets.
-- [ ] Muted video and motion previews.
-- [ ] Distinct showroom illustrations instead of repetitive generic shapes.
-- [ ] Interactive product demonstrations.
-- [ ] Cinematic project and case-study presentations.
-- [ ] More immersive global presence and regional pages.
-- [ ] Visual project brief builder.
-- [ ] Interactive technology discovery.
-- [ ] Premium transitions and micro-interactions.
-- [ ] Improved visual storytelling.
-- [ ] Performance, accessibility and reduced-motion requirements apply to every item above.
+- [x] Visual technology catalogue cards (picture, optional muted preview, category, summary, tags, brief control, phone filter sheet).
+- [x] Distinct showroom illustrations instead of repetitive generic shapes; grounding and selected hierarchy.
+- [x] Muted video and motion previews (existing preview architecture reused; also respects data saving).
+- [x] Interactive product demonstrations: reusable framework plus Tri-Helix, Sliding Screen, Kinetic Wall & Ceiling (conceptual, labelled, CMS on/off and type).
+- [x] Cinematic project and case-study presentation (photography-led Work cards, full-width opening picture).
+- [x] More immersive global presence (totals, thumbnails, technology connections, reset, keyboard) and regional page checks.
+- [x] Visual project brief (thumbnails, count, reference project, routes; limits and server validation unchanged).
+- [x] Homepage journey order and photography-led selected work.
+- [x] CMS controls (four optional technology fields) and grouped Content health reminders for missing visual assets.
+- [x] Performance, accessibility and reduced-motion rules applied; measurements in `docs/performance.md`.
+- [ ] **Real product photography and transparent assets: content task for the team** (`docs/content-todo.md`, "Phase 4": consolidated checklist with specifications).
+- [ ] Owner review of the preview; decide per demonstration whether it stays on.
+- [x] Tower layout shift on phones (found while measuring Phase 4): fixed in the final correction pass (fixed steps and a constant-height detail panel; CLS 0 in the controlled local run).
+- [x] **Final correction and design polish (same draft PR #13):** one count for the brief everywhere with a breakdown; clean-up after a sent enquiry; collision-aware map labels, view-scoped counters, all technologies reachable, three marker kinds, regional coastline detail; mixed picture shapes and fitting fallback drawings in the catalogue with visible filter state; the phone filter sheet as a modal dialog; demonstration finish (cue, depth, tap-to-ripple, wall / ceiling views); regional offices strip and hero loading state; controlled performance comparison. Suite: `phase4-fix-e2e`.
+- [x] Sign-off verification: stale reference project after an explicit invalid reference, and exclusions surviving a completed enquiry after a switch of reference project; both reproduced, fixed and covered (`phase4-fix-e2e` section 8). Homepage order and visual direction approved by the owner: no further change.
+- [ ] Possible later polish, not started: free pan and zoom on the map; on wide screens the map column is shorter than a long place panel.
+- [ ] Not done in Phase 4, by design: no new map engine or globe, no 3D engine, no configurator or pricing (Phase 5), no change to the hero showreel behaviour.
 - **Boundary:** Marketing and Growth remains in Enginious OS. The website CMS keeps technical SEO, GEO, AEO, publishing, content health and integration support. No duplicate marketing system.
 - **Standing constraints:** do not reintroduce the Digital Atrium, oversized platforms, overlapping slabs, tunnel effects or excessive scroll animation; never invent specifications or figures.
 ### Phase 5: Inside the Build, experience finder and brief configurator

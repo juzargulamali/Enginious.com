@@ -1,0 +1,76 @@
+/* Phase 4 shared visuals: the technology picture (photo, product cut-out or labelled illustration). Opacity/transform only. */
+.tpic { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; isolation: isolate; color: var(--brand); background: radial-gradient(70% 60% at 50% 38%, rgba(39, 205, 216, 0.2), transparent 70%), linear-gradient(180deg, #071b25, #02070b); }
+/* a faint horizon and floor light: the "stage" every cut-out and drawing stands on */
+.tpic::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: 9%; height: 14%; background: radial-gradient(50% 50% at 50% 50%, rgba(39, 205, 216, 0.34), transparent 72%); z-index: 0; }
+.tpic-art { position: absolute; inset: 0; display: grid; place-items: center; z-index: 1; }
+.tpic-art svg { width: 46%; height: auto; max-height: 72%; }
+.tpic .tpic-img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; }
+.tpic[data-style="photo"] .tpic-img { object-fit: cover; }
+.tpic[data-style="photo"]::after { content: ""; position: absolute; inset: 0; z-index: 3; background: linear-gradient(180deg, rgba(2, 7, 11, 0) 55%, rgba(2, 7, 11, 0.5)); pointer-events: none; }
+.tpic[data-style="product"] .tpic-img { inset: 7% 9% 9%; width: 82%; height: 84%; object-fit: contain; object-position: 50% 100%; }
+/* a tall photograph is shown whole, as a framed print on the stage, instead of being cut to a strip */
+.tpic[data-style="portrait"] .tpic-img { inset: 6% auto 6% 50%; width: auto; height: 88%; max-width: 78%; object-fit: contain; transform: translateX(-50%); border-radius: 8px; box-shadow: 0 0 0 1px rgba(39, 205, 216, 0.28), 0 14px 30px -10px rgba(0, 0, 0, 0.8); }
+/* the drawing is the fallback: faint while a picture loads (never an empty frame), gone once it has loaded, back if it fails */
+.tpic[data-media="pending"] .tpic-art { opacity: 0.22; }
+.tpic[data-media="loaded"] .tpic-art { visibility: hidden; }
+.tpic .tpic-img { opacity: 0; transition: opacity 0.35s; }
+.tpic[data-media="loaded"] .tpic-img, .tpic:not([data-media]) .tpic-img { opacity: 1; }
+/* The picture at the top of a page is painted the moment it arrives: a fade there only delays the largest paint. */
+.tpic[data-priority]:not([data-media="failed"]) .tpic-img { opacity: 1; transition: none; }
+@media (prefers-reduced-motion: reduce) { .tpic .tpic-img { transition: none; } }
+.tpic[data-media="failed"] .tpic-img { display: none; }
+.tpic-tag { position: absolute; right: 10px; top: 10px; z-index: 4; display: none; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(39, 205, 216, 0.3); background: rgba(2, 7, 11, 0.6); color: #9fc3c9; font-family: var(--font-code), ui-monospace, monospace; font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; }
+.tpic[data-style="art"] .tpic-tag, .tpic[data-media="failed"] .tpic-tag { display: block; }
+.tpic .photo-tag { z-index: 4; }
+
+/* ---- Visual project brief (header menu) and the own-selection thumbnails on Contact */
+.bm-panel { width: min(400px, calc(100vw - 24px)); max-height: min(78vh, 640px); overflow: auto; overscroll-behavior: contain; }
+.bm-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.bm-title { font-family: var(--font-display), sans-serif; font-weight: 600; font-size: 1.05rem; color: #fff; }
+.bm-count { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bm-panel .bm-list { max-height: none; overflow: visible; gap: 8px; }
+.bm-panel .bm-list li { padding: 6px 6px 6px 6px; gap: 12px; justify-content: flex-start; }
+.bm-thumb { flex: none; width: 64px; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+.bm-thumb .tpic::before { display: none; }
+.bm-item { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.bm-item a, .bm-item > span { color: #fff; font-weight: 600; overflow-wrap: anywhere; line-height: 1.25; }
+.bm-item a:hover { color: var(--brand); }
+.bm-item small { color: var(--muted); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.bm-panel .bm-list li button { flex: none; min-width: 40px; min-height: 40px; }
+.bm-ref { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(38, 121, 141, 0.16); display: grid; gap: 2px; }
+.bm-ref-t a { color: #fff; font-weight: 600; }
+.bm-ref .muted { font-size: 0.82rem; }
+.bm-ref .bm-clear { margin-top: 4px; min-height: 32px; }
+.bm-full { font-size: 0.84rem; color: var(--warn); }
+.bm-empty { font-size: 0.92rem; }
+.bm-actions .btn { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+.bm-clear { min-height: 36px; }
+@media (max-width: 520px) { .bm-panel { position: fixed; left: 12px; right: 12px; top: 72px; width: auto; } }
+.ct-thumb { display: inline-block; width: 34px; aspect-ratio: 4 / 3; border-radius: 5px; overflow: hidden; margin-right: 2px; vertical-align: middle; flex: none; }
+.ct-thumb .tpic::before { display: none; }
+
+/* ---- Showroom stage (Technologies page): each exhibit stands on its own pool of light; the chosen one leads, the rest step back */
+.showroom .exhibit .glyph > svg { width: 100%; height: 100%; }
+.showroom .exhibit .glyph::after { content: ""; position: absolute; left: 6%; right: 6%; bottom: -9%; height: 16%; border-radius: 50%; background: radial-gradient(50% 50% at 50% 50%, rgba(39, 205, 216, 0.42), transparent 72%); opacity: 0.55; transition: opacity 0.3s, transform 0.3s; pointer-events: none; }
+.showroom .exhibit[data-on="true"] .glyph::after { opacity: 1; transform: scaleX(1.25); }
+.showroom .exhibits:has(.exhibit[data-on="true"]) .exhibit:not([data-on="true"]) { opacity: 0.62; }
+.showroom .exhibits:has(.exhibit[data-on="true"]) .exhibit:not([data-on="true"]):hover { opacity: 1; }
+.showroom .exhibit[data-far] { opacity: 0 !important; }
+.showroom .exhibit[data-on="true"] .lbl { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .showroom .exhibit .glyph::after { transition: none; } }
+/* The panel is a one-column grid: its rows must be allowed to shrink, or a long row pushes the count and the remove buttons out of sight. */
+.bm-panel { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
+.bm-panel > * { min-width: 0; }
+/* The brief states what will be sent: a breakdown line, then one group per source. */
+.bm-n[data-ref] { min-width: 34px; padding: 0 6px; font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.bm-split { list-style: none; margin: 0; padding: 0; display: flex !important; flex-wrap: wrap; gap: 4px 14px; max-height: none !important; overflow: visible !important; font-size: 0.84rem; color: #cfe3e7; }
+.bm-split li { display: block; padding: 0; background: none; border-radius: 0; font-size: inherit; overflow-wrap: anywhere; }
+.bm-split b { color: #fff; font-variant-numeric: tabular-nums; }
+.bm-split .bm-out { color: var(--muted); }
+.bm-group { display: grid; gap: 8px; min-width: 0; }
+.bm-glabel { font-family: var(--font-code), ui-monospace, monospace; font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brand); overflow-wrap: anywhere; }
+.bm-panel .bm-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: none; overflow: visible; }
+.bm-panel .bm-chips li { padding: 0 2px 0 10px; gap: 2px; border-radius: 999px; font-size: 0.82rem; min-width: 0; }
+.bm-panel .bm-chips li span { overflow-wrap: anywhere; }
+.bm-panel .bm-chips li button { min-width: 32px; min-height: 32px; }
+.bm-row { display: flex; flex-wrap: wrap; gap: 4px 16px; }

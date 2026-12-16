@@ -16,7 +16,7 @@ const FORMS: Record<string, () => ReactNode> = {
     <g {...W}>
       {[0, 1, 2, 3, 4].map((i) => {
         const y = 100 - i * 18;
-        const o = Math.sin(i * 1.1) * 9;
+        const o = Math.round(Math.sin(i * 1.1) * 900) / 100; // rounded: the server and the browser must print the same number
         return (
           <g key={i}>
             <path {...soft} d={`M${34 + o} ${y} L${62 + o} ${y} L${62 + o} ${y - 14} L${34 + o} ${y - 14} Z`} />
@@ -111,7 +111,8 @@ const FORMS: Record<string, () => ReactNode> = {
       <circle cx="60" cy="86" r="17" strokeOpacity={0.5} />
       {Array.from({ length: 12 }).map((_, i) => {
         const a = (i / 12) * Math.PI * 2;
-        return <path key={i} d={`M${60 + Math.cos(a) * 26} ${86 + Math.sin(a) * 26} L${60 + Math.cos(a) * 31} ${86 + Math.sin(a) * 31}`} strokeOpacity={0.6} />;
+        const r2 = (n: number) => Math.round(n * 100) / 100;
+        return <path key={i} d={`M${r2(60 + Math.cos(a) * 26)} ${r2(86 + Math.sin(a) * 26)} L${r2(60 + Math.cos(a) * 31)} ${r2(86 + Math.sin(a) * 31)}`} strokeOpacity={0.6} />;
       })}
       <path d="M60 86 L74 72" strokeWidth={2.4} />
       <path d="M92 62 a38 38 0 0 1 -6 6" opacity={0.5} />
@@ -231,6 +232,87 @@ const FORMS: Record<string, () => ReactNode> = {
       {dot(60, 72, 2)}
     </g>
   ),
+  // ---- Kinds of installation, for technologies without their own drawing (chosen by lib/demos.ts fallbackArt). Not products.
+  // A camera on a stand facing a figure: photo and capture experiences
+  "art-capture": () => (
+    <g {...W}>
+      <rect {...soft} x="22" y="30" width="46" height="34" rx="4" />
+      <circle cx="45" cy="47" r="10" />
+      <path d="M45 64 V96 M31 100 H59" />
+      <circle cx="90" cy="46" r="8" />
+      <path d="M78 92 C78 70 102 70 102 92" />
+      <path d="M68 40 L78 36 M68 54 L78 58" strokeDasharray="2 4" />
+    </g>
+  ),
+  // Sound: a source and the waves it sends out
+  "art-sound": () => (
+    <g {...W}>
+      <path {...soft} d="M26 50 H40 L58 34 V86 L40 70 H26 Z" />
+      <path d="M68 46 A20 20 0 0 1 68 74" />
+      <path d="M78 36 A34 34 0 0 1 78 84" strokeOpacity={0.7} />
+      <path d="M88 26 A48 48 0 0 1 88 94" strokeOpacity={0.4} />
+    </g>
+  ),
+  // Play: a target and a marker moving towards it
+  "art-play": () => (
+    <g {...W}>
+      <rect {...soft} x="16" y="26" width="88" height="62" rx="5" />
+      <circle cx="78" cy="57" r="16" /><circle cx="78" cy="57" r="7" strokeOpacity={0.6} />
+      {dot(78, 57, 2.4)}
+      <path d="M28 76 L52 62" strokeDasharray="2 5" />
+      {dot(28, 76, 3.2)}
+      <path d="M46 100 H74" />
+    </g>
+  ),
+  // A floating image above a base
+  "art-holo": () => (
+    <g {...W}>
+      <path {...soft} d="M60 20 L88 48 L60 76 L32 48 Z" />
+      <path d="M60 20 V76 M32 48 H88" strokeOpacity={0.5} />
+      <ellipse cx="60" cy="96" rx="30" ry="7" />
+      <path d="M40 92 L48 80 M80 92 L72 80" strokeDasharray="2 4" strokeOpacity={0.7} />
+    </g>
+  ),
+  // An automated arm on a base
+  "art-robot": () => (
+    <g {...W}>
+      <rect {...soft} x="34" y="88" width="40" height="12" rx="3" />
+      <path d="M54 88 V66 L80 44 L96 56" strokeWidth={3.5} />
+      {dot(54, 66, 4)}{dot(80, 44, 4)}
+      <path d="M96 56 l8 -2 M96 56 l2 8" />
+      <path d="M22 100 H98" strokeOpacity={0.5} />
+    </g>
+  ),
+  // A touch surface seen from above with points of contact
+  "art-table": () => (
+    <g {...W}>
+      <path {...soft} d="M20 52 L60 34 L100 52 L60 70 Z" />
+      <path d="M20 52 V60 L60 78 L100 60 V52" />
+      <path d="M60 78 V100 M44 104 H76" />
+      {dot(50, 50, 2.6)}{dot(70, 54, 2.6)}
+      <circle cx="50" cy="50" r="7" strokeOpacity={0.5} />
+    </g>
+  ),
+  // A large display surface made of modules
+  "art-surface": () => (
+    <g {...W}>
+      <rect {...soft} x="16" y="24" width="88" height="58" rx="3" />
+      <path d="M38 24 V82 M60 24 V82 M82 24 V82 M16 43 H104 M16 62 H104" strokeOpacity={0.45} />
+      <rect x="38" y="43" width="22" height="19" fill="currentColor" fillOpacity={0.35} stroke="none" />
+      <rect x="82" y="24" width="22" height="19" fill="currentColor" fillOpacity={0.2} stroke="none" />
+      <path d="M30 96 H90" />
+    </g>
+  ),
+  // Moving elements: panels at different angles on one axis
+  "art-kinetic": () => (
+    <g {...W}>
+      <path d="M60 14 V106" strokeDasharray="2 5" strokeOpacity={0.6} />
+      <path {...soft} d="M30 26 H90 V40 H30 Z" />
+      <path {...soft} d="M40 48 H96 L86 62 H30 Z" />
+      <path {...soft} d="M24 70 H80 L90 84 H34 Z" />
+      <path d="M98 30 a10 10 0 0 1 0 18 M98 48 l-5 -1 M98 48 l1 -5" strokeOpacity={0.8} />
+    </g>
+  ),
   // Fallback: the Enginious circle-and-trace motif
   mark: () => (
     <g {...W}>
@@ -244,6 +326,8 @@ const FORMS: Record<string, () => ReactNode> = {
 };
 
 export type FormSlug = keyof typeof FORMS;
+/** True when this technology has its own drawing (otherwise callers may prefer a category symbol to the generic mark). */
+export const hasTechForm = (slug: string): boolean => slug !== "mark" && Object.prototype.hasOwnProperty.call(FORMS, slug);
 
 export function TechForm({ slug, size = 120, className = "", title }: { slug: string; size?: number; className?: string; title?: string }) {
   const draw = FORMS[slug] ?? FORMS.mark;

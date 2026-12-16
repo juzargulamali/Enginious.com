@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
 
 const KEY = "enginious.brief.v1";
+export const BRIEF_LIMIT = 12;
 const listeners = new Set<() => void>();
 let memory = "[]"; // fallback when storage is unavailable
 
@@ -37,6 +38,9 @@ interface BriefCtx {
   toggle: (slug: string) => void;
   remove: (slug: string) => void;
   clear: () => void;
+  /** The brief holds at most this many technologies (the enquiry storage rule); `full` is true when no more can be added. */
+  limit: number;
+  full: boolean;
 }
 
 const Ctx = createContext<BriefCtx | null>(null);
@@ -47,7 +51,7 @@ export function BriefProvider({ children }: { children: ReactNode }) {
   const items = useMemo<string[]>(() => {
     try {
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string").slice(0, 12) : [];
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string").slice(0, BRIEF_LIMIT) : [];
     } catch {
       return [];
     }
@@ -59,9 +63,11 @@ export function BriefProvider({ children }: { children: ReactNode }) {
     () => ({
       items,
       has: (s) => items.includes(s),
-      toggle: (s) => set(items.includes(s) ? items.filter((x) => x !== s) : [...items, s].slice(0, 12)),
+      toggle: (s) => set(items.includes(s) ? items.filter((x) => x !== s) : [...items, s].slice(0, BRIEF_LIMIT)),
       remove: (s) => set(items.filter((x) => x !== s)),
       clear: () => set([]),
+      limit: BRIEF_LIMIT,
+      full: items.length >= BRIEF_LIMIT,
     }),
     [items, set],
   );

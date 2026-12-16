@@ -1,5 +1,6 @@
 // The content model. Pure data + small helpers (no server-only imports) so the admin editor and the server share it.
 import { parseVideoUrl } from "../video.ts";
+import { DEMOS } from "../demos.ts";
 import { cleanRefIds, REF_IDS_KEY } from "./refs.ts";
 import { COUNTRY_OPTIONS } from "../../content/countries.ts";
 // Every content item is a row in public.content_items: title + slug + a `draft` JSON object whose shape is defined here.
@@ -94,6 +95,8 @@ export const PROJECT_TYPE_OPTS: Option[] = [
   { value: "centre", label: "Experience centre" }, { value: "permanent", label: "Permanent installation" },
 ];
 export const MARKET_OPTS: Option[] = [{ value: "uae", label: "UAE" }, { value: "ksa", label: "Saudi Arabia" }, { value: "europe", label: "Europe" }, { value: "international", label: "Other countries" }];
+const CARD_STYLE_OPTS: Option[] = [{ value: "photo", label: "Photograph (fills the frame)" }, { value: "product", label: "Product cut-out (shown whole on a stage)" }];
+const DEMO_TYPE_OPTS: Option[] = DEMOS.map((d) => ({ value: d.key, label: d.label }));
 const OFFICE_OPTS: Option[] = [{ value: "uae", label: "UAE page" }, { value: "ksa", label: "Saudi Arabia page" }, { value: "europe", label: "Europe page" }];
 
 export const TYPE_DEFS: Record<ContentType, TypeDef> = {
@@ -192,7 +195,11 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "video_poster", label: "Card cover / Video poster", type: "media", mediaKind: "image", group: "Video", help: "Optional. The picture on the listing card, and the still shown before the video plays. It works without a video: a record with no Main video still shows this picture on its card (with no Play button). The image must be public in Media. If empty, the first public image in the media list is used, then the YouTube or Google Drive thumbnail, then the branded text panel." },
       { key: "video_preview_url", label: "Separate preview video (advanced, optional)", type: "url", video: "file", group: "Video", help: "Optional. A short direct video file used only for the card preview (never required)." },
       { key: "video_date", label: "Video publication date (optional)", type: "date", group: "Video", help: "Optional. The date this video was first published (for example its YouTube upload date). Enter it only when you know it; never estimate. With this date, a Main video and a public Card cover / Video poster, the page describes the video to search engines in its structured data. Without any one of them it does not. This does not guarantee a video result in search." },
-      { key: "media", label: "Media", type: "mediaList", mediaKind: "image", group: "Media" },
+      { key: "media", label: "Media", type: "mediaList", mediaKind: "image", group: "Media", recommended: true, help: "Photographs of this technology in use. The first public image is the catalogue card picture when no Card cover is chosen (under Video), and the rest appear on the technology page. Landscape, at least 1600 px wide." },
+      { key: "card_style", label: "Card picture presentation", type: "select", options: CARD_STYLE_OPTS, group: "Media", help: "How the card picture is shown in the catalogue, the brief and at the top of the page. Automatic suits almost everything: a photograph fills the frame, the transparent Showroom image is shown whole on a stage. Choose Product cut-out for a transparent picture used as Card cover, or Photograph to force a fill." },
+      { key: "demo_type", label: "Interactive demonstration", type: "select", options: DEMO_TYPE_OPTS, group: "Interactive demonstration", help: "Optional. A small conceptual demonstration on the technology page, labelled as an illustration. Automatic shows the matching demonstration where one exists for this technology and nothing otherwise. Choose a type only when it truly matches how the product behaves." },
+      { key: "demo_hidden", label: "Hide the interactive demonstration", type: "boolean", group: "Interactive demonstration", help: "Turns the demonstration off for this technology, whatever the type above says." },
+      { key: "demo_media", label: "Demonstration images (optional)", type: "mediaList", mediaKind: "image", group: "Interactive demonstration", help: "Optional. Approved content shown on the screens of the demonstration (up to three, landscape, public in Media). Empty uses the built-in abstract graphics." },
       ...seo(),
     ],
   },

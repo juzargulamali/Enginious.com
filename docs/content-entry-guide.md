@@ -98,3 +98,18 @@ Optional additions on each region record: highlighted technologies, industries s
 ## 9. Bulk entry
 
 There is no spreadsheet import. For many records at once use the list's bulk actions (category, tags, featured, publish) and the gallery's "Add several from Media". See `docs/HANDOVER.md` for why.
+
+## 10. Pictures and demonstrations (Phase 4)
+Every new control is optional; a record you never touch behaves as before.
+- **Technology > Media.** Real photographs of the technology in use. The first public one becomes the catalogue card and the picture at the top of the page; all of them form the "In use" gallery. Landscape, 3:2, 2400 px wide where possible.
+- **Technology > Video > Card cover.** When set, it is the card picture instead of the first Media photograph.
+- **Technology > Showroom > Showroom image.** A cut-out of the product on a transparent background. Used on the showroom stage and, when there is no photograph, on the catalogue card.
+- **Technology > Media > Card picture presentation.** Leave on Automatic. Choose "Product" to show a photograph of a product on a plain background as a product on a stage, or "Photograph" to fill the card with it.
+- **Technology > Interactive demonstration.** *Interactive demonstration*: Automatic shows the matching demonstration where one exists (Tri-Helix, Sliding Screen, Kinetic Wall & Ceiling); choose a type to show one on another technology. *Hide the interactive demonstration* removes it from the page. *Demonstration images* are optional pictures some demonstrations can show inside themselves. The demonstrations are conceptual and are labelled so; do not describe them as exact.
+- **With no picture at all** the site shows the technology's line drawing with the word "Illustration". Never upload a stand-in or stock picture as "real": use the honest status in Media, which labels it "Illustrative image".
+- **Projects.** The Card cover (or the first gallery photograph) is the Work card, the large opening picture of the project page, the thumbnail on the map and the homepage card. Use the strongest landscape photograph, 2400 px wide or more, with the subject away from the bottom third (the title sits there).
+- **Content health > Media readiness** lists, as one line per topic, which published technologies and projects still have no picture.
+- **Picture shapes (correction pass).** Landscape photographs fill the card. A narrow portrait photograph is shown whole and centred (never cropped), a transparent cut-out stands whole on the stage, an animated WebP plays as uploaded. You do not choose this: the site decides from the file. Use *Card picture presentation* only to overrule it.
+- **Without a picture** the drawing is picked from the technology's name and category and labelled "Illustration".
+- **Project brief.** Visitors now see one total everywhere: their own picks plus the technologies of a reference project, counted once. Nothing to enter; make sure each project's Technologies list is correct, because that list is what "Start a similar project" offers.
+- **Map.** A place's panel lists every technology used on its published projects. Keep project locations, countries and technologies accurate; the map never guesses.

@@ -46,6 +46,8 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
   const seen = new Set<string>();
   const gallery = (p.gallery?.length ? p.gallery : (p.media ?? []).map((id) => ({ id, caption: undefined as string | undefined }))).filter((g) => pub(g.id) && !seen.has(g.id) && !!seen.add(g.id));
   const heroImage = p.video ? undefined : pub(p.cover) ? p.cover : gallery[0]?.id;
+  // The opening picture behind the title: the chosen cover, else the first gallery photograph (with or without a video).
+  const openImage = pub(p.cover) ? p.cover : gallery[0]?.id;
   const showGallery = gallery.length > 1 || (gallery.length === 1 && gallery[0].id !== heroImage); // a single photograph already shown as the hero is not repeated
   const videos = (p.videos ?? []).filter((v) => !!parseVideoUrl(v.video.url));
   const outcomes = (p.outcomes ?? []).filter((o) => o.label && o.value);
@@ -69,8 +71,6 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
         <section id="video" className="stack" style={STACK("0.8rem")} aria-label="Project video">
           <SoloVideo video={p.video} title={p.title} posterImageId={p.media?.[0]} />
         </section>
-      ) : heroImage ? (
-        <div className="pj-hero"><Photo id={heroImage} priority sizes="(max-width: 1000px) 100vw, 980px" /></div>
       ) : null}
 
       {p.challenge && (
@@ -210,11 +210,16 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
         <Link href="/work">Work</Link> / <span aria-current="page" style={{ color: "#fff" }}>{p.title}</span>
       </nav>
 
-      <header id="overview" style={{ marginTop: 24 }}>
-        <p className="eyebrow">{p.caseStudy ? "Case study · Completed project" : "Completed project"}</p>
-        <h1 className="pj-title" style={{ marginTop: 12, maxWidth: "16ch" }}>{p.title}</h1>
-        <p className="lede" style={{ marginTop: 14, maxWidth: "62ch" }}>{p.summary}</p>
-        <dl className="facts">
+      <header id="overview" className="pj-open" data-project-open={openImage ? "image" : "plain"}>
+        {openImage && <div className="pj-open-bg" data-media="pending"><Photo id={openImage} priority sizes="100vw" /></div>}
+        <div className="pj-open-text">
+          <p className="eyebrow">{p.caseStudy ? "Case study · Completed project" : "Completed project"}</p>
+          <h1 className="pj-title">{p.title}</h1>
+          <p className="lede">{p.summary}</p>
+        </div>
+      </header>
+      <div>
+        <dl className="facts pj-facts">
           {p.client && <div><dt>Client</dt><dd>{p.client}</dd></div>}
           {p.clientAttribution && <div><dt>Delivered</dt><dd>{p.clientAttribution}</dd></div>}
           {p.partnerAttribution && <div data-project-partner><dt>Partner</dt><dd>{p.partnerAttribution}</dd></div>}
@@ -224,7 +229,7 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
           {p.sector && <div><dt>Industry</dt><dd>{p.sector}</dd></div>}
           {typeLabel && <div><dt>Project type</dt><dd>{typeLabel}</dd></div>}
         </dl>
-      </header>
+      </div>
 
       {withNav ? (
         <div className="case-grid">

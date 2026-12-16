@@ -130,7 +130,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     related: rel.list(r.data, "related", "technology").filter((x) => x !== r.slug),
     projects: rel.list(r.data, "projects", "project"), detailed: r.data.detailed === true, description: str(r.data.description), useCases: strs(r.data.use_cases),
     specs: recs(r.data.specs).filter((s) => s.confirmed === true && str(s.label) && str(s.value)).map((s) => ({ label: String(s.label), value: String(s.value), unit: str(s.unit) })),
-    media: strs(r.data.media), cover: coverIdOf(r.data), video: toVideoSpec(r.data), showcaseImage: str(r.data.showcase_image), showcaseAnimation: str(r.data.showcase_animation), showcaseScale: num(r.data.showcase_scale), showcaseY: num(r.data.showcase_y), featured: r.featured, seo: seoOf(r.data),
+    media: strs(r.data.media), cover: coverIdOf(r.data), video: toVideoSpec(r.data), showcaseImage: str(r.data.showcase_image), showcaseAnimation: str(r.data.showcase_animation), showcaseScale: num(r.data.showcase_scale), showcaseY: num(r.data.showcase_y), cardStyle: str(r.data.card_style), demoType: str(r.data.demo_type), demoHidden: r.data.demo_hidden === true, demoMedia: strs(r.data.demo_media), featured: r.featured, seo: seoOf(r.data),
   }));
 
   const people: Person[] = [];
