@@ -147,3 +147,15 @@ Nothing on the hosted CMS was edited, published or migrated. No migration is nee
 - **Owner: test on the preview.** Global Health Exhibition 2025 (13 technologies) with Tri-Helix and DNA XS already selected: all thirteen appear, a removed suggestion stays removed, the total is accurate. Then a Riyadh project: Contact names the office, suggests Riyadh and lets you choose.
 - **Website team: project Technologies.** Suggestions on Contact come from each project's Technologies field; review long lists so they name only what was actually delivered.
 - **Owner decision (optional, later).** The enquiry table's technology column keeps its twelve-item rule; longer selections are stored in full alongside it and shown in the CMS and the email. A small migration could lift the rule if exports straight from the database are ever needed. Not required.
+
+### Phase 3 complete (merged 16 December 2026, `13599ee`): team content checklist
+The code is live on `main`. Nothing on the hosted CMS was edited, published or migrated by the build. What remains is content and approvals; how to enter each item is in `docs/content-entry-guide.md`.
+- [ ] Client name and logo permissions recorded, then clients published (owner).
+- [ ] Industry list started in CMS > Industries, recommended mappings reviewed, Site settings published (owner).
+- [ ] Technology tags created and assigned; technology details filled where known (never invent specifications).
+- [ ] Projects: Technologies lists accurate (they drive the Contact suggestions), Countries chosen where Content health asks, project type, industry and year set.
+- [ ] Case-study chapters, galleries with captions, verified figures only with a source.
+- [ ] Regional pages and the split of the experience-centres / permanent-installations record.
+- [ ] Owner decision on the optional Phase 3 migration (`docs/cms-setup.md` section 14.1).
+- [ ] Before launch (owner with the developer): the four items in `docs/BACKLOG.md`, "Mandatory before launch".
+
