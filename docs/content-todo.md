@@ -160,6 +160,7 @@ The code is live on `main`. Nothing on the hosted CMS was edited, published or m
 - [ ] Before launch (owner with the developer): the four items in `docs/BACKLOG.md`, "Mandatory before launch".
 
 ## Phase 4 (December): consolidated team content checklist (visual assets)
+**Status: Phase 4 is merged to `main` (`782bc6f`, 16 December 2026). Everything unticked below is still open and is content or owner work, not development.**
 One list for the whole team. The site works without any of these: a missing picture shows a labelled line drawing or a branded panel, never a stand-in. Enter assets as described in `docs/content-entry-guide.md` section 10. **Nothing on the hosted CMS was changed by the Phase 4 build.**
 
 **What the build session could and could not confirm.** The repository's starter content contains no technology or project photographs, so on a database that still serves starter content every row below is missing (confirmed locally). The hosted CMS could not be read from the build session, so what has already been uploaded there **needs owner verification**: open CMS > Content health > Media readiness, which lists exactly which published technologies and projects have no picture.
@@ -225,5 +226,5 @@ For each published project (26 in the starter content): a cover, three or more g
 ### Owner decisions
 - [ ] Review the three conceptual demonstrations (Tri-Helix, Sliding Screen, Kinetic Wall & Ceiling) on the preview and decide whether each stays switched on (Technology > Interactive demonstration > Hide the interactive demonstration).
 - [ ] Decide whether any other technology should show one of the existing demonstrations.
-- [ ] Confirm the homepage order (what we deliver, how we engineer, technologies, selected work, global presence, clients and testimonials, people, start a project). **Approved by the owner at Phase 4 sign-off verification: the order stays as it is.**
+- [x] Confirm the homepage order (what we deliver, how we engineer, technologies, selected work, global presence, clients and testimonials, people, start a project). **Approved by the owner at Phase 4 sign-off verification: the order stays as it is.**
 - [ ] Still open from Phase 3 and unchanged: the four items under "Mandatory before launch" in `docs/BACKLOG.md`, client permissions, industry mappings.
