@@ -150,4 +150,23 @@ Also fixed: `contain-intrinsic-size` per section (anchor jumps), map reveal obse
 ## Phase 4 (visual storytelling): rules kept and local measurements
 Rules kept: transform and opacity only; no canvas, WebGL, `filter` or `backdrop-filter`; demonstrations load only near the viewport and stop when off screen; reduced motion and data saving show a static state; no scroll-driven animation and no scroll hijacking; images are responsive `srcset` WebP with explicit dimensions, lazy below the fold. No dependency was added.
 
-PHASE4_MEASUREMENTS
+**How measured (16 December 2026, local lab, not field data):** production builds of `ae5a16d` (before) and the Phase 4 branch (after) on the same machine, same local database with the same labelled fixture pictures; headless Chromium, a fresh browser context per run, median of three; phone rows emulate a 390 px touch device with CPU slowed four times; no network throttling, so LCP is far lower than a real visitor will see and only the comparison is meaningful. "Slowest interaction" is the longest event duration seen while opening the brief or a filter and scrolling the page: an INP proxy, not INP. JS and CSS are compressed bytes transferred from the site itself.
+
+| Page (viewport) | JS transferred before → after (kB) | CSS before → after (kB) | LCP before → after (ms) | CLS before → after | Slowest interaction before → after (ms) |
+|---|---|---|---|---|---|
+| home (desktop 1440) | 242 → 241 | 41 → 49 | 188 → 220 | 0 → 0 | 112 → 112 |
+| technologies (desktop 1440) | 242 → 241 | 41 → 49 | 160 → 160 | 0 → 0 | 272 → 64 |
+| tech-detail (desktop 1440) | 251 → 252 | 41 → 49 | 104 → 140 | 0 → 0 | 256 → 56 |
+| work (desktop 1440) | 251 → 250 | 41 → 49 | 172 → 116 | 0 → 0 | 240 → 104 |
+| case-study (desktop 1440) | 251 → 250 | 41 → 49 | 104 → 96 | 0 → 0 | 224 → 16 |
+| uae (desktop 1440) | 251 → 250 | 41 → 49 | 872 → 896 | 0 → 0 | 264 → 96 |
+| contact (desktop 1440) | 235 → 233 | 40 → 44 | 128 → 148 | 0.275 → 0 | 224 → 56 |
+| home (phone 390, CPU ×4) | 213 → 216 | 35 → 39 | 296 → 456 | 0.262 → 0.09 | 264 → 416 |
+| technologies (phone 390, CPU ×4) | 203 → 208 | 33 → 39 | 244 → 304 | 0 → 0 | 280 → 256 |
+| tech-detail (phone 390, CPU ×4) | 251 → 218 | 41 → 43 | 248 → 272 | 0 → 0 | 216 → 232 |
+| work (phone 390, CPU ×4) | 222 → 227 | 35 → 43 | 268 → 340 | 0 → 0 | 368 → 304 |
+| case-study (phone 390, CPU ×4) | 251 → 250 | 41 → 49 | 212 → 220 | 0 → 0 | 184 → 192 |
+| uae (phone 390, CPU ×4) | 240 → 243 | 39 → 47 | 1556 → 1320 | 0 → 0 | 328 → 240 |
+| contact (phone 390, CPU ×4) | 235 → 233 | 40 → 44 | 1284 → 1392 | 0 → 0 | 184 → 208 |
+
+What the numbers say: no dependency was added and the JavaScript sent per page is unchanged within a few kilobytes (demonstration code is loaded only on a technology page that has one, when it nears the viewport; the phone technology page transfers less than before because the old Tri-Helix demonstration was part of the page bundle). CSS grew by 4 to 8 kB compressed. LCP is within noise of the baseline on this machine. CLS is 0 everywhere except two cases. Contact on desktop had a layout shift before Phase 4 (the footer was drawn, then pushed down when the form appeared: 0.275); it is removed by reserving the form's height. **Known and not fixed:** on a phone the homepage records a layout shift while scrolling through the tower section, because scrolling opens the next stage panel and the panels below move. It existed before Phase 4 (0.262), depends on scroll timing (two Phase 4 runs measured 0.266 and 0.09) and is recorded in `docs/BACKLOG.md` as a follow-up. The interaction column is noisy under the ×4 CPU slowdown (the phone homepage read 256 ms in one Phase 4 run and 416 ms in another; the baseline read 264 ms), so it shows no regression and no proven improvement on phones; on desktop every page is at or under about 110 ms. Targets (LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1) must be confirmed with field data on the hosted site with real photographs; that could not be measured from the build session.

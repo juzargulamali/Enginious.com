@@ -71,7 +71,7 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   ok("the editor lists what is recommended, separately from what is needed to publish", (await p.locator("[data-readiness-advised]").count()) === 1);
   await shot(p, "cms-technology-editor", true);
   const blocked = async () => { await p.getByRole("button", { name: /Save and (publish|update live page)/ }).click(); await p.waitForFunction(() => /cannot be published yet/.test(document.body.innerText), null, { timeout: 20000 }).catch(() => {}); return /cannot be published yet/.test(await p.locator("body").innerText()); };
-  ok("an unconfirmed specification stops publishing (nothing unverified goes public)", (await blocked()) && !(await get(`/technologies/${tagged}`)).text.includes("999"));
+  ok("an unconfirmed specification stops publishing (nothing unverified goes public)", (await blocked()) && !/Unconfirmed figure|999\s*(<!-- -->)?\s*kg/.test((await get(`/technologies/${tagged}`)).text)); // the label and the figure with its unit: a bare "999" also occurs by chance inside record ids in the page data
   sql(`update content_items set draft = jsonb_set(draft, '{specs}', (draft->'specs') - 1) where type='technology' and slug='${tagged}'`);
   await p.reload({ waitUntil: "load" }); await p.waitForSelector("#ed-title");
   await publish(p);

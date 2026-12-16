@@ -79,6 +79,7 @@
 - [x] Performance, accessibility and reduced-motion rules applied; measurements in `docs/performance.md`.
 - [ ] **Real product photography and transparent assets: content task for the team** (`docs/content-todo.md`, "Phase 4": consolidated checklist with specifications).
 - [ ] Owner review of the preview; decide per demonstration whether it stays on.
+- [ ] Follow-up found while measuring (existed before Phase 4, not changed): on a phone the homepage tower section shifts layout (about 0.26 CLS in the local lab) because scrolling opens the next stage panel and the panels below it move. Fix options: equal-height panels on phones, or stop scroll-steering the stages on phones. Needs the owner's choice because it changes how the tower behaves.
 - [ ] Not done in Phase 4, by design: no new map engine or globe, no 3D engine, no configurator or pricing (Phase 5), no change to the hero showreel behaviour.
 - **Boundary:** Marketing and Growth remains in Enginious OS. The website CMS keeps technical SEO, GEO, AEO, publishing, content health and integration support. No duplicate marketing system.
 - **Standing constraints:** do not reintroduce the Digital Atrium, oversized platforms, overlapping slabs, tunnel effects or excessive scroll animation; never invent specifications or figures.

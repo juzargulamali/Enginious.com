@@ -112,3 +112,16 @@ No real enquiry or email was sent: the checks use the local database and the loc
 | `reference-e2e` (new section 6b: no reference; unknown slug; unknown id; forged title and technologies ignored; non-internal path not stored; valid project keeps the server's title; 14 unique technologies stored, shown in the CMS and listed in the email) | 56 pass, 0 fail |
 | `enquiry-e2e` | 39 pass, 0 fail (first run 38: "detail view shows the message and the private attachment" failed once, passed unchanged on the rerun) |
 | Not run | all other suites (untouched areas); anything hosted |
+
+## Phase 4 (visual storytelling, demonstrations, global presence): 16 December 2026, local stand-ins only
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit`, `npx eslint src` | clean |
+| `npm test` (new: `lib/demos.test.ts`, `lib/cms/visual-health.test.ts`) | 168 pass, 0 fail |
+| **`phase4-e2e`** (new: CMS controls; grouped Content health reminders; catalogue cards and fallbacks; brief limit, thumbnails, routes; three demonstrations with keyboard, drag, reset, CMS on/off and reduced motion; Work cards and case-study opening; homepage order; map totals, thumbnails, keyboard and reset; regional pages; no sideways scroll at 360, 390, 430, 768, 1024 and 1440 px; phone filter sheet and brief panel) | 67 pass, 0 fail |
+| `site-fixes-e2e` / `phase3-e2e` / `correction-e2e` / `reference-e2e` / `regions-e2e` | 131 / 71 / 59 / 56 / 34 pass, 0 fail |
+| `public-e2e` (fresh build) / `enquiry-e2e` / `health-e2e` / `video-region-e2e` / `showroom-lifecycle-e2e` / `showroom-visual-e2e` | 49 / 39 / 97 / 16 / 16 / 3 pass, 0 fail |
+| First-run failures and what they were | `site-fixes-e2e` P1-05 (the new large opening Work card: check adjusted); `phase3-e2e` "999" (chance match inside record ids: check made precise); `public-e2e` 26 vs 27 on a reused build (stale cached page from another suite: passes on a fresh build); `phase4-e2e` brief-panel layout (a real defect, fixed) |
+| Pictures used | generated pictures that say "FIXTURE" (`scripts/test/lib-fixtures.cjs`), local database only |
+| Not run | `admin-e2e`, `auth-e2e`, `media-e2e`, `cms-fixes-e2e`, `admin-visual` (areas not touched); anything hosted; real devices, Safari, Firefox; real YouTube |
+
