@@ -12,24 +12,36 @@ import { EXCLUDED_PREFIXES } from "./indexing.ts";
  *   (c) crawlers that collect text to TRAIN models: AI_TRAINING_AGENTS.
  * (b) and (c) are Site settings in the CMS (default: allow AI search, disallow training).
  *
- * User-agent tokens, checked 16 December 2026 (robots.txt tokens are matched case-insensitively, RFC 9309):
- *   OpenAI      OAI-SearchBot (ChatGPT search), ChatGPT-User (user-triggered; OpenAI says robots.txt rules "may not apply"), GPTBot (training).
- *               Source: "Overview of OpenAI Crawlers", developers.openai.com/api/docs/bots (read through search results; the page itself was unreachable from the build session).
- *   Anthropic   Claude-SearchBot (search), Claude-User (user-triggered), ClaudeBot (training).
- *               Source: support.claude.com/en/articles/8896518 (fetched directly).
- *   Perplexity  PerplexityBot (search index, not training), Perplexity-User (user-triggered; "generally ignores robots.txt rules").
- *               Source: docs.perplexity.ai/docs/resources/perplexity-crawlers (read through search results).
- *   Google      Google-Extended: a control token, not a crawler. Disallowing it opts out of Gemini model training AND of grounding in Google's
- *               non-Search AI products (the Gemini app). It does not affect Google Search, AI Overviews or ranking: those follow Googlebot, group (a).
- *               Source: developers.google.com/crawling/docs/google-extended (read through search results).
- *               Google announced a shared "__usage_ai-training" token for early 2027; not emitted until it is final.
- *   Meta        meta-externalagent (training and product indexing). Source: developers.facebook.com/documentation/sharing/webmasters/web-crawlers (read through search results).
- *   NOT verified against the vendor's own page (hosts unreachable; tokens taken from secondary lists, re-check before launch):
- *               CCBot (Common Crawl), Applebot-Extended (Apple, a control token like Google-Extended), Bytespider (ByteDance; widely reported to ignore robots.txt).
+ * User-agent tokens, re-checked 16 December 2026 (robots.txt tokens are matched case-insensitively, RFC 9309). Three levels of evidence:
+ *   [A] the vendor's own page was fetched and read in the build session
+ *   [B] the vendor's own page was found and summarised by a web search, but could not be opened (host not reachable from the session)
+ *   [C] no vendor page could be found or read: NOT verified
+ *   Anthropic [A]   ClaudeBot (collects content that may be used for training), Claude-SearchBot (search index), Claude-User (fetch for a
+ *                   person's question). support.claude.com/en/articles/8896518. The page also names Claude-Agent (Anthropic-hosted browser
+ *                   acting for a user); it is not listed here because its robots.txt behaviour is described in another article that was not read.
+ *   OpenAI [B]      GPTBot (training), OAI-SearchBot (ChatGPT search), ChatGPT-User (user-triggered; robots.txt rules "may not apply").
+ *                   developers.openai.com/api/docs/bots. OAI-AdsBot (ad landing-page checks) is neither search nor training: not listed.
+ *   Perplexity [B]  PerplexityBot (search index, not model training), Perplexity-User (user-triggered; "generally ignores robots.txt rules").
+ *                   docs.perplexity.ai/docs/resources/perplexity-crawlers
+ *   Google [B]      Google-Extended: a control token, not a crawler. Disallowing it limits Gemini model training AND grounding in Gemini Apps
+ *                   and Vertex AI. It does not affect Google Search, AI Overviews or ranking: those follow Googlebot, group (a).
+ *                   developers.google.com/crawling/docs/google-extended
+ *   Meta [B]        meta-externalagent (training AI models and "improving products by indexing content directly").
+ *                   developers.facebook.com/docs/sharing/webmasters/web-crawlers. meta-externalfetcher (user-triggered, may bypass robots.txt) is not listed.
+ *   Apple [B]       Applebot-Extended: a control token for generative-model training; Applebot itself (Siri, Spotlight, Safari) is group (a).
+ *                   support.apple.com/en-us/119829
+ *   Amazon [B]      Amazonbot is deliberately NOT listed: one token serves both Amazon's answers and possible model training, so it cannot be
+ *                   placed in one group. It follows group (a). developer.amazon.com/amazonbot
+ *   [C]             CCBot (Common Crawl) and Bytespider (ByteDance): AI_TRAINING_AGENTS_UNVERIFIED below. Kept because naming a token that
+ *                   no crawler uses is harmless, and removing a correct one would silently allow it. Re-check before launch.
  * robots.txt is a request, not an access control: the user-triggered fetchers and some training crawlers may not follow it.
  */
 export const AI_SEARCH_AGENTS = ["OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "Perplexity-User", "Claude-SearchBot", "Claude-User"] as const;
-export const AI_TRAINING_AGENTS = ["GPTBot", "ClaudeBot", "Google-Extended", "CCBot", "Applebot-Extended", "Bytespider", "meta-externalagent"] as const;
+/** Training tokens substantiated by the vendor's own documentation (levels A and B above). */
+export const AI_TRAINING_AGENTS_DOCUMENTED = ["GPTBot", "ClaudeBot", "Google-Extended", "Applebot-Extended", "meta-externalagent"] as const;
+/** Training tokens taken from secondary lists only (level C): not verified against a vendor page. */
+export const AI_TRAINING_AGENTS_UNVERIFIED = ["CCBot", "Bytespider"] as const;
+export const AI_TRAINING_AGENTS = [...AI_TRAINING_AGENTS_DOCUMENTED, ...AI_TRAINING_AGENTS_UNVERIFIED] as const;
 
 export interface RobotsInput {
   /** indexingAllowed(): false keeps everything disallowed, whatever the other values say. */

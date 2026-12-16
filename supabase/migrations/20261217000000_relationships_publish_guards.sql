@@ -9,8 +9,10 @@
 --   4. cms_publish            now also refuses, under one advisory lock so concurrent publishes cannot slip past each other:
 --                               - a technology whose category is not in the PUBLISHED category list;
 --                               - Site settings that remove a category a published technology still uses;
---                               - a NEW link that matches no record (by identity, slug or redirect).
---                             Links and categories that are already live are not re-judged: existing problems are reported by
+--                               - a new or CHANGED link that matches no record (by identity, slug or redirect), or a
+--                                 slug-only link whose slug has belonged to more than one record.
+--                             A link is "already live" only with the same text AND the same identity. Those, and categories
+--                             that are already live, are not re-judged: existing problems are reported by
 --                             Content Health with a repair path and never block unrelated edits. Drafts always save.
 --                             cms_publish_reviewed_import publishes through cms_publish, so the bulk step has the same rules and
 --                             stays all-or-nothing.
@@ -37,6 +39,7 @@
 --   drop trigger if exists content_slug_history_track on public.content_items;
 --   drop function if exists public.content_slug_history_track();
 --   drop table if exists public.content_slug_history;
+--   drop policy if exists "staff read repair decisions" on public.cms_audit;
 --   -- content_items_before: remove the three lines marked "phase 2" below (or re-run its definition from 20261005010000_cms_content.sql).
 --   commit;
 
@@ -52,7 +55,7 @@ begin;
 
 -- ------------------------------------------------------------------------------------------------------------ slug history
 create table if not exists public.content_slug_history (
-  item_id    uuid not null references public.content_items (id) on delete cascade,
+  item_id    uuid not null,   -- deliberately NOT a foreign key: the history of a deleted record must survive it (slug reuse detection)
   type       text not null,
   slug       text not null,
   first_seen timestamptz not null default now(),
@@ -83,6 +86,23 @@ select x.item_id, i.type, x.slug, min(x.at) from (
 ) x join public.content_items i on i.id = x.item_id
 group by x.item_id, i.type, x.slug
 on conflict do nothing;
+
+-- Records deleted before this migration: their revisions went with them, but each deletion was written to the audit log with the
+-- slug it had ("type/slug"). Each becomes a history row under a fresh id that matches no record, which is exactly what a deleted
+-- owner looks like from now on. Run once: skipped when a deleted owner is already recorded for that slug.
+insert into public.content_slug_history (item_id, type, slug, first_seen)
+select gen_random_uuid(), split_part(a.target, '/', 1), split_part(a.target, '/', 2), min(a.created_at)
+from public.cms_audit a
+where a.action = 'content.delete' and a.target ~ '^[a-z_]+/[a-z0-9]+(-[a-z0-9]+)*$'
+  and not exists (select 1 from public.content_slug_history h where h.type = split_part(a.target, '/', 1) and h.slug = split_part(a.target, '/', 2)
+                  and not exists (select 1 from public.content_items i where i.id = h.item_id))
+group by a.target;
+
+-- Reviewers' decisions on repair proposals ("dismissed", "reconsider") are audit rows. All staff may read those rows (and only
+-- those), so a dismissal made by one person is remembered for every reviewer. The rest of the audit log stays administrators only.
+drop policy if exists "staff read repair decisions" on public.cms_audit;
+create policy "staff read repair decisions" on public.cms_audit for select to authenticated
+  using (public.cms_is_staff() and action in ('content.repair_dismiss', 'content.repair_reconsider'));
 
 -- ------------------------------------------------------------------------------------------------------------- link fields
 -- BEGIN cms_ref_fields (checked against the content model by src/lib/cms/refs-sql.test.ts)
@@ -115,7 +135,9 @@ returns text[] language sql immutable set search_path = '' as $$
 $$;
 
 -- Adds ref_ids for links that match exactly one record by slug. Never changes the slug text or an id that is already there.
--- A slug that another record held before (history), or that a different record is published under, is ambiguous and left unbound.
+-- A slug that another record held before (history, including records deleted since), that a different record is published
+-- under, or whose address redirects elsewhere, is ambiguous and left unbound: a person decides it in Content health.
+-- The same rule as slugStanding() in src/lib/cms/refs.ts, which the editor's save uses.
 create or replace function public.cms_bind_refs(p_type text, p_data jsonb)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare f record; s text; tid uuid; m jsonb; changed boolean := false;
@@ -129,6 +151,8 @@ begin
       if tid is null then continue; end if;
       if exists (select 1 from public.content_slug_history h where h.type = f.target and h.slug = s and h.item_id <> tid) then continue; end if;
       if exists (select 1 from public.content_published p where p.type = f.target and p.slug = s and p.locale = 'en' and p.item_id <> tid) then continue; end if;
+      -- The slug's own address redirects somewhere: it used to be something else.
+      if public.cms_path_prefix(f.target) is not null and exists (select 1 from public.redirects r where r.source_path = public.cms_path_prefix(f.target) || s and r.enabled) then continue; end if;
       m := m || jsonb_build_object(s, tid::text);
       changed := true;
     end loop;
@@ -234,7 +258,7 @@ grant execute on function public.cms_live_tech_categories() to authenticated;
 -- ---------------------------------------------------------------------------------------------------------- publish guard
 create or replace function public.cms_publish_guard(p_id uuid)
 returns text[] language plpgsql stable security definer set search_path = '' as $$
-declare it public.content_items; live jsonb; problems text[] := '{}'; f record; s text; bid text; ok boolean;
+declare it public.content_items; live jsonb; problems text[] := '{}'; f record; s text; bid text; ok boolean; tid uuid;
   prefix text; path text; nxt text; hops integer; gone text; names text; n integer; cat text;
 begin
   select * into it from public.content_items where id = p_id;
@@ -260,12 +284,21 @@ begin
     if not exists (select 1 from public.content_items i where i.type = f.target) and not (f.target = any (public.cms_type_initialised())) then continue; end if;
     prefix := public.cms_path_prefix(f.target);
     foreach s in array public.cms_ref_slugs(it.draft, f.key) loop
-      if live is not null and s = any (public.cms_ref_slugs(live, f.key)) then continue; end if;   -- already live: not re-judged here
       bid := it.draft #>> array['ref_ids', f.key, s];
+      -- Exempt only when the live version holds the SAME link: same text AND same identity (or none on both sides). The same
+      -- text tied to another record is a different link and is judged. (Mirrors newInvalidRefs in src/lib/cms/refs.ts.)
+      if live is not null and s = any (public.cms_ref_slugs(live, f.key))
+         and lower(coalesce(live #>> array['ref_ids', f.key, s], '')) = lower(coalesce(bid, '')) then continue; end if;
       if bid is not null then
         ok := exists (select 1 from public.content_items i where i.id::text = lower(bid) and i.type = f.target);
       else
-        ok := exists (select 1 from public.content_items i where i.type = f.target and i.slug = s);
+        select i.id into tid from public.content_items i where i.type = f.target and i.slug = s and i.locale = 'en';
+        ok := tid is not null;
+        if ok and (exists (select 1 from public.content_slug_history h where h.type = f.target and h.slug = s and h.item_id <> tid)
+                   or (prefix is not null and exists (select 1 from public.redirects r where r.source_path = prefix || s and r.enabled))) then
+          problems := array_append(problems, format('%s: the slug "%s" has belonged to more than one record, so it is not certain which one this link means. Remove it and choose the record again.', f.label, s));
+          continue;
+        end if;
         if not ok and prefix is not null then
           path := prefix || s; hops := 0;
           loop

@@ -1,5 +1,6 @@
 "use server";
 
+import { readSlugEvidence } from "@/lib/cms/slug-evidence";
 import { revalidatePath, updateTag } from "next/cache";
 import { supabaseUser } from "@/lib/supabase/server";
 import { AuthError, assertAdministrator, assertStaff } from "@/lib/cms/auth";
@@ -8,7 +9,7 @@ import { fail, friendlyDbError, type ActionResult } from "@/lib/cms/result";
 import { getItem } from "@/lib/cms/items";
 import { liveTechCategories, publishErrors, type PublishCheckClient } from "@/lib/cms/publish-check";
 import { resolveTechCategories } from "@/content/technologies";
-import { bindLookups, bindRefIds, newInvalidRefs, refFieldsOf, storedSlugs, type TargetLite } from "@/lib/cms/refs";
+import { bindLookups, bindRefIds, newInvalidRefs, refFieldsOf, refIdsOf, storedSlugs, type TargetLite } from "@/lib/cms/refs";
 import { CONTENT_TYPES, type ContentType } from "@/lib/cms/schema";
 
 const authFail = (e: unknown) => {
@@ -69,7 +70,7 @@ export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version:
   if (Object.keys(errors).length) return fail("Some fields need attention before this can be saved.", "validation", errors);
 
   // Tie each link to the stable identity of its record (two batched reads; a failed read keeps the links exactly as they were sent).
-  const bound = await bindLinks(sb, def.type, data);
+  const bound = await bindLinks(sb, def.type, data, item.draft);
   const update: Record<string, unknown> = { title, slug, draft: bound };
   if (def.orderable && Number.isFinite(p.sortOrder)) update.sort_order = Math.trunc(p.sortOrder!);
   if (def.featurable && typeof p.featured === "boolean") update.featured = p.featured;
@@ -96,11 +97,19 @@ async function linkTargets(sb: Sb, slugs: string[], ids: string[]): Promise<Targ
   }
   return [...out.values()];
 }
-async function bindLinks(sb: Sb, type: ContentType, data: Data): Promise<Data> {
+async function bindLinks(sb: Sb, type: ContentType, data: Data, prev: Data | null): Promise<Data> {
   const { slugs, ids } = bindLookups(type, data);
   if (!slugs.length) return data;
   const known = await linkTargets(sb, slugs, ids);
-  return known ? bindRefIds(type, data, known) : data;
+  // A failed read binds nothing new: stored identities are kept as they were, links without one stay as text.
+  if (!known) return bindRefIds(type, data, [], prev);
+  const ev = await readSlugEvidence(sb, unboundPairs(type, data, prev));
+  return bindRefIds(type, data, known, prev, ev);
+}
+/** The links that carry no identity yet (not stored with one, none supplied): the only ones whose slug history matters. */
+function unboundPairs(type: ContentType, data: Data, prev: Data | null): { type: ContentType; slug: string }[] {
+  const have = refIdsOf(data), before = refIdsOf(prev);
+  return refFieldsOf(type).flatMap((f) => storedSlugs(data, f.key).filter((sl) => !have[f.key]?.[sl] && !before[f.key]?.[sl]).map((sl) => ({ type: f.target, slug: sl })));
 }
 
 export async function checkSlug(input: { type: string; slug: string; exceptId?: string }): Promise<{ ok: boolean; available?: boolean; message?: string }> {
@@ -162,9 +171,12 @@ async function newLinkErrors(sb: Sb, id: string, type: ContentType, draft: Data)
   const { data: have } = await sb.from("content_items").select("type").in("type", [...new Set(fields.map((f) => f.target))]).limit(5000);
   const present = new Set(((have ?? []) as { type: ContentType }[]).map((r) => r.type));
   const unmanaged = new Set(CONTENT_TYPES.filter((t) => !present.has(t) && !(init.data as string[]).includes(t)));
-  const bad = newInvalidRefs(type, draft, ((live.data as { data?: Data } | null)?.data) ?? null, known, (redirects.data ?? []) as { source_path: string; target: string }[], unmanaged);
+  const ev = await readSlugEvidence(sb, unboundPairs(type, draft, null));
+  const bad = newInvalidRefs(type, draft, ((live.data as { data?: Data } | null)?.data) ?? null, known, (redirects.data ?? []) as { source_path: string; target: string }[], unmanaged, ev);
   const out: Record<string, string> = {};
-  for (const b of bad) out[b.field] = `${b.label}: "${b.stored}" does not match any record (it may have been renamed or deleted). Remove it or choose the current record, then publish. Content Health can suggest the replacement.`;
+  for (const b of bad) out[b.field] = b.why === "reused"
+    ? `${b.label}: the slug "${b.stored}" has belonged to more than one record, so it is not certain which one this link means. Remove it and choose the record again from the list (or decide it in Content health), then publish.`
+    : `${b.label}: "${b.stored}" does not match any record (it may have been renamed or deleted). Remove it or choose the current record, then publish. Content Health can suggest the replacement.`;
   return out;
 }
 

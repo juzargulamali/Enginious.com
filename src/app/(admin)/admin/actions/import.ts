@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { newInvalidRefs, refFieldsOf, type TargetLite } from "@/lib/cms/refs";
+import { newInvalidRefs, refFieldsOf, refIdsOf, storedSlugs, type TargetLite } from "@/lib/cms/refs";
+import { readSlugEvidence } from "@/lib/cms/slug-evidence";
 import { readAll } from "@/lib/cms/media-list";
 import { CONTENT_TYPES } from "@/lib/cms/schema";
 import { supabaseUser } from "@/lib/supabase/server";
@@ -79,9 +80,13 @@ export async function publishReviewedImport(type: string, reviewed: boolean): Pr
     if (!all.complete || red.error || init.error || !Array.isArray(init.data)) return fail("The linked records could not be checked, so nothing was published. Try again in a moment.", "unavailable");
     const present = new Set(all.rows.map((r) => r.type));
     const unmanaged = new Set(CONTENT_TYPES.filter((t) => !present.has(t) && !(init.data as string[]).includes(t)));
-    for (const row of (drafts ?? []) as { title: string; draft: unknown }[]) {
-      const bad = newInvalidRefs(def.type, cleanData(def, row.draft).data, null, all.rows, (red.data ?? []) as { source_path: string; target: string }[], unmanaged)[0];
-      if (bad) problems.push(`"${row.title}": ${bad.label}: "${bad.stored}" does not match any record.`);
+    const cleaned = ((drafts ?? []) as { title: string; draft: unknown }[]).map((row) => ({ title: row.title, data: cleanData(def, row.draft).data }));
+    // Slug-only links: the history of every such slug decides whether the text may be taken to mean the record that holds it today.
+    const pairs = cleaned.flatMap((row) => refFieldsOf(def.type).flatMap((f) => { const ids = refIdsOf(row.data)[f.key] ?? {}; return storedSlugs(row.data, f.key).filter((sl) => !ids[sl]).map((sl) => ({ type: f.target, slug: sl })); }));
+    const ev = await readSlugEvidence(sb, pairs);
+    for (const row of cleaned) {
+      const bad = newInvalidRefs(def.type, row.data, null, all.rows, (red.data ?? []) as { source_path: string; target: string }[], unmanaged, ev)[0];
+      if (bad) problems.push(bad.why === "reused" ? `"${row.title}": ${bad.label}: the slug "${bad.stored}" has belonged to more than one record; open the draft and choose the record.` : `"${row.title}": ${bad.label}: "${bad.stored}" does not match any record.`);
     }
   }
   if (problems.length) return fail(`Nothing was published. ${problems.length === 1 ? "One imported draft" : `${problems.length} imported drafts`} cannot be published yet. ${problems.slice(0, 5).join(" ")}${problems.length > 5 ? ` (and ${problems.length - 5} more)` : ""}`, "validation");

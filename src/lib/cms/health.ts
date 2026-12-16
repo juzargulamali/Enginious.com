@@ -64,11 +64,18 @@ export function categoryIssues(snap: HealthSnapshot): HealthIssue[] {
     const liveCat = onSite ? s(t.live!.category) : "", cat = s(t.draft.category);
     if (onSite && !inLive(liveCat)) {
       out.push({ id: `category.live_invalid:${t.id}`, code: "category.live_invalid", group: "live", severity: "attention", record: rec, scope: "live", visitorsAffected: true,
-        what: `"${t.title}" is published with ${liveCat ? `the category "${liveCat}", which is not in the published category list` : "no category"}.`,
-        why: "On the Technologies page it appears under All only and is missing from every category filter. It has not been unpublished, and other edits to it are not blocked.",
+        what: `"${t.title}" is live with ${liveCat ? `the category "${liveCat}", which is not in the published category list` : "no category"}.`,
+        why: "Visitors are affected now: on the Technologies page it appears under All only and is missing from every category filter. It has not been unpublished, and other edits to it are not blocked.",
         fix: "Open the technology, choose a current category and publish it.", href });
     }
-    if (!cat) {
+    if (!cat && onSite && inLive(liveCat)) {
+      // The live version is fine; only the working copy lost its category. Visitors see no difference.
+      const pending = t.publishedVersion !== t.version;
+      out.push({ id: `category.live_ok_draft_none:${t.id}`, code: "category.live_ok_draft_none", group: "draft", severity: pending ? "attention" : "recommended", record: rec, scope: "draft", visitorsAffected: false,
+        what: `"${t.title}" is live under "${labelOf(liveCat)}", but its working copy has no category.`,
+        why: `Visitors are not affected: the public site keeps showing the published version under "${labelOf(liveCat)}". ${pending ? "Its unpublished edits cannot go live until a category is chosen in the working copy." : "It has no unpublished edits now, but the next edit cannot be published until a category is chosen in the working copy."}`,
+        fix: `Choose a category in the working copy (the live one is "${labelOf(liveCat)}"), then publish. To do several at once, open Technologies, filter by "No category", tick the records and set the category; nothing is chosen for you and nothing is published by that step.`, href });
+    } else if (!cat) {
       if (!onSite || liveCat) out.push({ id: `category.not_selected:${t.id}`, code: "category.not_selected", group: "draft", severity: "recommended", record: rec, scope: "draft", visitorsAffected: false,
         what: `"${t.title}" has no category selected${t.status === "draft" ? " (incomplete draft)" : " in its working copy"}.`, why: "The draft can be saved as it is. A category is required to publish.", fix: "Choose a category before publishing.", href });
     } else if (!inLive(cat) && inWork(cat)) {
@@ -76,11 +83,20 @@ export function categoryIssues(snap: HealthSnapshot): HealthIssue[] {
         what: `"${t.title}" uses the category "${labelOf(cat)}", which exists only in unpublished Site settings.`, why: "The public site does not have this category yet, so this technology cannot be published with it.", fix: "Publish Site settings first, then publish this technology.", href });
     } else if (!inLive(cat) && cat !== liveCat) {
       out.push({ id: `category.unavailable:${t.id}`, code: "category.unavailable", group: "draft", severity: "attention", record: rec, scope: "draft", visitorsAffected: false,
-        what: `"${t.title}" has the category "${cat}" in its working copy, which is no longer available.`, why: "It is in neither the published category list nor the working copy of Site settings, so the working copy cannot be published.", fix: "Choose a current category.", href });
+        what: `"${t.title}" has the category "${cat}" in its working copy, which is no longer available.`, why: `It is in neither the published category list nor the working copy of Site settings, so the working copy cannot be published.${onSite && inLive(liveCat) ? ` Visitors are not affected: the live version stays under "${labelOf(liveCat)}".` : ""}`, fix: "Choose a current category.", href });
     } else if (inLive(cat) && !inWork(cat)) {
       out.push({ id: `category.scheduled_removal:${t.id}`, code: "category.scheduled_removal", group: "draft", severity: onSite ? "attention" : "recommended", record: rec, scope: "draft", visitorsAffected: false,
         what: `"${t.title}" uses the category "${labelOf(cat)}", which unpublished Site settings changes would remove.`, why: onSite ? "Site settings cannot be published while a published technology still uses a category they remove." : "Once those Site settings are published, this technology could not be published with this category.", fix: "Move this technology to another category (and publish it), or keep the category in Site settings.", href });
     }
+  }
+  // A published category that no published technology uses is not offered on the public site (only non-empty categories are). Expected, but worth knowing.
+  for (const c of liveCats) {
+    if (techs.some((t) => isLive(t, snap) && s(t.live!.category) === c.key)) continue;
+    const working = techs.filter((t) => s(t.draft.category) === c.key).length;
+    out.push({ id: `category.empty:${c.key}`, code: "category.empty", group: "missing", severity: "recommended", record: null, scope: "site", visitorsAffected: false,
+      what: `The category "${c.label}" has no published technology.`,
+      why: `The public Technologies page and the homepage showroom only offer categories that contain at least one published technology, so "${c.label}" is not shown to visitors. Nothing is broken. ${working ? `${working} working ${working === 1 ? "copy uses" : "copies use"} it and would make it appear once published.` : "No working copy uses it either."}`,
+      fix: `Assign a technology to "${c.label}" and publish it, or leave it: an empty category stays hidden. It can be removed from Site settings only while no published technology uses it.`, href: `/admin/content/technology?f=category&v=${encodeURIComponent(c.key)}` });
   }
   return out;
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireStaffPage } from "@/lib/cms/auth";
 import { countsByType, recentEdits } from "@/lib/cms/items";
 import { loadHealth } from "@/lib/cms/health-load";
-import { SEVERITY_LABEL } from "@/lib/cms/health-types";
+import { GROUP_DESCRIPTION, SEVERITY_LABEL } from "@/lib/cms/health-types";
 import "../health.css";
 import { CONTENT_TYPES, TYPE_DEFS } from "@/lib/cms/schema";
 import { supabaseConfigured, supabaseAdmin, supabaseUser } from "@/lib/supabase/server";
@@ -62,10 +62,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <>
               <div className="hl-tiles" style={{ margin: "12px 0" }}>
                 {(["critical", "attention", "recommended", "unverified"] as const).map((sv) => <Link key={sv} className="hl-tile" data-s={sv} href={`/admin/health?severity=${sv}`}><strong>{health.report.totals[sv]}</strong><span>{SEVERITY_LABEL[sv]}</span></Link>)}
+                <Link className="hl-tile" data-s="visitors" data-visitors-total href="/admin/health?visitors=1"><strong>{health.report.totals.visitors}</strong><span>Affecting visitors now</span></Link>
               </div>
+              <p className="adm-help" data-dashboard-health-explain style={{ margin: "0 0 10px" }}>{health.report.totals.all} issue{health.report.totals.all === 1 ? "" : "s"} in total. <b>Affecting visitors now</b> counts the issues, in any of the queues below, that the public site shows at this moment; <Link href="/admin/health?visitors=1">open that list</Link>. The queues below are topics, so their counts do not add up to it.</p>
               <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 6 }}>
                 {health.report.groups.map((g) => (
-                  <li key={g.group} data-missing data-group={g.group}><Link href={`/admin/health?group=${g.group}`} style={{ textDecoration: "none" }}><b>{g.label}</b> <span className="adm-help">{g.total === 0 ? (g.healthy ? "Healthy" : "Unable to verify") : `${g.total} issue${g.total === 1 ? "" : "s"}${g.counts.critical ? `, ${g.counts.critical} critical` : ""}${g.counts.attention ? `, ${g.counts.attention} need attention` : ""}`}</span></Link></li>
+                  <li key={g.group} data-missing data-group={g.group}><Link href={`/admin/health?group=${g.group}`} style={{ textDecoration: "none" }} title={GROUP_DESCRIPTION[g.group]}><b>{g.label}</b> <span className="adm-help">{g.total === 0 ? (g.healthy ? "Healthy" : "Unable to verify") : `${g.total} issue${g.total === 1 ? "" : "s"}${g.counts.critical ? `, ${g.counts.critical} critical` : ""}${g.counts.attention ? `, ${g.counts.attention} need attention` : ""}`}{(() => { const v = health.report.issues.filter((i) => i.group === g.group && i.visitorsAffected === true).length; return v ? `, ${v} affecting visitors` : ""; })()}</span></Link></li>
                 ))}
               </ul>
               <p style={{ marginTop: 12 }}><Link className="adm-btn adm-btn-primary" href="/admin/health">Open Content health</Link> <Link className="adm-btn" href="/admin/health/relationships">Relationship repair</Link></p>

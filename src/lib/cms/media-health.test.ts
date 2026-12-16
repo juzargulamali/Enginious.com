@@ -100,3 +100,24 @@ test("list: search, filters and counts", async () => {
   assert.deepEqual(ids({ show: "no-alt" }), ["cut-b2"]); assert.deepEqual(ids({ show: "no-caption" }), ["cut-b2"]); // a PDF is never "missing a caption"
   assert.deepEqual(mediaCounts(rows, usage), { all: 3, kind: { scene: 2, document: 1 }, public: 2, private: 1, unused: 2, noAlt: 1, noCaption: 1 });
 });
+
+test("health: an image marked real that may be stock is a review note with its evidence labelled and an editor link, never a reclassification", () => {
+  const rows = [
+    { ...media({ id: "by-name", title: "Lobby" }), original_name: "shutterstock_123.jpg" },
+    { ...media({ id: "by-licence", title: "Wall" }), licence: "Unsplash License", original_name: "wall.jpg" },
+    { ...media({ id: "labelled", status: "stock" }), licence: "Unsplash License", original_name: "x-unsplash.jpg" },
+    { ...media({ id: "ours" }), licence: "Supplied by Enginious", original_name: "DSC_0042.jpg" },
+  ];
+  const before = JSON.stringify(rows);
+  const s = snap({ items: [item({ id: "p1", type: "project", title: "Wall", draft: { media: ["by-name", "by-licence", "labelled", "ours"] }, live: { media: ["by-name", "by-licence", "labelled", "ours"] } })], media: rows });
+  const iss = mediaIssues(s, []).filter((i) => i.code === "media.stock_as_real");
+  assert.deepEqual(iss.map((i) => [i.id, i.severity, i.group, i.href]), [
+    ["media.stock_as_real:site:by-name", "recommended", "media", "/admin/media/by-name#m-status"],
+    ["media.stock_as_real:site:by-licence", "recommended", "media", "/admin/media/by-licence#m-status"]]);
+  assert.match(iss[0].what, /"Lobby" is marked as a real photograph but may be a stock picture \(filename hint only\)/);
+  assert.match(iss[0].why, /Filename hint only: the uploaded file's name contains "shutterstock"/);
+  assert.match(iss[1].what, /\(from its licence, source or credit\)/);
+  assert.match(iss[1].why, /the licence names Unsplash/);
+  assert.match(iss[0].fix, /Nothing is changed automatically/);
+  assert.equal(JSON.stringify(rows), before, "the library rows are not modified");
+});

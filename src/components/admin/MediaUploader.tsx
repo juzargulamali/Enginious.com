@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { checkDuplicate } from "@/app/(admin)/admin/actions/media";
-import { formatBytes, MAX_IMAGE_BYTES, MAX_PDF_BYTES, SMALL_UPLOAD_BYTES } from "@/lib/upload";
+import { formatBytes, LEGACY_LIMITS, limitCaveat, MAX_IMAGE_PIXELS, SMALL_UPLOAD_BYTES, tooLargeMessage, uploadLimit, type BucketLimits } from "@/lib/upload";
 import { fileHash, TransferStatus, useMediaTransfer, type TransferResult } from "./MediaTransfer";
 
 const STATUS_HELP: Record<string, string> = {
@@ -15,7 +15,8 @@ const STATUS_HELP: Record<string, string> = {
   "fictional-portrait": "A generated or fictional person, not real. Labelled 'Preview'.",
 };
 
-export function MediaUploader() {
+/** `limits`: what storage accepts right now, read on the server. Without it the known earlier limit is used and said to be unconfirmed. */
+export function MediaUploader({ limits = LEGACY_LIMITS }: { limits?: BucketLimits }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -26,7 +27,9 @@ export function MediaUploader() {
   const [dups, setDups] = useState<{ id: string; title: string }[]>([]);
   const isDoc = kind === "document";
   const onDone = useCallback((r: TransferResult) => { setFile(null); form.current?.reset(); if (input.current) input.current.value = ""; router.push(`/admin/media/${r.id}`); router.refresh(); }, [router]);
-  const t = useMediaTransfer(onDone);
+  const t = useMediaTransfer(onDone, limits);
+  const imageLimit = uploadLimit(false, limits), pdfLimit = uploadLimit(true, limits);
+  const tooLarge = file && file.size > (isDoc ? pdfLimit : imageLimit) ? tooLargeMessage(file.size, isDoc, limits) : null;
 
   // Has this exact file been uploaded before? Asked with the file's fingerprint only; a warning, never a block.
   const choose = (f: File | null) => {
@@ -38,6 +41,7 @@ export function MediaUploader() {
     e.preventDefault();
     if (t.busy) return;
     if (!file) { setMsg("Choose a file first."); return; }
+    if (tooLarge) return; // already explained under the file field; nothing is sent
     const fields: Record<string, string> = {};
     for (const [k, v] of new FormData(e.currentTarget)) if (typeof v === "string") fields[k] = v;
     // Checked here as well as on the server, so a large file is not uploaded only to be refused for a missing description.
@@ -49,7 +53,8 @@ export function MediaUploader() {
   return (
     <section className="adm-card" aria-labelledby="up-h">
       <h2 id="up-h">Upload</h2>
-      <p className="adm-hint" style={{ margin: "6px 0 14px" }}>JPEG, PNG or WebP images up to {formatBytes(MAX_IMAGE_BYTES)} (about 2400 px wide is plenty) and PDF documents up to {formatBytes(MAX_PDF_BYTES)}. SVG and other formats are refused. Transparent backgrounds and animated WebP are kept as they are.</p>
+      <p className="adm-hint" style={{ margin: "6px 0 14px" }}><span data-testid="upload-limit" data-image-limit={imageLimit} data-pdf-limit={pdfLimit} data-confirmed={limits.confirmed ? "yes" : "no"}>JPEG, PNG or WebP images up to {formatBytes(imageLimit)} and {MAX_IMAGE_PIXELS / 1e6} megapixels (about 2400 px wide is plenty) and PDF documents up to {formatBytes(pdfLimit)}.</span> SVG and other formats are refused. Transparent backgrounds and animated WebP are kept as they are.</p>
+      {!limits.confirmed && <p className="adm-alert adm-alert-info" role="status" data-testid="limit-unconfirmed" style={{ marginBottom: 14 }}>{limitCaveat(limits)}</p>}
       <form ref={form} className="adm-form" onSubmit={submit} noValidate>
         <div className="adm-grid-2">
           <div className="adm-field"><label htmlFor="up-file">File<span className="req">*</span></label><input ref={input} id="up-file" type="file" accept={isDoc ? "application/pdf" : "image/jpeg,image/png,image/webp"} disabled={t.busy} onChange={(e) => choose(e.target.files?.[0] ?? null)} />{file && <p className="adm-help">{file.name} · {formatBytes(file.size)}{file.size > SMALL_UPLOAD_BYTES ? " · large file: it is sent straight to storage, which can take a minute on a slow connection" : ""}</p>}</div>
@@ -70,6 +75,7 @@ export function MediaUploader() {
           </div>
         )}
         <div className="adm-actions"><button className="adm-btn adm-btn-primary" type="submit" disabled={t.busy || !file}>{t.busy ? "Uploading..." : "Upload"}</button></div>
+        {tooLarge && <p className="adm-alert adm-alert-error" role="alert" data-testid="too-large">{tooLarge} Nothing was uploaded.</p>}
         {msg && <p className="adm-alert adm-alert-error" role="alert">{msg}</p>}
         <TransferStatus state={t.state} onCancel={t.cancel} onRetry={t.retry} />
       </form>

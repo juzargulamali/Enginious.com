@@ -5,6 +5,7 @@ import { requireStaffPage } from "@/lib/cms/auth";
 import { supabaseUser } from "@/lib/supabase/server";
 import { publicUrl, variantUrl } from "@/lib/media";
 import { loadUsageItems, type MediaRow } from "@/lib/cms/media-list";
+import { mediaLimits } from "@/lib/cms/media-limits";
 import { KIND_LABEL, mediaUsage, usesOf, type MediaUse } from "@/lib/cms/media-usage";
 import { TYPE_DEFS, typeDef } from "@/lib/cms/schema";
 import { MediaEditor } from "@/components/admin/MediaEditor";
@@ -23,7 +24,7 @@ export default async function MediaDetail({ params }: { params: Promise<{ id: st
 
   // Where it is used: the schema-aware index (record, field, live or draft). The database's own reference check is asked as well
   // and anything only it knows about is added, so the list always agrees with what blocks a delete.
-  const [index, refs] = await Promise.all([loadUsageItems(), sb.rpc("cms_media_references", { p_id: id })]);
+  const [index, refs, limits] = await Promise.all([loadUsageItems(), sb.rpc("cms_media_references", { p_id: id }), mediaLimits(sb)]);
   const uses: MediaUse[] = [...usesOf(mediaUsage(index.items, TYPE_DEFS, [id]), id)];
   for (const r of (refs.data ?? []) as { item_id: string; type: string; slug: string; title: string; in_published: boolean }[]) {
     if (!uses.some((u) => u.itemId === r.item_id)) uses.push({ itemId: r.item_id, type: r.type, typeLabel: typeDef(r.type)?.label ?? r.type, title: r.title, slug: r.slug, status: "", field: "", fieldLabel: "Field not identified", where: r.in_published ? "live" : "draft" });
@@ -51,7 +52,7 @@ export default async function MediaDetail({ params }: { params: Promise<{ id: st
   return (
     <>
       <div className="adm-head"><div><p className="adm-crumbs"><Link href="/admin">Dashboard</Link> / <Link href="/admin/media">Media library</Link> / {m.title || m.id}</p><h1>{m.title || m.alt || m.id}</h1><p className="adm-mono adm-help">{m.id} · {KIND_LABEL[m.kind] ?? m.kind} · {m.visibility === "private" ? "Private" : "Public"}</p></div></div>
-      <MediaEditor media={m} preview={preview} docUrl={docUrl} uses={uses} usageKnown={index.complete} duplicates={[...dup.values()].slice(0, 5)} />
+      <MediaEditor media={m} preview={preview} docUrl={docUrl} uses={uses} usageKnown={index.complete} duplicates={[...dup.values()].slice(0, 5)} limits={limits} />
     </>
   );
 }

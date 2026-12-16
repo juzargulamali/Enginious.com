@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { formatBytes, hasBlockedExtension, MAX_IMAGE_BYTES, MAX_PDF_BYTES, SMALL_UPLOAD_BYTES, sniffType, tooLargeMessage, type SniffedType } from "@/lib/upload";
+import { formatBytes, hasBlockedExtension, LEGACY_LIMITS, MAX_IMAGE_BYTES, SMALL_UPLOAD_BYTES, sniffType, storageRefusal, tooLargeMessage, uploadLimit, type BucketLimits, type SniffedType } from "@/lib/upload";
 
 // One upload, from the browser's side: check the file, send it with progress, let the editor cancel or try again, and explain
 // failures in plain words. Small files go through the app; larger ones go straight to private storage (a one-time address from
@@ -32,14 +32,18 @@ export async function fileHash(file: Blob): Promise<string | null> {
   } catch { return null; }
 }
 
-/** Check a chosen file before anything is sent. Returns a message when it cannot be uploaded as it is. */
-export async function precheck(file: File, wantDocument: boolean): Promise<{ type: SniffedType } | { error: string }> {
+/**
+ * Check a chosen file before anything is sent. Returns a message when it cannot be uploaded as it is.
+ * `limits` is what the whole route to storage accepts right now (read by the page on the server); without it the known earlier
+ * limit applies, never the app's larger ceiling.
+ */
+export async function precheck(file: File, wantDocument: boolean, limits: BucketLimits = LEGACY_LIMITS): Promise<{ type: SniffedType } | { error: string }> {
   if (file.size === 0) return { error: "That file is empty." };
   const type = await fileSignature(file);
   if (hasBlockedExtension(file.name) || !type) return { error: "This file type is not allowed. Only JPEG, PNG and WebP images and PDF documents are accepted (checked by the file's content, not its name). SVG and other formats are refused." };
   if (wantDocument && type !== "application/pdf") return { error: "This is an image, not a PDF. Choose a PDF, or change \"What is it?\" to an image." };
   if (!wantDocument && type === "application/pdf") return { error: "This is a PDF, not an image. Choose a JPEG, PNG or WebP image, or change \"What is it?\" to Document." };
-  if (file.size > (wantDocument ? MAX_PDF_BYTES : MAX_IMAGE_BYTES)) return { error: tooLargeMessage(file.size, wantDocument, { private: Infinity, documents: Infinity, raised: true }) };
+  if (file.size > uploadLimit(wantDocument, limits)) return { error: tooLargeMessage(file.size, wantDocument, limits) };
   return { type };
 }
 
@@ -54,7 +58,7 @@ function send(hold: { xhr: XMLHttpRequest | null }, method: string, url: string,
     if (onSent) xhr.upload.onload = () => onSent(); // every byte has left the browser: from here the server is working and cancelling can no longer stop it
     xhr.onload = () => { let j: unknown = null; try { j = JSON.parse(xhr.responseText); } catch { /* not JSON */ } resolve({ status: xhr.status, body: j && typeof j === "object" ? (j as Record<string, unknown>) : {} }); };
     xhr.onerror = () => reject(new Refusal("The connection dropped before the upload finished. Nothing was saved. Check your connection and try again.", true));
-    xhr.ontimeout = () => reject(new Refusal("The server took too long to answer. Nothing was saved. Try again; if it keeps happening, export a smaller file.", true));
+    xhr.ontimeout = () => reject(new Refusal("The server took too long to answer, so it is not known whether the file was saved. Look in the media library before you try again; if it keeps happening, export a smaller file.", true));
     xhr.onabort = () => reject(new Aborted());
     xhr.send(body);
   });
@@ -63,11 +67,12 @@ function send(hold: { xhr: XMLHttpRequest | null }, method: string, url: string,
 function refusal(r: Reply, fallback: string): Refusal {
   const said = typeof r.body.error === "string" ? r.body.error : "";
   if (r.status === 401) return new Refusal(said || "Your session has expired. Sign in again in another tab, then press Try again.", true);
-  if (r.status === 413 && !said) return new Refusal("The file is too large for the server to accept.", false);
+  if (r.status === 413 && !said) return new Refusal("The file is too large for the server to accept. Nothing was saved.", false);
+  if (r.status === 504 || r.status === 408) return new Refusal("The server ran out of time while processing the file, so it is not known whether it was saved. Look in the media library before you try again; if it keeps happening, export a smaller file.", true);
   return new Refusal(said || fallback, r.status >= 500 || r.status === 409 || r.status === 0);
 }
 
-export function useMediaTransfer(onDone: (r: TransferResult) => void) {
+export function useMediaTransfer(onDone: (r: TransferResult) => void, limits: BucketLimits = LEGACY_LIMITS) {
   const [state, setState] = useState<TransferState>(IDLE);
   const hold = useRef<{ xhr: XMLHttpRequest | null }>({ xhr: null });
   const incoming = useRef<string | null>(null);
@@ -79,7 +84,7 @@ export function useMediaTransfer(onDone: (r: TransferResult) => void) {
     last.current = { file, fields: { ...fields, __doc: wantDocument ? "1" : "" } };
     setState({ phase: "checking", sent: 0, total: file.size });
     try {
-      const pre = await precheck(file, wantDocument);
+      const pre = await precheck(file, wantDocument, limits);
       if ("error" in pre) throw new Refusal(pre.error, false);
       let reply: Reply;
       if (file.size <= SMALL_UPLOAD_BYTES) {
@@ -95,14 +100,17 @@ export function useMediaTransfer(onDone: (r: TransferResult) => void) {
         const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
         const put = await send(hold.current, "PUT", sign.body.url, file, { "Content-Type": pre.type, "x-upsert": "false", ...(anon ? { apikey: anon } : {}) }, (sent) => setState((s) => (s.phase === "uploading" ? { ...s, sent: Math.min(sent, file.size) } : s)));
         if (put.status < 200 || put.status >= 300) {
-          const limit = typeof sign.body.limit === "number" ? ` (the limit is ${formatBytes(sign.body.limit)})` : "";
-          throw new Refusal(put.status === 413 ? `Storage refused the file because it is too large${limit}.` : put.status === 415 ? "Storage refused this type of file." : put.status === 403 || put.status === 401 ? "Storage refused the upload: the upload address has expired or you no longer have permission. Try again." : `Storage did not accept the file (error ${put.status}). Try again in a moment.`, put.status !== 413 && put.status !== 415);
+          // Nothing reached the library: the waiting file (if any) is thrown away below, and no row was written.
+          const why = storageRefusal(put.status, put.body, typeof sign.body.limit === "number" ? sign.body.limit : uploadLimit(wantDocument, limits));
+          throw new Refusal(why.message, why.canRetry);
         }
         setState({ phase: "processing", sent: file.size, total: file.size });
         reply = await send(hold.current, "POST", "/api/admin/media/ingest", JSON.stringify({ ...fields, path: sign.body.path, name: file.name }), { "Content-Type": "application/json" }, undefined, 120_000);
-        incoming.current = null; // the server removes the waiting file whatever the outcome
+        // The server removes the waiting file whatever the outcome. If its answer is not a success (or never arrived), the catch
+        // below asks for the removal once more, so a request that never reached the server leaves nothing waiting in storage.
       }
-      if ((reply.status !== 200 && reply.status !== 201) || typeof reply.body.id !== "string") throw refusal(reply, reply.status === 413 ? "That file is too large." : "The upload failed. Nothing was saved. Please try again.");
+      if ((reply.status !== 200 && reply.status !== 201) || typeof reply.body.id !== "string") throw refusal(reply, reply.status === 413 ? "That file is too large. Nothing was saved." : "The upload failed. Nothing was saved. Please try again.");
+      incoming.current = null;
       setState({ phase: "done", sent: file.size, total: file.size });
       onDone({ id: reply.body.id, replaced: reply.body.replaced === true, duplicates: Array.isArray(reply.body.duplicates) ? (reply.body.duplicates as TransferResult["duplicates"]) : [] });
     } catch (e) {
@@ -110,7 +118,7 @@ export function useMediaTransfer(onDone: (r: TransferResult) => void) {
       if (e instanceof Aborted) setState({ phase: "cancelled", sent: 0, total: file.size });
       else setState((s) => ({ phase: "error", sent: s.sent, total: file.size, error: e instanceof Refusal ? e.message : "Something unexpected went wrong in the browser. Nothing was saved. Please try again.", canRetry: e instanceof Refusal ? e.canRetry : true }));
     } finally { hold.current.xhr = null; }
-  }, [onDone]);
+  }, [onDone, limits]);
 
   const cancel = useCallback(() => { hold.current.xhr?.abort(); }, []);
   const retry = useCallback(() => { const l = last.current; if (l) { const { __doc, ...fields } = l.fields; void start(l.file, fields, __doc === "1"); } }, [start]);

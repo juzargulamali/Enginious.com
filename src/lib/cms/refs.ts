@@ -152,23 +152,83 @@ export function showCurrentSlugs(type: ContentType, data: Data, byId: ReadonlyMa
   }
   return changed ? withIds(next, ids) : data;
 }
+// ---------------------------------------------------------------------------------------------- who has held a slug (evidence)
 /**
- * On save: keep a supplied id only if that record exists with the right type; give every other link the id of the record that holds
- * its slug now. A slug nobody holds stays unbound (legacy), so saving an old record never loses or invents a link.
+ * What is known about the past of link slugs. `owners` maps `${type}/${slug}` to every record id known to have held that slug
+ * (a deleted record appears as an id that no longer exists, or as `deleted:<n>` when only the deletion was recorded).
+ * `complete` is false when that history could not be read: then nothing may be assumed about a slug.
  */
-export function bindRefIds(type: ContentType, data: Data, known: readonly TargetLite[]): Data {
+export interface SlugEvidence { owners: ReadonlyMap<string, ReadonlySet<string>>; redirects: ReadonlyMap<string, string[]>; complete: boolean }
+export function slugEvidence(history: readonly { item_id: string; type: string; slug: string }[], redirects: readonly RedirectLike[], complete: boolean): SlugEvidence {
+  const owners = new Map<string, Set<string>>();
+  for (const h of history) { const k = `${h.type}/${h.slug}`; const set = owners.get(k) ?? new Set<string>(); set.add(h.item_id.toLowerCase()); owners.set(k, set); }
+  return { owners, redirects: redirectIndex(redirects), complete };
+}
+/**
+ * May a link that is stored as slug text only be taken to mean the record that holds the slug today?
+ * "clear": nothing else has ever held it and its address was never redirected. "reused": another record (possibly deleted since)
+ * held it, or its old address redirects somewhere, so the text alone cannot say which record was meant. "unknown": history unread.
+ */
+export function slugStanding(ev: SlugEvidence | undefined, target: ContentType, slug: string, holderId: string): "clear" | "reused" | "unknown" {
+  if (!ev || !ev.complete) return "unknown";
+  const holder = holderId.toLowerCase();
+  for (const id of ev.owners.get(`${target}/${slug}`) ?? []) if (id !== holder) return "reused";
+  if (followRedirect(ev.redirects, target, slug).kind !== "none") return "reused";
+  return "clear";
+}
+
+/**
+ * On save. The identity of a link is never taken from whoever holds its slug today unless that is certain:
+ *  - a link that was already stored keeps the identity it had, even when that record can no longer be found (deleted): it stays
+ *    tied to it until an editor removes the link or chooses another record;
+ *  - a link the editor chose in this session arrives with the id of the record that was picked (`data.ref_ids`) and keeps it;
+ *  - a link with no identity (old data, imports) is tied to the current holder of its slug only when `standing` says the slug has
+ *    never belonged to anything else. Otherwise it stays as text and Content Health asks a person to decide.
+ * `prev` is the working copy as stored before this save; `standing` defaults to "unknown" (bind nothing that was not chosen).
+ */
+export function bindRefIds(type: ContentType, data: Data, known: readonly TargetLite[], prev?: Data | null, ev?: SlugEvidence): Data {
   const byId = new Map(known.map((t) => [t.id.toLowerCase(), t]));
   const bySlug = new Map(known.map((t) => [`${t.type}/${t.slug}`, t]));
-  const have = refIdsOf(data);
+  const have = refIdsOf(data), before = refIdsOf(prev);
   const out: RefIds = {};
   for (const f of refFieldsOf(type)) {
+    const was = new Set(storedSlugs(prev, f.key));
     for (const slug of storedSlugs(data, f.key)) {
       const supplied = have[f.key]?.[slug];
-      const keep = supplied && byId.get(supplied)?.type === f.target ? supplied : bySlug.get(`${f.target}/${slug}`)?.id.toLowerCase();
+      const chosen = supplied ? byId.get(supplied) : undefined;
+      const prevId = was.has(slug) ? before[f.key]?.[slug] : undefined;
+      let keep: string | undefined;
+      if (prevId) {
+        // Stored identity wins. It changes only when the editor picked a real record of the right type that holds this slug now.
+        keep = supplied && supplied !== prevId && chosen?.type === f.target && chosen.slug === slug ? supplied : prevId;
+      } else if (supplied) {
+        // Chosen in the editor, or carried by a restored version: keep it as sent (an id that matches nothing shows nothing publicly).
+        keep = supplied;
+      } else {
+        const holder = bySlug.get(`${f.target}/${slug}`);
+        if (holder && slugStanding(ev, f.target, slug, holder.id) === "clear") keep = holder.id.toLowerCase();
+      }
       if (keep) (out[f.key] ??= {})[slug] = keep;
     }
   }
   return withIds(data, out);
+}
+/**
+ * In the editor (browser): after a link field changes, keep the identities of the links that stayed, drop those of removed links and
+ * give each newly chosen link the id of the record that was picked. `options` are the records the picker offered.
+ */
+export function pickRefIds(data: Data, key: string, before: unknown, after: unknown, options: readonly { id?: string; slug: string }[]): Data {
+  const list = (v: unknown) => storedSlugs({ v } as Data, "v");
+  const was = new Set(list(before));
+  const ids = refIdsOf(data);
+  const old = ids[key] ?? {}, map: Record<string, string> = {};
+  for (const slug of list(after)) {
+    if (was.has(slug)) { if (old[slug]) map[slug] = old[slug]; continue; }
+    const id = options.find((o) => o.slug === slug)?.id;
+    if (id && UUID_RE.test(id)) map[slug] = id.toLowerCase();
+  }
+  ids[key] = map;
+  return withIds(data, ids);
 }
 /** What saveDraft has to look up to bind: the slugs per target type and the ids already supplied. */
 export function bindLookups(type: ContentType, data: Data): { slugs: string[]; ids: string[] } {
@@ -275,13 +335,21 @@ export function auditRefs(input: AuditInput): RefFinding[] {
         : { ...base, cls: "missing", evidence: [`No built-in ${TYPE_DEFS[f.target].label.toLowerCase()} has the slug "${stored}".`], visitorsAffected: liveCopy };
     }
     const owner = bySlug.get(`${f.target}/${stored}`);
-    const past = [...(history.get(`${f.target}/${stored}`) ?? [])].filter((id) => id !== owner?.id.toLowerCase()).map((id) => byId.get(id)).filter((x): x is AuditItem => !!x && x.type === f.target);
+    const pastIds = [...(history.get(`${f.target}/${stored}`) ?? [])].filter((id) => id !== owner?.id.toLowerCase());
+    const past = pastIds.map((id) => byId.get(id)).filter((x): x is AuditItem => !!x && x.type === f.target);
+    /** Past holders of this slug that no longer exist (deleted records). */
+    const gone = pastIds.filter((id) => !byId.has(id)).length;
     const follow = followRedirect(index, f.target, stored);
     if (owner) {
       // Slug reuse: the slug belongs to one record now but used to belong to another. Without an id nobody can say which was meant.
       const viaRedirect = follow.kind === "ok" ? bySlug.get(`${f.target}/${follow.slug}`) : undefined;
       const others = [...past, ...(viaRedirect && viaRedirect.id !== owner.id && !past.includes(viaRedirect) ? [viaRedirect] : [])];
-      if (others.length) return { ...base, cls: "ambiguous", candidates: [lite(owner), ...others.map(lite)], evidence: [`The slug "${stored}" belongs to "${owner.title}" now, but it used to belong to ${others.map((o) => `"${o.title}"`).join(" and ")}. This link has no stable identity, so it is not certain which record was meant.`], visitorsAffected: liveCopy && isPublic(owner) };
+      if (others.length || gone) {
+        const who = [...others.map((o) => `"${o.title}"`), ...(gone ? [gone === 1 ? "a record that has since been deleted" : `${gone} records that have since been deleted`] : [])].join(" and ");
+        return { ...base, cls: "ambiguous", candidates: [lite(owner), ...others.map(lite)], evidence: [`The slug "${stored}" belongs to "${owner.title}" now, but it used to belong to ${who}. This link has no stable identity, so it is not certain which record was meant.`, ...(liveCopy && isPublic(owner) ? [`Until someone decides, the public site shows "${owner.title}" for this link.`] : [])], visitorsAffected: liveCopy && isPublic(owner) };
+      }
+      if (follow.kind !== "none") return { ...base, cls: "ambiguous", candidates: [lite(owner)], evidence: [`The slug "${stored}" belongs to "${owner.title}" now, but a redirect also starts at ${PATH_PREFIX[f.target]}${stored}, which means that address used to be something else. This link has no stable identity, so it is not certain which record was meant.`], visitorsAffected: liveCopy && isPublic(owner) };
+      if (!input.complete.history) return { ...settle(owner, `Matches the current slug of "${owner.title}".`), cls: "unverified", evidence: [`Matches the current slug of "${owner.title}", but the version history could not be read, so it is not confirmed that this slug never belonged to another record.`], visitorsAffected: false };
       return settle(owner, `Matches the current slug of "${owner.title}".`);
     }
     if (follow.kind === "ok") {
@@ -295,6 +363,8 @@ export function auditRefs(input: AuditInput): RefFinding[] {
     else if (follow.kind === "conflict") base.evidence.push(`More than one redirect starts at ${PATH_PREFIX[f.target]}${stored}, so they prove nothing.`);
     else if (follow.kind === "outside") base.evidence.push(`The redirect from ${PATH_PREFIX[f.target]}${stored} leads to ${follow.target}, which is not a ${TYPE_DEFS[f.target].label.toLowerCase()}.`);
     if (!input.complete.redirects) base.evidence.push("The redirect list could not be read in full.");
+    if (gone && past.length) return { ...base, cls: "ambiguous", candidates: past.map(lite), evidence: [...base.evidence, `Version history shows the slug "${stored}" belonged to ${past.map((o) => `"${o.title}"`).join(", ")} and also to a record that has since been deleted.`], visitorsAffected: liveCopy };
+    if (gone) return { ...base, cls: "missing", evidence: [...base.evidence, `The slug "${stored}" belonged to a record that has since been deleted. No current ${TYPE_DEFS[f.target].label.toLowerCase()} is known to replace it.`], hints: hintsFor(stored, (byType.get(f.target) ?? []).filter((t) => t.status !== "archived")), visitorsAffected: liveCopy };
     if (past.length === 1) {
       const t = past[0];
       const how = `Version history shows the slug "${stored}" belonged to "${t.title}" (and to no other ${TYPE_DEFS[f.target].label.toLowerCase()}) before it was renamed to "${t.slug}".`;
@@ -333,6 +403,24 @@ export function auditRefs(input: AuditInput): RefFinding[] {
 }
 
 // ----------------------------------------------------------------------------------------------------------------- repair
+/**
+ * What a reviewer saw when they decided on a finding: the classification, the proposed record and the candidates. A dismissed
+ * proposal stays dismissed only while this is unchanged; when the evidence changes it comes back for another look.
+ */
+export const findingSignature = (f: Pick<RefFinding, "cls" | "proposal" | "candidates" | "boundId">): string =>
+  [f.cls, f.proposal?.target.id ?? "", f.proposal?.basis ?? "", f.candidates.map((c) => c.id).sort().join(","), f.boundId ?? ""].join("|");
+export interface RepairDecisionRow { id: number; action: string; detail: { key?: string; sig?: string } | null }
+/** Latest decision per finding from the audit rows (newest first or not: the highest id wins). key -> signature it was dismissed with. */
+export function dismissedMap(rows: readonly RepairDecisionRow[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const r of [...rows].sort((a, b) => a.id - b.id)) {
+    const key = r.detail?.key;
+    if (!key) continue;
+    if (r.action === "content.repair_dismiss") out.set(key, r.detail?.sig ?? ""); else if (r.action === "content.repair_reconsider") out.delete(key);
+  }
+  return out;
+}
+
 export type RepairChoice = { field: string; stored: string } & ({ action: "replace"; target: { id: string; slug: string } } | { action: "remove" });
 /**
  * Apply reviewed corrections to one record's working copy. Order is kept, unrelated fields and links are untouched, and a replacement
@@ -367,26 +455,33 @@ export function applyRepairs(type: ContentType, data: Data, choices: readonly Re
 }
 
 // ------------------------------------------------------------------------------------------------------- publish safeguard
+export interface RefProblem { field: string; label: string; stored: string; why: "missing" | "reused" }
 /**
- * Links this publish would newly put live that point at nothing: no record of the target type has that id or slug, and no redirect
- * resolves. Links that are already live in the same field are not judged here (existing problems are reported by Content Health
- * with a repair path, and must not block unrelated edits). An unpublished or archived target is allowed: it is simply hidden.
+ * Links this publish would put live that are new or CHANGED and cannot be trusted:
+ *  - "missing": no record of the target type has that id (bound), or that slug / a redirect from it (unbound);
+ *  - "reused": an unbound link whose slug has belonged to another record, so the text alone does not say which was meant.
+ * A link is exempt only when the live version holds the SAME link: same stored text and the same identity (or both none). The same
+ * text tied to a different record is a different link and is judged. Existing unchanged problems stay (Content Health reports them
+ * with a repair path) and never block unrelated edits. An unpublished or archived target is allowed: it is simply hidden.
  */
-export function newInvalidRefs(type: ContentType, draft: Data, live: Data | null, known: readonly TargetLite[], redirects: readonly RedirectLike[], unmanaged: ReadonlySet<ContentType> = new Set()): { field: string; label: string; stored: string }[] {
+export function newInvalidRefs(type: ContentType, draft: Data, live: Data | null, known: readonly TargetLite[], redirects: readonly RedirectLike[], unmanaged: ReadonlySet<ContentType> = new Set(), ev?: SlugEvidence): RefProblem[] {
   const byId = new Map(known.map((t) => [t.id.toLowerCase(), t]));
-  const slugs = new Set(known.map((t) => `${t.type}/${t.slug}`));
+  const bySlug = new Map(known.map((t) => [`${t.type}/${t.slug}`, t]));
   const index = redirectIndex(redirects);
-  const ids = refIdsOf(draft);
-  const out: { field: string; label: string; stored: string }[] = [];
+  const ids = refIdsOf(draft), liveIds = refIdsOf(live);
+  const out: RefProblem[] = [];
   for (const f of refFieldsOf(type)) {
     if (unmanaged.has(f.target)) continue;
     const already = new Set(storedSlugs(live, f.key));
     for (const stored of storedSlugs(draft, f.key)) {
-      if (already.has(stored)) continue;
       const id = ids[f.key]?.[stored];
-      if (id ? byId.get(id)?.type === f.target : slugs.has(`${f.target}/${stored}`)) continue;
-      if (!id) { const fo = followRedirect(index, f.target, stored); if (fo.kind === "ok" && slugs.has(`${f.target}/${fo.slug}`)) continue; }
-      out.push({ field: f.key, label: f.label, stored });
+      if (already.has(stored) && (liveIds[f.key]?.[stored] ?? "") === (id ?? "")) continue;
+      if (id) { if (byId.get(id)?.type !== f.target) out.push({ field: f.key, label: f.label, stored, why: "missing" }); continue; }
+      const holder = bySlug.get(`${f.target}/${stored}`);
+      if (holder) { if (ev && slugStanding(ev, f.target, stored, holder.id) === "reused") out.push({ field: f.key, label: f.label, stored, why: "reused" }); continue; }
+      const fo = followRedirect(index, f.target, stored);
+      if (fo.kind === "ok" && bySlug.has(`${f.target}/${fo.slug}`)) continue;
+      out.push({ field: f.key, label: f.label, stored, why: "missing" });
     }
   }
   return out;

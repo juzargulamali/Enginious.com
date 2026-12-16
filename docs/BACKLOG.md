@@ -27,14 +27,14 @@
 - [x] Media Manager: search and filters, usage and unused, replace keeping the id, delete/replace warnings, focal and crop previews, duplicate warning, upload progress, direct-to-storage uploads up to 25 MB (bucket limit needs `20261217010000_media_phase2.sql`), on-demand video link check.
 - [x] Search readiness: structured data from verified fields, short answers, search preview in the editor, AI-search and AI-training crawler switches, `/llms.txt` (off until indexing is on).
 - [x] Enginious OS boundary documented (`docs/architecture.md`); nothing built.
+- [x] Final correction pass: identity kept for unresolved links, history-checked binding on save, identity-based publish exemption (app and SQL), history fallback for reused slugs, deleted owners kept in history; repair screen scopes, counts, scoped accept, remembered dismissals, revalidation; category counts and wording; effective upload limit; showroom positioning; stock review note; regional short answers on pages; video structured data; crawler tokens checked; deployment sequence and read-only preflight.
 - [ ] **Owner approval, then apply the two Phase 2 migrations to the hosted database** (order, checks and rollback in `docs/cms-setup.md` section 12). Afterwards run "Bind link identities" once on Content Health.
 - [ ] On the hosted preview: read the real Content Health report, work through the repair queue, publish the corrected records (owner decision per record).
 - [ ] Verify on hosted Supabase: signed direct upload and Storage CORS for files over 4 MB; the publish guards with real data.
-- [ ] Store "reject" decisions for repair proposals so a rejected proposal stays hidden.
 - [ ] Intercept Back/Forward with unsaved edits (tab close and in-app links are covered).
-- [ ] Showroom focal point: `Photo` inline `object-position` overrides the showroom CSS.
-- [ ] Video structured data needs an upload-date field; region short answer is not rendered on the page; `/work/whx` experience tabs render only the selected tab in the HTML.
-- [ ] Re-verify the crawler tokens in `lib/seo/robots.ts` against each vendor's documentation before indexing is enabled.
+- [ ] `/work/whx` experience tabs render only the selected tab in the HTML. Region hero videos have no date field, so they emit no video structured data.
+- [ ] Before indexing is enabled: open the vendor pages for the crawler tokens that were confirmed only through search summaries, and decide on CCBot and Bytespider (unverified list in `lib/seo/robots.ts`).
+- [ ] A slug-only link that is already live and whose slug was reused still resolves by slug publicly until decided (reported as ambiguous). Consider hiding such links publicly once the backfill has run and the queue is empty.
 - [ ] Check Back/Forward between anchors, and the CMS, on real Safari and Firefox and on real phones (only emulated Chromium was run).
 - [ ] Remove the unused `lib/content/links.ts` once nothing refers to it.
 ### Phase 3: approved content

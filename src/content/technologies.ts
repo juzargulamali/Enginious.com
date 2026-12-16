@@ -40,6 +40,41 @@ export function effectiveTechCategories(settingsFromCms: boolean, publishedSiteD
   return resolveTechCategories(d.technology_categories);
 }
 
+/** How many technologies sit in each category: on the public site (published copies) and in the CMS (working copies). */
+export interface TechCategoryCount { key: string; label: string; inLive: boolean; inWork: boolean; published: number; working: number }
+export interface TechCategoryCounts {
+  /** Published categories first (public order), then categories that exist only in the working copy of Site settings, then keys in use that are in neither list. */
+  rows: TechCategoryCount[];
+  /** Records with no category at all. */
+  none: { published: number; working: number };
+  /** Published records whose live category is fine (in the published list) while their working copy has none or one that is in neither list. */
+  uncategorisedDraftOfLive: number;
+  /** Published records whose LIVE category is empty or not in the published list (visitors are affected). */
+  liveInvalid: number;
+}
+/**
+ * Pure count. `liveCategory` is the category of the published copy, or null when the record is not on the public site;
+ * `draftCategory` is the working copy's. Archived records must be left out by the caller. Nothing is guessed or reassigned here.
+ */
+export function techCategoryCounts(liveCats: readonly TechCategoryDef[], workCats: readonly TechCategoryDef[], techs: readonly { draftCategory: unknown; liveCategory: unknown | null }[]): TechCategoryCounts {
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const rows: TechCategoryCount[] = liveCats.map((c) => ({ key: c.key, label: c.label, inLive: true, inWork: workCats.some((w) => w.key === c.key), published: 0, working: 0 }));
+  for (const w of workCats) if (!rows.some((r) => r.key === w.key)) rows.push({ key: w.key, label: w.label, inLive: false, inWork: true, published: 0, working: 0 });
+  const row = (key: string) => { let r = rows.find((x) => x.key === key); if (!r) { r = { key, label: key, inLive: false, inWork: false, published: 0, working: 0 }; rows.push(r); } return r; };
+  const none = { published: 0, working: 0 };
+  let uncategorisedDraftOfLive = 0, liveInvalid = 0;
+  for (const t of techs) {
+    const d = str(t.draftCategory), isLive = t.liveCategory !== null, l = str(t.liveCategory);
+    if (d) row(d).working++; else none.working++;
+    if (!isLive) continue;
+    if (l) row(l).published++; else none.published++;
+    const liveOk = !!l && liveCats.some((c) => c.key === l);
+    if (!liveOk) liveInvalid++;
+    else if (!d || (!liveCats.some((c) => c.key === d) && !workCats.some((c) => c.key === d))) uncategorisedDraftOfLive++;
+  }
+  return { rows, none, uncategorisedDraftOfLive, liveInvalid };
+}
+
 export interface Technology {
   slug: string;
   name: string;

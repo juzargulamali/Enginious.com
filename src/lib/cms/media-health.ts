@@ -2,6 +2,7 @@
 // A check whose source could not be read completely reports "unverified" instead of guessing.
 import { editorHref, isLive, recordRef, type HealthIssue, type HealthItem, type HealthMedia, type HealthSnapshot } from "./health-types.ts";
 import { mediaUsage, type MediaUse } from "./media-usage.ts";
+import { stockReview, type StockInput } from "./media-stock.ts";
 import { TYPE_DEFS } from "./schema.ts";
 import { IMAGES } from "../../content/images.ts";
 
@@ -16,6 +17,8 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
  *  - a media id that no longer exists (live: needs attention; working copy only: recommended)
  *  - an image used live with no alt text (a missing caption is not a problem)
  *  - unused files: ONE site-wide note with the count, never one per file
+ *  - an image marked "real" whose own details (or, more weakly, file name) point at a stock library: a review note per file,
+ *    saying which kind of evidence it is. The status is never changed automatically.
  * `builtin` is the set of ids of the images that ship with the site; they are not library rows and are never "missing".
  */
 export function mediaIssues(snap: HealthSnapshot, builtin: Iterable<string> = Object.keys(IMAGES)): HealthIssue[] {
@@ -64,6 +67,18 @@ export function mediaIssues(snap: HealthSnapshot, builtin: Iterable<string> = Ob
       what: `The picture ${nameOf(m)} is on the live site without alt text (used by "${it.title}").`,
       why: "People who use a screen reader, and search engines, cannot tell what the picture shows.",
       fix: "Open the file in the media library and describe what the picture shows.", href: `/admin/media/${id}` });
+  }
+
+  // The library rows are read whole (`select *`), so the licence, source, credit and original file name are there at run time
+  // even though the shared snapshot type lists only what the other checks use.
+  for (const m of snap.media as (HealthMedia & StockInput)[]) {
+    const r = stockReview(m);
+    if (!r) continue;
+    const live = (usage.get(m.id) ?? []).some((u) => { const it = itemsById.get(u.itemId); return !!it && liveUse(u, it); });
+    out.push({ id: `media.stock_as_real:site:${m.id}`, code: "media.stock_as_real", group: "media", severity: "recommended", record: null, scope: "site", visitorsAffected: null,
+      what: `${nameOf(m)} is marked as a real photograph but may be a stock picture (${r.filenameOnly ? "filename hint only" : "from its licence, source or credit"}).`,
+      why: `${r.summary} Stock pictures carry an "Illustrative image" label on the public site; a picture marked real carries none${live ? ", and this one is on the live site" : ""}.`,
+      fix: "Open the file and check where it came from. If it is stock, change its status to stock; if it really is your own photograph, leave it as it is. Nothing is changed automatically.", href: `/admin/media/${m.id}#m-status` });
   }
 
   if (itemsSure && mediaSure) {

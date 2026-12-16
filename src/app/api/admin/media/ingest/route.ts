@@ -3,7 +3,7 @@ import { failure, guard, json, mediaLimits, readFields, storeUpload, StoreError 
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 60; // a 25 MB photograph takes a few seconds to download and re-encode
+export const maxDuration = 60; // the largest accepted photograph (lib/upload.ts) takes a few seconds to download and re-encode
 
 /**
  * Step 2 of a large upload: the file is already in private storage under `incoming/` (see ../sign). Fetch it server-side as the

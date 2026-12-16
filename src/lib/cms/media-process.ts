@@ -1,12 +1,12 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
-import { EXTENSION, SMALL_UPLOAD_BYTES, sniffType, type SniffedType } from "@/lib/upload";
+import { EXTENSION, MAX_IMAGE_PIXELS, SMALL_UPLOAD_BYTES, sniffType, type SniffedType } from "@/lib/upload";
 
 /** Files sent through the app itself (larger ones go straight to storage: see lib/upload.ts for every limit). */
 export const MAX_UPLOAD_BYTES = SMALL_UPLOAD_BYTES;
 export const VARIANT_WIDTHS = [480, 960, 1600] as const;
-const MAX_PIXELS = 40_000_000;
+const MAX_PIXELS = MAX_IMAGE_PIXELS;
 /** Animated WebP (for the showroom): kept animated, at most this wide, this long and this big after processing. */
 export const ANIMATED_MAX_WIDTH = 1200, ANIMATED_MAX_FRAMES = 240, ANIMATED_MAX_BYTES = 3_500_000;
 

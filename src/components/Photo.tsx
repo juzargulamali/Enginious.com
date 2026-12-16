@@ -14,8 +14,13 @@ import { useContent } from "./ContentProvider";
  * `data-media="pending"` whenever an image is assigned. This component then sets that attribute on the nearest such root to
  * `loaded` (the picture decoded) or `failed` (broken URL / no data). CSS hides the artwork while pending and loaded, so no
  * illustration ever shows over (or flashes before) the photo, and brings it back only on `failed`. No React state, no re-render.
+ *
+ * `position`: "focal" (default) writes the asset's focal point as an inline `object-position`, which is right wherever the frame
+ * CROPS the picture. "css" writes none, for frames that show the WHOLE picture and place it themselves (the showroom plinths: the
+ * cut-out stands on the bottom centre of its box, exactly where its animation is placed, and the technology's own size and height
+ * fields move both together). An inline value there would override the stylesheet and pull the still away from the animation.
  */
-export function Photo({ slot, id, sizes = "100vw", priority = false, className = "", label = true, style }: { slot?: string; id?: string; sizes?: string; priority?: boolean; className?: string; label?: boolean; style?: React.CSSProperties }) {
+export function Photo({ slot, id, sizes = "100vw", priority = false, className = "", label = true, style, position = "focal" }: { slot?: string; id?: string; sizes?: string; priority?: boolean; className?: string; label?: boolean; style?: React.CSSProperties; position?: "focal" | "css" }) {
   const { imageById, imageForSlot } = useContent();
   const img = useRef<HTMLImageElement>(null);
   const a: ImageAsset | undefined = id ? imageById(id) : slot ? imageForSlot(slot) : undefined;
@@ -47,7 +52,7 @@ export function Photo({ slot, id, sizes = "100vw", priority = false, className =
         loading={priority ? "eager" : "lazy"}
         decoding="async"
         fetchPriority={priority ? "high" : undefined}
-        style={{ objectPosition: `${a.focal[0] * 100}% ${a.focal[1] * 100}%`, ...style }}
+        style={position === "css" ? style : { objectPosition: `${a.focal[0] * 100}% ${a.focal[1] * 100}%`, ...style }}
       />
       {label && tag && <span className="photo-tag">{tag}</span>}
     </>

@@ -178,20 +178,56 @@ These limits are enforced by the database (row level security and function check
 - **Slug changes.** Publishing a new slug adds a 301 redirect from the old address automatically (the redirect list refreshes in the background within about a minute).
 - **Order and featured.** Set in the editor or with the arrows in the list; *Apply order to live site* publishes only order/featured, not text edits.
 
-## 12. Phase 2 migrations (written and tested locally; apply only with the owner's approval)
+## 12. Phase 2: deployment sequence (code first, then the two migrations, each only with the owner's approval)
 
-The site and CMS work without them. Apply them to get the database-level backstop and the larger upload limit.
+### 12.1 What works before any migration
+The Phase 2 code runs on the database exactly as it is today. Nothing below needs the migrations:
+- Content health, the relationship audit and the repair screen. Slug history is read from version history instead of the history table.
+- Link identities: a link is tied to its record when an editor chooses it, and an old slug-only link is tied on save only when version history shows the slug never belonged to another record.
+- Publish safeguards, in the admin (server actions): category must be in the published list, an in-use category cannot be removed, a new or changed link must match a record.
+- Uploads up to **15 MB** (the present storage limit), sent straight to storage above 4 MB. The Media page states the limit it could confirm.
 
-| Order | File | What it does | Changes content? |
-|---|---|---|---|
-| 1 | `supabase/migrations/20261217000000_relationships_publish_guards.sql` | Slug history table (staff read only) with backfill from revisions; link identities (`ref_ids`) written next to links that match exactly one record; publish safeguards inside `cms_publish` (category must be in the published list; Site settings cannot drop a category in use; a new link must match a record), serialised so two publishes cannot slip past each other. | No visible content. Adds `ref_ids` keys to record JSON without changing versions, text or order. Published rows are not republished. |
-| 2 | `supabase/migrations/20261217010000_media_phase2.sql` | Nullable `content_hash` on media (duplicate warning), `private` and `documents` buckets from 15 MB to 25 MB, `cms_media_limits()`. | No. |
+What only the migrations add: the same safeguards inside the database (so they also hold for a direct database call and for two publishes at the same moment); a slug-history table that survives deleted records; the one-off identity backfill; dismissed repair proposals visible to editors as well as administrators; uploads up to 25 MB; duplicate detection by file fingerprint.
 
-**Before.** Take a database backup (section 0.3). Confirm the earlier migrations are applied; both files stop with a clear message if a prerequisite is missing. Run them in the SQL editor in the order above, each as a whole.
+**Known gap until migration 1 is applied:** when a record was deleted and another record later took its slug, an old slug-only link to it can be recognised as reused only by an administrator (the deletion is in the audit log, which editors cannot read). After the migration this evidence is kept for everyone.
 
-**After.** In the admin open Content health: the report should load with every source read. An administrator can run the link-identity binding on Content health once (safe to repeat). Try: save and publish a technology with a valid category (works); in a test draft pick a category, remove it from a Site settings draft and try to publish the settings (refused, naming the technologies). Upload a file between 15 and 25 MB in Media.
+### 12.2 Order
+1. **Merge and deploy the code** (PR #9). Nothing changes in the database. Check the site and the admin.
+2. **Back up** (section 0.3): a full database backup or a point-in-time restore point, taken immediately before step 4.
+3. **Preflight, read only:** run `supabase/preflight/phase2_preflight.sql` in the SQL editor. It is one read-only transaction and changes nothing. Keep its output. It shows how many links the backfill will tie to a record, how many it will leave for a person to decide, the live categories, the deletions that become history, the current storage limits, and totals to compare afterwards.
+4. **Migration 1:** `supabase/migrations/20261217000000_relationships_publish_guards.sql`, whole file, once. It is one transaction: if any statement fails, nothing is applied.
+5. **Verify migration 1** (12.4).
+6. **Migration 2:** `supabase/migrations/20261217010000_media_phase2.sql`, whole file. Independent of migration 1; it can be applied later or not at all.
+7. **Verify migration 2** (12.4).
 
-**Rollback.** File 1: the header comment of the file holds the rollback statements (restores the previous `cms_publish` and trigger function, drops the new functions and `content_slug_history`). Content is untouched; `ref_ids` already written are harmless and may stay, and the application keeps using them. File 2: set the two bucket limits back to `15728640` in `storage.buckets` and, if wanted, drop `cms_media_limits()` and the `content_hash` column; the app falls back by itself. Neither rollback needs a redeploy.
+The code must be deployed **before** migration 1. The older code keeps working with the migrated database, but it publishes through the same `cms_publish`, so it would show the new refusals as plain database errors.
+
+### 12.3 What the migrations do to existing records
+| | Published versions | Working copies |
+|---|---|---|
+| Text, titles, slugs, order, media, status, published state | unchanged | unchanged |
+| Versions, "unpublished edits" state, revisions | unchanged | unchanged (the backfill is not an edit and creates no version) |
+| Link identities (`ref_ids`) | added next to a slug-only link **only** when exactly one record has ever held that slug and its address was never redirected | same rule |
+| Links whose slug was reused, redirected, or belongs to nothing | left exactly as they are; Content health lists them for a decision | same |
+| Links that already have an identity | never touched | never touched |
+| Existing live problems (broken links, a live technology with an invalid category) | stay live and stay reported; nothing is unpublished | still saveable |
+
+The backfill cannot change what a link means: it only records the identity of the record the link already resolves to, and only where no other reading is possible. It never rewrites the stored slug, never removes a link and never discards a draft edit. After migration 1, publishing a record is refused when it would put live a category that is not published, a new or changed link that matches nothing, or a slug-only link whose slug has had more than one owner. Unchanged links that are already live are not re-judged.
+
+### 12.4 How to verify
+After migration 1:
+- Run the preflight file again. Section 6 (records, live versions, sum of versions, revisions, records with unpublished edits) must equal the output from before. In section 1 the "will be tied" rows are now "already tied".
+- Open Content health: every source reads, "Unable to verify" is 0, and the relationship totals match what was shown before, with one allowed difference: a link whose slug is now known to have been reused (from the recorded deletions) moves from Valid to Ambiguous and waits for a decision.
+- Open one published page that shows related projects (a technology) and confirm the list is the same as before.
+- In a test draft technology, publish with a valid category (works). Do not test refusals on real records.
+After migration 2:
+- Media shows "up to 25 MB" as a confirmed limit; a file between 15 and 25 MB uploads; a file above 25 MB is refused before the upload starts.
+
+### 12.5 Rollback and recovery
+- **Migration 1:** the header of the file holds the rollback statements as one transaction (restores the previous `cms_publish`, removes the new functions, the history table and the policy). Content is not touched. Identities already written stay in the records and are harmless: the application keeps using them. No redeploy is needed; the app falls back to the pre-migration behaviour described in 12.1.
+- **Migration 2:** the end of the file holds its rollback (limits back to 15 MB, fingerprint column removed). Files already uploaded stay.
+- **If something looks wrong with content:** nothing in either migration edits content, so first compare section 6 of the preflight. For a single record, use History in the editor. For anything wider, restore the backup from step 2.
+- **Repairs made in the repair screen** are ordinary draft saves: each has a draft version to restore in the record's History, and an audit entry naming the previous version.
 
 ## 13. Phase 2 operating notes
 

@@ -4,6 +4,7 @@ import { supabaseUser } from "@/lib/supabase/server";
 import { readAll } from "./media-list";
 import { CONTENT_TYPES, type ContentType, type Data } from "./schema";
 import { allRefFields, refIdsOf, storedSlugs } from "./refs";
+import { slugHistoryFromRevisions } from "./slug-evidence";
 import { seedItems } from "@/lib/content/seed";
 import { buildHealth, type HealthOptions, type HealthReport } from "./health";
 import type { HealthItem, HealthMedia, HealthRedirect, HealthSnapshot, ItemStatus, SlugOwnership } from "./health-types";
@@ -35,20 +36,12 @@ export const loadHealthSnapshot = cache(async (): Promise<HealthSnapshot | null>
   });
   let slugHistory = hist.rows, historyComplete = hist.complete;
   if (!hist.complete && items.complete) {
-    // The history table is not there (migration not applied) or failed: fall back to revisions, only for link slugs nobody holds now.
-    const typeOf = new Map(list.map((i) => [i.id, i.type]));
-    const held = new Set(list.map((i) => `${i.type}/${i.slug}`));
-    const wanted = new Set<string>();
-    for (const i of list) for (const f of allRefFields()) if (f.type === i.type) for (const d of [i.draft, i.live]) { if (!d) continue; const ids = refIdsOf(d)[f.key] ?? {}; for (const sl of storedSlugs(d, f.key)) if (!ids[sl] && !held.has(`${f.target}/${sl}`)) wanted.add(sl); }
-    const slugs = [...wanted];
-    slugHistory = []; historyComplete = true;
-    for (let n = 0; n < slugs.length && historyComplete; n += 100) {
-      const chunk = slugs.slice(n, n + 100);
-      const r = await readAll<{ item_id: string; slug: string }>((a, b) => sb.from("content_revisions").select("item_id,slug").in("slug", chunk).order("id", { ascending: true }).range(a, b), 20_000);
-      historyComplete = r.complete;
-      const seen = new Set<string>();
-      for (const row of r.rows) { const t = typeOf.get(row.item_id); const k = `${row.item_id}/${row.slug}`; if (t && !seen.has(k)) { seen.add(k); slugHistory.push({ item_id: row.item_id, type: t, slug: row.slug }); } }
-    }
+    // The history table is not there (migration not applied) or failed: fall back to version history for EVERY link that carries no
+    // identity, including slugs that a record holds today (that is exactly the slug-reuse case that must be detected).
+    const wanted = new Map<string, { type: ContentType; slug: string }>();
+    for (const i of list) for (const f of allRefFields()) if (f.type === i.type) for (const d of [i.draft, i.live]) { if (!d) continue; const ids = refIdsOf(d)[f.key] ?? {}; for (const sl of storedSlugs(d, f.key)) if (!ids[sl]) wanted.set(`${f.target}/${sl}`, { type: f.target, slug: sl }); }
+    const r = await slugHistoryFromRevisions(sb, [...wanted.values()]);
+    slugHistory = r.rows; historyComplete = r.complete;
   }
   const adoption = !init.error && Array.isArray(init.data);
   return { items: list, media: media.rows, redirects: redirects.rows, slugHistory, initialised: adoption ? (init.data as ContentType[]) : [],

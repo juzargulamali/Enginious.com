@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { archiveItem, checkSlug, deleteItem, publishItem, restoreItem, restoreRevision, saveDraft, unpublishItem } from "@/app/(admin)/admin/actions/content";
 import { FieldInput } from "./fields/Fields";
@@ -11,7 +11,9 @@ import { VideoCheck } from "./VideoCheck";
 import type { MediaOption, RefMap } from "./fields/types";
 import type { ContentType, Data, Field } from "@/lib/cms/schema";
 import { reviewNotes, type ReviewContext } from "@/lib/cms/review";
+import { pickRefIds } from "@/lib/cms/refs";
 import { dateTime, timeAgo } from "@/lib/cms/format";
+import { safeHealthReturn } from "@/lib/cms/admin-helpers";
 import { resolveTechCategories, type TechCategoryDef } from "@/content/technologies";
 
 export interface EditorItem {
@@ -23,6 +25,27 @@ export interface EditorRevision { id: number; kind: "draft" | "published"; versi
 
 interface State { title: string; slug: string; data: Data; sortOrder: number; featured: boolean }
 type Save = { s: "saved" | "dirty" | "saving" | "error"; text: string };
+
+// Unsaved edits are also kept in this browser (localStorage), so they survive Back/Forward, a closed tab or a crash.
+// One small entry per record: the record's content fields only (the same data the editor already holds), never credentials.
+const LEAVE_TEXT = "You have unsaved changes. Leave this page without saving?";
+const RECOVERY_MAX = 400_000; // characters; a larger working copy is not kept locally
+const recoveryKey = (id: string) => `enginious-cms:unsaved:${id}`;
+interface Recovery { v: number; t: number; s: State }
+function readRecovery(id: string): Recovery | null {
+  try {
+    const r = JSON.parse(window.localStorage.getItem(recoveryKey(id)) ?? "null") as Recovery | null;
+    return r && typeof r.v === "number" && typeof r.t === "number" && r.s && typeof r.s === "object" && typeof r.s.title === "string" && typeof r.s.slug === "string" && r.s.data && typeof r.s.data === "object" ? r : null;
+  } catch { return null; }
+}
+function writeRecovery(id: string, version: number, s: State) {
+  try {
+    const text = JSON.stringify({ v: version, t: Date.now(), s } satisfies Recovery);
+    if (text.length <= RECOVERY_MAX) window.localStorage.setItem(recoveryKey(id), text);
+  } catch { /* storage full or unavailable: the on-page guards still apply */ }
+}
+function clearRecovery(id: string) { try { window.localStorage.removeItem(recoveryKey(id)); } catch { /* nothing to clear */ } }
+const showValue = (v: unknown) => { const t = v === undefined ? "(empty)" : typeof v === "string" ? v : JSON.stringify(v, null, 1); return t.length > 1500 ? `${t.slice(0, 1500)} ...` : t; };
 
 const stateOf = (i: EditorItem): State => ({ title: i.title, slug: i.slug, data: i.data, sortOrder: i.sortOrder, featured: i.featured });
 
@@ -44,7 +67,8 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
   const dirty = useMemo(() => JSON.stringify(state) !== baseline, [state, baseline]);
   const shown: Save = save.s === "saving" ? save : dirty ? (save.s === "error" ? { s: "error", text: "Not saved: fix the problems shown" } : { s: "dirty", text: "Unsaved changes" }) : { s: "saved", text: save.s === "saved" ? save.text : "All changes saved" };
 
-  // Warn before losing unsaved edits: closing/reloading the tab, and following any in-app link.
+  const [recovery, setRecovery] = useState<Recovery | null>(null);
+  // Warn before losing unsaved edits: closing/reloading the tab, following any in-app link, and the browser's Back/Forward buttons.
   useEffect(() => {
     if (!dirty) return;
     const beforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
@@ -53,16 +77,60 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
       if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
       const href = a.getAttribute("href");
       if (!href || href.startsWith("#")) return;
-      if (!window.confirm("You have unsaved changes. Leave this page without saving?")) { e.preventDefault(); e.stopPropagation(); }
+      if (!window.confirm(LEAVE_TEXT)) { e.preventDefault(); e.stopPropagation(); }
+    };
+    // Back/Forward: the Navigation API reports a history move before it happens and lets it be cancelled (Chromium, and newer
+    // Safari and Firefox). Where the browser has no such API, or does not allow this move to be cancelled, nothing can stop it:
+    // the copy kept in this browser (below) is then offered again when the editor is reopened.
+    type NavEvent = Event & { navigationType?: string; cancelable: boolean; hashChange?: boolean };
+    const nav = (window as unknown as { navigation?: EventTarget }).navigation;
+    const onNavigate = (ev: Event) => {
+      const e = ev as NavEvent;
+      if (e.navigationType !== "traverse" || e.hashChange) return;
+      if (!recovery) writeRecovery(item.id, version, stateRef.current);
+      if (e.cancelable && !window.confirm(LEAVE_TEXT)) e.preventDefault();
     };
     window.addEventListener("beforeunload", beforeUnload);
     document.addEventListener("click", onClick, true);
-    return () => { window.removeEventListener("beforeunload", beforeUnload); document.removeEventListener("click", onClick, true); };
-  }, [dirty]);
+    nav?.addEventListener?.("navigate", onNavigate);
+    return () => { window.removeEventListener("beforeunload", beforeUnload); document.removeEventListener("click", onClick, true); nav?.removeEventListener?.("navigate", onNavigate); };
+  }, [dirty, recovery, item.id, version]);
+
+  // Recovery copy of unsaved edits, kept in this browser. Written shortly after each change and whenever the page is left;
+  // removed when the edits are saved or undone. While an older copy is waiting for a decision it is not overwritten.
+  const wasDirty = useRef(false);
+  useEffect(() => {
+    const r = readRecovery(item.id);
+    if (!r) return;
+    if (r.v === item.version && JSON.stringify(r.s) === JSON.stringify(stateOf(item))) { clearRecovery(item.id); return; }
+    const t = window.setTimeout(() => setRecovery(r), 0);
+    return () => window.clearTimeout(t);
+    // Only when the editor opens for this record: later saves manage the copy themselves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.id]);
+  useEffect(() => {
+    if (recovery) return;
+    if (!dirty) { if (wasDirty.current) { wasDirty.current = false; clearRecovery(item.id); } return; }
+    wasDirty.current = true;
+    const flush = () => writeRecovery(item.id, version, stateRef.current);
+    const t = window.setTimeout(flush, 700);
+    window.addEventListener("pagehide", flush);
+    return () => { window.clearTimeout(t); window.removeEventListener("pagehide", flush); };
+  }, [state, dirty, recovery, item.id, version]);
+  // Leaving the editor inside the CMS (a link, Back/Forward) with unsaved edits: keep the latest copy, whatever the timer had reached.
+  const keepCopy = useRef<() => void>(() => {});
+  useEffect(() => { keepCopy.current = () => { if (dirty && !recovery) writeRecovery(item.id, version, stateRef.current); }; });
+  useEffect(() => () => keepCopy.current(), []);
+  const restoreRecovery = () => { if (!recovery) return; setState(recovery.s); setRecovery(null); setBanner({ kind: "warn", text: "Unsaved edits restored. They are not saved yet: check them, then use Save draft." }); };
+  const discardRecovery = () => { clearRecovery(item.id); setRecovery(null); };
+  const backToHealth = safeHealthReturn(useSearchParams().get("from"));
 
   const setData = (key: string, v: unknown) => setState((s) => {
     const data = { ...s.data };
     if (v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) delete data[key]; else data[key] = v;
+    // A link field: the record that was picked is remembered by its identity, and a removed link loses the identity it had.
+    const refField = def.fields.find((f) => f.key === key && (f.type === "ref" || f.type === "refs") && f.refType);
+    if (refField) return { ...s, data: pickRefIds(data, key, s.data[key], v, refs[refField.refType!] ?? []) };
     return { ...s, data };
   });
 
@@ -75,6 +143,7 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
       setBaseline(JSON.stringify(cur));
       setErrors({});
       setSave({ s: "saved", text: `Saved ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` });
+      if (!recovery) clearRecovery(item.id);
       setBanner(null);
       router.refresh(); // the comparison with the live version and the where-used list follow the saved copy
       return true;
@@ -84,7 +153,7 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
     setBanner({ kind: "error", text: r.error, reload: r.code === "conflict" && !r.fieldErrors });
     if (r.fieldErrors) window.requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-invalid="true"] input, [data-invalid="true"] textarea, [data-invalid="true"] select, [data-invalid="true"] button')?.focus());
     return false;
-  }, [item.id, version, router]);
+  }, [item.id, version, router, recovery]);
 
   // Ctrl/Cmd+S saves.
   useEffect(() => {
@@ -156,6 +225,7 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
     <>
       <div className="adm-head">
         <div>
+          {backToHealth && <p className="ed-back"><Link className="adm-btn adm-btn-sm" href={backToHealth} data-back-to-health>&larr; Back to Content health results</Link></p>}
           <p className="adm-crumbs"><Link href="/admin">Dashboard</Link> / <Link href={`/admin/content/${item.type}`}>{def.label}</Link> / {state.title || "Untitled"}</p>
           <h1>{state.title || "Untitled"}</h1>
           <p><span className="adm-badge" data-s={status}>{status}</span> {pendingEdits && <span className="adm-badge" data-s="pending">unpublished edits</span>} {dirty && <span className="adm-badge" data-s="draft">unsaved changes</span>}</p>
@@ -177,9 +247,35 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
         if (!missing.length) return null;
         return (
           <p className="adm-alert adm-alert-warn" role="status" style={{ marginBottom: 14 }}>
-            Your saved Technology categories do not include: <b>{missing.map((c) => c.label).join(", ")}</b>. Technologies cannot be assigned to a category that is not in this list.{" "}
+            Your saved Technology categories do not include: <b>{missing.map((c) => c.label).join(", ")}</b>. Technologies cannot be assigned to a category that is not in this list. A category can be left out only while no published technology uses it: Site settings cannot be published otherwise, and nothing is moved to another category for you. A category with no published technology is simply not shown to visitors.{" "}
             <button type="button" className="adm-btn adm-btn-sm" onClick={() => setState((s) => ({ ...s, data: { ...s.data, technology_categories: [...saved, ...missing.map((c) => ({ label: c.label, key: c.key, blurb: c.blurb }))] } }))}>Add {missing.length === 1 ? "it" : "them"}</button>
           </p>
+        );
+      })()}
+
+      {recovery && (() => {
+        const same = recovery.v === version;
+        const when = dateTime(new Date(recovery.t).toISOString());
+        const changed: { label: string; value: unknown }[] = [];
+        if (recovery.s.title !== state.title) changed.push({ label: def.titleLabel, value: recovery.s.title });
+        if (recovery.s.slug !== state.slug) changed.push({ label: "Slug", value: recovery.s.slug });
+        for (const f of def.fields) if (JSON.stringify(recovery.s.data[f.key]) !== JSON.stringify(state.data[f.key])) changed.push({ label: f.label, value: recovery.s.data[f.key] });
+        if (recovery.s.sortOrder !== state.sortOrder) changed.push({ label: "Display order", value: recovery.s.sortOrder });
+        if (recovery.s.featured !== state.featured) changed.push({ label: def.featureLabel ?? "Featured", value: recovery.s.featured });
+        return (
+          <div className={`adm-alert adm-alert-${same ? "info" : "warn"} ed-recovery`} role="status" data-recovery={same ? "same-version" : "other-version"}>
+            {same
+              ? <p><b>This browser holds unsaved edits to this record from {when}.</b> They were never saved to the CMS. Restore them to carry on, or discard them.</p>
+              : <p><b>This browser holds unsaved edits from {when}, made on version {recovery.v}.</b> The record has been saved since then and is now version {version}, so those edits are not put back automatically: doing so could undo the newer saved changes. Look at them below, copy anything you still need into the fields, then discard them.</p>}
+            <div>
+              {same && <button type="button" className="adm-btn adm-btn-primary adm-btn-sm" onClick={restoreRecovery} data-recovery-restore>Restore unsaved edits from {when}</button>}
+              <button type="button" className="adm-btn adm-btn-sm" onClick={() => { if (window.confirm("Discard the unsaved edits kept in this browser? This cannot be undone.")) discardRecovery(); }} data-recovery-discard>Discard</button>
+            </div>
+            <details data-recovery-view open={!same}>
+              <summary>{changed.length ? `View the unsaved edits (${changed.length} field${changed.length === 1 ? "" : "s"} differ from what is shown now)` : "The unsaved edits match what is shown now"}</summary>
+              <dl>{changed.map((c) => <div key={c.label}><dt>{c.label}</dt><dd>{showValue(c.value)}</dd></div>)}</dl>
+            </details>
+          </div>
         );
       })()}
 

@@ -14,6 +14,7 @@ export function BulkBar({ type, plural, featurable, featureLabel, setField }: { 
   const [ask, setAsk] = useState<Pending | null>(null);
   const [value, setValue] = useState("");
   const [results, setResults] = useState<BulkResult[] | null>(null);
+  const [lastAction, setLastAction] = useState<Pending["action"] | null>(null);
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
 
@@ -35,7 +36,7 @@ export function BulkBar({ type, plural, featurable, featureLabel, setField }: { 
     start(async () => {
       const r = await bulkUpdate({ type, ids: sel.map((s) => s.id), action: ask.action, field: ask.action === "set" ? ask.field : undefined, value: ask.action === "set" ? ask.value : undefined });
       if (!r.ok) { setError(r.error); return; }
-      setResults(r.data!.results); clear(); router.refresh();
+      setLastAction(ask.action); setResults(r.data!.results); setValue(""); clear(); router.refresh();
     });
   };
   const toPublish = sel.filter((s) => s.state !== "live" && s.state !== "archived");
@@ -47,6 +48,7 @@ export function BulkBar({ type, plural, featurable, featureLabel, setField }: { 
         <div className="bulk-confirm" role="status" data-bulk-results style={{ borderTop: 0, paddingTop: 0 }}>
           <b>{results.filter((r) => r.ok).length} of {results.length} done.</b>
           <ul>{results.map((r) => <li key={r.id} style={r.ok ? undefined : { color: "var(--a-warn)" }}>{r.title}: {r.message}</li>)}</ul>
+          {lastAction === "set" && <p data-bulk-set-done>Only working copies were changed. Nothing was published: the public site is the same as before. Review the records, then publish the ones that are ready (tick them and use Publish selected, or publish each from its own page).</p>}
           <button type="button" className="adm-btn adm-btn-sm" onClick={() => setResults(null)}>Dismiss</button>
         </div>
       )}
@@ -58,7 +60,7 @@ export function BulkBar({ type, plural, featurable, featureLabel, setField }: { 
           {setField && (
             <>
               <label className="skip" htmlFor="bulk-set">{setField.label}</label>
-              <select id="bulk-set" value={value} onChange={(e) => setValue(e.target.value)}><option value="">Set {setField.label.toLowerCase()}...</option>{setField.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+              <select id="bulk-set" data-bulk-set-value value={value} onChange={(e) => setValue(e.target.value)}><option value="">Set {setField.label.toLowerCase()}...</option>{setField.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
               <button type="button" className="adm-btn adm-btn-sm" disabled={busy || !value} onClick={() => setAsk({ action: "set", field: setField.key, value, label: setField.options.find((o) => o.value === value)?.label ?? value })} data-bulk-set>Apply</button>
             </>
           )}
@@ -73,7 +75,7 @@ export function BulkBar({ type, plural, featurable, featureLabel, setField }: { 
               <ul>{toPublish.map((s) => <li key={s.id}>{s.title} <span className="adm-muted">({s.state === "pending" ? "updates the live page" : "goes live for the first time"})</span></li>)}</ul>
             </>
           ) : ask.action === "set" ? (
-            <><p><b>Set {setField!.label.toLowerCase()} to &quot;{ask.label}&quot; on {sel.length} record{sel.length === 1 ? "" : "s"}?</b> This saves a new draft version of each. Nothing is published: live records show &quot;unpublished edits&quot; until you publish them.</p><ul>{sel.map((s) => <li key={s.id}>{s.title}</li>)}</ul></>
+            <><p><b>Set {setField!.label.toLowerCase()} to &quot;{ask.label}&quot; on {sel.length === 1 ? "this record" : `these ${sel.length} records`}?</b> Check every name: the same value is given to all of them, and only to the records ticked here. This saves a new draft version of each. Nothing is published: live records keep their current public version and show &quot;unpublished edits&quot; until you publish them.</p><ul data-bulk-set-names>{sel.map((s) => <li key={s.id}>{s.title} <span className="adm-muted">({s.state === "live" || s.state === "pending" ? "live: the public page does not change until you publish" : s.state === "archived" ? "archived" : "draft"})</span></li>)}</ul></>
           ) : (
             <><p><b>{ask.action === "feature" ? "Mark" : "Unmark"} {sel.length} record{sel.length === 1 ? "" : "s"} ({featureLabel ?? "Featured"})?</b> The public site follows after &quot;Apply order to live site&quot; or the next publish.</p><ul>{sel.map((s) => <li key={s.id}>{s.title}</li>)}</ul></>
           )}

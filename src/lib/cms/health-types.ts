@@ -6,8 +6,21 @@ export type Severity = "critical" | "attention" | "recommended" | "unverified";
 export type HealthGroup = "live" | "draft" | "relationships" | "missing" | "media" | "seo" | "regional";
 export const SEVERITY_LABEL: Record<Severity, string> = { critical: "Critical", attention: "Needs attention", recommended: "Recommended", unverified: "Unable to verify" };
 export const GROUP_LABEL: Record<HealthGroup, string> = {
-  live: "Live website issues", draft: "Draft-only issues", relationships: "Relationship integrity", missing: "Missing content",
+  live: "Live categories and conflicting facts", draft: "Draft-only issues", relationships: "Relationship integrity", missing: "Missing content",
   media: "Media readiness", seo: "SEO and AI discovery readiness", regional: "Regional content completeness",
+};
+/**
+ * What each queue holds. A queue is a TOPIC; "affecting visitors" is a property an issue in ANY queue can have
+ * (a broken live link is in Relationship integrity, a missing live cover in Media readiness), so the two counts differ.
+ */
+export const GROUP_DESCRIPTION: Record<HealthGroup, string> = {
+  live: "Published technologies whose live category is not in the published list, facts on a live page that disagree (for example title and year), and data that could not be read. This is not the list of everything visitors can meet: other live problems sit in the queue for their topic.",
+  draft: "Working copies only: drafts that cannot be published yet, saved edits that are not live, imports awaiting review. Visitors do not see these.",
+  relationships: "Links between records (projects, clients, technologies, people), on the live version and in working copies.",
+  missing: "Content that has not been supplied yet. Nothing is invented; a person provides the real material.",
+  media: "Covers, photos, videos and alternative text.",
+  seo: "Search titles, descriptions, short answers and structured data.",
+  regional: "Regional pages and office details.",
 };
 
 export type ItemStatus = "draft" | "published" | "archived";

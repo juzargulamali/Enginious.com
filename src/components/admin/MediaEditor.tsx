@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState, useTransition } from "react";
 import { deleteMedia, setMediaVisibility, updateMedia } from "@/app/(admin)/admin/actions/media";
-import { formatBytes } from "@/lib/upload";
+import { formatBytes, LEGACY_LIMITS, limitCaveat, tooLargeMessage, uploadLimit, type BucketLimits } from "@/lib/upload";
 import { describeUses, isUsedLive, KIND_LABEL, usesByRecord, WHERE_LABEL, type MediaUse } from "@/lib/cms/media-usage";
+import { stockReview } from "@/lib/cms/media-stock";
 import { TransferStatus, useMediaTransfer } from "./MediaTransfer";
 
 interface M { id: string; kind: string; status: string; published: boolean; alt: string; title: string | null; caption: string | null; credit: string | null; source_url: string | null; licence: string | null; focal_x: number; focal_y: number; width: number | null; height: number | null; bytes: number | null; visibility: string; mime: string | null; original_name: string | null; created_at: string; updated_at?: string | null; variants?: number[] | null }
@@ -18,7 +19,7 @@ const day = (s?: string | null) => (s ? s.slice(0, 10) : "");
  * used, delete. `uses` comes from the usage index (records and fields); `usageKnown` is false when that index could not be read
  * completely, in which case the list may be short and the database remains the judge of whether the file can be deleted.
  */
-export function MediaEditor({ media, preview, docUrl, uses, usageKnown, duplicates }: { media: M; preview: string | null; docUrl: string | null; uses: MediaUse[]; usageKnown: boolean; duplicates: { id: string; title: string }[] }) {
+export function MediaEditor({ media, preview, docUrl, uses, usageKnown, duplicates, limits = LEGACY_LIMITS }: { media: M; preview: string | null; docUrl: string | null; uses: MediaUse[]; usageKnown: boolean; duplicates: { id: string; title: string }[]; limits?: BucketLimits }) {
   const router = useRouter();
   const [f, setF] = useState({ alt: media.alt, title: media.title ?? "", caption: media.caption ?? "", credit: media.credit ?? "", sourceUrl: media.source_url ?? "", licence: media.licence ?? "", status: media.status, published: media.published, focalX: Number(media.focal_x), focalY: Number(media.focal_y) });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -34,9 +35,13 @@ export function MediaEditor({ media, preview, docUrl, uses, usageKnown, duplicat
   const isDoc = media.kind === "document", isPrivate = media.visibility === "private";
   const records = usesByRecord(uses), liveRecords = usesByRecord(uses.filter((u) => u.where !== "draft")), usedLive = isUsedLive(uses);
   const what = isDoc ? "document" : "picture";
+  // A review note only: follows what is in the form now, so it goes away when the status is changed and never changes anything itself.
+  const stock = stockReview({ kind: media.kind, status: f.status, licence: f.licence, source_url: f.sourceUrl, credit: f.credit, original_name: media.original_name });
 
   const onReplaced = useCallback(() => { setNewFile(null); if (fileInput.current) fileInput.current.value = ""; router.refresh(); }, [router]);
-  const t = useMediaTransfer(onReplaced);
+  const t = useMediaTransfer(onReplaced, limits);
+  const replaceLimit = uploadLimit(media.kind === "document", limits);
+  const replaceTooLarge = newFile && newFile.size > replaceLimit ? tooLargeMessage(newFile.size, media.kind === "document", limits) : null;
 
   const save = () => start(async () => {
     const r = await updateMedia(media.id, f);
@@ -75,11 +80,11 @@ export function MediaEditor({ media, preview, docUrl, uses, usageKnown, duplicat
                 <label htmlFor="m-fx">Across<input id="m-fx" type="range" min={0} max={100} step={1} value={Math.round(f.focalX * 100)} onChange={(e) => set({ focalX: clamp01(Number(e.target.value) / 100) })} /></label>
                 <label htmlFor="m-fy">Down<input id="m-fy" type="range" min={0} max={100} step={1} value={Math.round(f.focalY * 100)} onChange={(e) => set({ focalY: clamp01(Number(e.target.value) / 100) })} /></label>
                 <button type="button" className="adm-btn adm-btn-sm" onClick={() => set({ focalX: 0.5, focalY: 0.5 })}>Centre</button>
-                <button type="button" className="adm-btn adm-btn-sm" onClick={() => set({ focalX: 0.5, focalY: 1 })} title="For showroom cut-outs: the object stands on its bottom edge">Bottom centre</button>
+                <button type="button" className="adm-btn adm-btn-sm" onClick={() => set({ focalX: 0.5, focalY: 1 })} title="Keeps the bottom edge in view when the picture is cropped">Bottom centre</button>
               </div>
 
               <h3 style={{ marginTop: 18 }}>How it will be cropped</h3>
-              <p className="adm-help">These use the same rule as the public pages: the frame is filled and the focal point decides which part stays. {dirty ? "Showing your unsaved focal point." : ""}</p>
+              <p className="adm-help">These use the same rules as the public pages: a cropping frame is filled and the focal point decides which part stays; the showroom shows the whole picture. {dirty ? "Showing your unsaved focal point." : ""}</p>
               <div className="adm-crops" data-testid="crops">
                 <figure>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -94,15 +99,15 @@ export function MediaEditor({ media, preview, docUrl, uses, usageKnown, duplicat
                 <figure>
                   <div className="adm-sp adm-crop-sp">
                     <span className="adm-sp-light" aria-hidden="true" />
-                    {/* The showroom never crops: the whole image is fitted inside the figure box, and (as on the site) the focal point places it within that box. */}
+                    {/* The showroom never crops: the whole image is fitted inside the figure box and stands on its bottom centre, as on the site (the stylesheet places it; the focal point is not used). */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <span className="adm-sp-fig"><img className="adm-sp-img" src={preview} alt="" style={{ objectPosition: pos }} /></span>
+                    <span className="adm-sp-fig"><img className="adm-sp-img" src={preview} alt="" data-testid="crop-showroom" /></span>
                     <span className="adm-sp-pod" aria-hidden="true" />
                   </div>
-                  <figcaption>Showroom<span>whole image, never cropped</span></figcaption>
+                  <figcaption>Showroom<span>whole image, standing on the plinth</span></figcaption>
                 </figure>
               </div>
-              <p className="adm-help" style={{ marginTop: 8 }}>Showroom images are shown whole on the plinth. The focal point only moves the image inside its frame when it is wider or flatter than the frame: use <b>Bottom centre</b> so the object stands on the plinth and lines up with its animation.</p>
+              <p className="adm-help" style={{ marginTop: 8 }}>Showroom images (still or animated) are shown whole and always stand on the bottom centre of the plinth, so a still and its animation line up. The focal point is not used there: to make the object larger or move it up or down, use <b>Showroom size</b> and <b>Showroom height offset</b> on the technology.</p>
             </>
           ) : <p className="adm-hint">No preview available.</p>}
         </section>
@@ -119,6 +124,7 @@ export function MediaEditor({ media, preview, docUrl, uses, usageKnown, duplicat
             </div>
             <div className="adm-field" data-invalid={!!errors.sourceUrl}><label htmlFor="m-src">Source address</label><input id="m-src" type="url" value={f.sourceUrl} onChange={(e) => set({ sourceUrl: e.target.value })} aria-invalid={!!errors.sourceUrl} />{errors.sourceUrl && <p className="adm-err">{errors.sourceUrl}</p>}</div>
             <div className="adm-field" data-invalid={!!errors.status}><label htmlFor="m-status">Status</label><select id="m-status" value={f.status} onChange={(e) => set({ status: e.target.value })}>{["real", "stock", "concept", "preview-portrait", "fictional-portrait"].map((s) => <option key={s} value={s}>{s}</option>)}</select><p className="adm-help">Only mark an image <b>real</b> if it genuinely is. Concepts and previews are labelled on the public site.</p></div>
+            {stock && <div className="adm-alert adm-alert-warn" role="status" data-testid="stock-review" data-evidence={stock.filenameOnly ? "filename" : "field"}><b>Check: possibly a stock picture marked as real</b> <span className="adm-badge" data-s="draft">{stock.basis}</span><br />{stock.summary} If it is stock, set the status to <b>stock</b> so the public site labels it &quot;Illustrative image&quot;; if it is your own photograph, leave it as it is. Nothing is changed automatically.</div>}
             <label className="adm-check"><input type="checkbox" checked={f.published} onChange={(e) => set({ published: e.target.checked })} /><span>Available to public pages<br /><span className="adm-help">Untick to keep this file off the public site without moving it. Pages that use it show their fallback instead.</span></span></label>
             {!f.published && media.published && usedLive && <p className="adm-alert adm-alert-warn" role="status">This {what} is on the live site now ({describeUses(uses.filter((u) => u.where !== "draft"))}). If you save with the box unticked it disappears from those pages straight away.</p>}
             <div className="adm-actions"><button className="adm-btn adm-btn-primary" type="submit" disabled={pending || !dirty}>Save changes</button><span className="adm-help" role="status">{dirty ? "Unsaved changes" : ""}</span></div>
@@ -130,8 +136,9 @@ export function MediaEditor({ media, preview, docUrl, uses, usageKnown, duplicat
           <h2 id="rep-h">Replace the file</h2>
           <p className="adm-hint" style={{ margin: "6px 0 12px" }}>Upload a new {isDoc ? "PDF" : "image"} in place of this one. Every record that uses it keeps working, because the library entry stays the same and only the file changes. The {isDoc ? "description and name are" : "alt text, caption and focal point are"} kept.{!isDoc && " Check the focal point afterwards if the new picture is framed differently."}</p>
           {records.length > 0 && <div className="adm-alert adm-alert-warn" role="status" data-testid="replace-warning">This {what} is used by {records.length} {records.length === 1 ? "record" : "records"}. Replacing it changes all of them at once{usedLive ? ", including the live site, as soon as the upload finishes" : ""}:<ul className="adm-uselist">{records.map((r) => <li key={r.itemId}>{r.title} <span className="adm-help">({r.typeLabel}, {WHERE_LABEL[r.where]})</span></li>)}</ul></div>}
-          <div className="adm-field" style={{ marginTop: 12 }}><label htmlFor="m-replace">New file</label><input ref={fileInput} id="m-replace" type="file" accept={isDoc ? "application/pdf" : "image/jpeg,image/png,image/webp"} disabled={t.busy} onChange={(e) => { setNewFile(e.target.files?.[0] ?? null); t.reset(); }} />{newFile && <p className="adm-help">{newFile.name} · {formatBytes(newFile.size)}</p>}</div>
-          <div className="adm-actions"><button type="button" className="adm-btn" disabled={!newFile || t.busy} onClick={() => newFile && void t.start(newFile, { replace: media.id }, isDoc)}>{t.busy ? "Replacing..." : "Replace file"}</button></div>
+          <div className="adm-field" style={{ marginTop: 12 }}><label htmlFor="m-replace">New file</label><input ref={fileInput} id="m-replace" type="file" accept={isDoc ? "application/pdf" : "image/jpeg,image/png,image/webp"} disabled={t.busy} onChange={(e) => { setNewFile(e.target.files?.[0] ?? null); t.reset(); }} />{newFile && <p className="adm-help">{newFile.name} · {formatBytes(newFile.size)}</p>}<p className="adm-help" data-testid="replace-limit">At most {formatBytes(replaceLimit)}.{limits.confirmed ? "" : ` ${limitCaveat(limits)}`}</p></div>
+          {replaceTooLarge && <p className="adm-alert adm-alert-error" role="alert" data-testid="too-large">{replaceTooLarge} Nothing was uploaded.</p>}
+          <div className="adm-actions"><button type="button" className="adm-btn" disabled={!newFile || t.busy} onClick={() => newFile && !replaceTooLarge && void t.start(newFile, { replace: media.id }, isDoc)}>{t.busy ? "Replacing..." : "Replace file"}</button></div>
           <TransferStatus state={t.state} onCancel={t.cancel} onRetry={t.retry} doneText={`Replaced. Every place that uses this ${what} now shows the new file.`} />
         </section>
       </div>

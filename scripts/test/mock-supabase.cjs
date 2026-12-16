@@ -122,6 +122,10 @@ const orderBy = (url) => {
   return " order by " + o.split(",").map((p) => { const [c, d, n] = p.split("."); return `${ident(c)} ${d === "desc" ? "desc" : "asc"}${n === "nullsfirst" ? " nulls first" : n === "nullslast" ? " nulls last" : ""}`; }).join(", ");
 };
 
+// "ok": cms_media_limits() answers from the database. "missing": as before the media_phase2 migration (function not found).
+// "error": the call fails. Start value from MOCK_MEDIA_LIMITS; a test switches it with POST /__mock/media-limits { "mode": "..." }.
+let mediaLimitsMode = ["missing", "error"].includes(process.env.MOCK_MEDIA_LIMITS) ? process.env.MOCK_MEDIA_LIMITS : "ok";
+
 async function rest(req, res, url) {
   const claims = claimsFrom(req);
   if (!claims) return send(res, 401, { code: "PGRST301", message: "JWT invalid or expired" });
@@ -134,6 +138,9 @@ async function rest(req, res, url) {
   try {
     if (rel.startsWith("rpc/")) {
       const fn = rel.slice(4); ident(fn);
+      // Simulate a database where the media limits cannot be read (see /__mock/media-limits below).
+      if (fn === "cms_media_limits" && mediaLimitsMode === "missing") return send(res, 404, { code: "PGRST202", message: "Could not find the function public.cms_media_limits without parameters in the schema cache", details: null, hint: null });
+      if (fn === "cms_media_limits" && mediaLimitsMode === "error") return send(res, 500, { code: "XX000", message: "mock: cms_media_limits failed" });
       const args = json || {}; const keys = Object.keys(args);
       const out = await asRole(claims, async (c) => {
         const meta = (await c.query("select proretset, prorettype::regtype::text as rt from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = $1 limit 1", [fn])).rows[0];
@@ -378,6 +385,10 @@ http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") return send(res, 204, undefined, { "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*" });
   try {
     if (url.pathname === "/__mock/keys") return send(res, 200, { anon: ANON, service: SERVICE, secret: SECRET });
+    if (url.pathname === "/__mock/media-limits") {
+      if (req.method === "POST") { const j = JSON.parse((await readBody(req)).toString() || "{}"); if (!["ok", "missing", "error"].includes(j.mode)) return send(res, 400, { message: "mode must be ok, missing or error" }); mediaLimitsMode = j.mode; }
+      return send(res, 200, { mode: mediaLimitsMode });
+    }
     if (url.pathname === "/__mock/outbox") { if (req.method === "DELETE") outbox.length = 0; return send(res, 200, outbox); }
     if (url.pathname === "/__mock/user" && req.method === "POST") { // create a confirmed user with a password: { email, password }
       const j = JSON.parse((await readBody(req)).toString());

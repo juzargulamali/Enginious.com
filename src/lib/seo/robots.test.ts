@@ -1,7 +1,7 @@
 // Run: node --import ./scripts/test/alias-hooks.mjs --test src/lib/seo/robots.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AI_SEARCH_AGENTS, AI_TRAINING_AGENTS, buildRobots } from "./robots.ts";
+import { AI_SEARCH_AGENTS, AI_TRAINING_AGENTS, AI_TRAINING_AGENTS_DOCUMENTED, AI_TRAINING_AGENTS_UNVERIFIED, buildRobots } from "./robots.ts";
 
 const ORIGIN = "https://www.example-public.test";
 const groups = (r: ReturnType<typeof buildRobots>) => (Array.isArray(r.rules) ? r.rules : [r.rules]);
@@ -40,6 +40,15 @@ test("no agent is in both lists, and the lists hold the documented tokens", () =
   assert.equal(AI_SEARCH_AGENTS.filter((x) => (AI_TRAINING_AGENTS as readonly string[]).includes(x)).length, 0);
   for (const t of ["OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "Perplexity-User", "Claude-SearchBot", "Claude-User"]) assert.ok((AI_SEARCH_AGENTS as readonly string[]).includes(t), t);
   for (const t of ["GPTBot", "ClaudeBot", "Google-Extended", "CCBot", "Applebot-Extended", "Bytespider", "meta-externalagent"]) assert.ok((AI_TRAINING_AGENTS as readonly string[]).includes(t), t);
+});
+
+test("unverified training tokens are kept apart from the documented ones and both are emitted in the training group", () => {
+  assert.deepEqual([...AI_TRAINING_AGENTS_UNVERIFIED], ["CCBot", "Bytespider"]);
+  assert.equal(AI_TRAINING_AGENTS_DOCUMENTED.filter((x) => (AI_TRAINING_AGENTS_UNVERIFIED as readonly string[]).includes(x)).length, 0);
+  assert.deepEqual([...AI_TRAINING_AGENTS], [...AI_TRAINING_AGENTS_DOCUMENTED, ...AI_TRAINING_AGENTS_UNVERIFIED]);
+  const r = buildRobots({ indexing: true, origin: ORIGIN, aiSearch: true, aiTraining: false });
+  assert.equal(groups(r).length, 3);
+  assert.deepEqual(groupFor(r, "CCBot").userAgent, [...AI_TRAINING_AGENTS]);
 });
 
 // ---- the two CMS choices, through the real published-content assembly

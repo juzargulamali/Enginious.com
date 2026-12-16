@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanData, TYPE_DEFS, type Data } from "./schema.ts";
-import { allRefFields, applyRepairs, auditRefs, bindRefIds, followRedirect, newInvalidRefs, publicResolver, redirectIndex, refIdsOf, showCurrentSlugs, type AuditInput, type AuditItem } from "./refs.ts";
+import { allRefFields, applyRepairs, auditRefs, bindRefIds, followRedirect, newInvalidRefs, pickRefIds, publicResolver, redirectIndex, refIdsOf, showCurrentSlugs, slugEvidence, slugStanding, type AuditInput, type AuditItem } from "./refs.ts";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const item = (n: number, type: AuditItem["type"], slug: string, o: Partial<AuditItem> = {}): AuditItem => ({ id: id(n), type, slug, title: o.title ?? slug.replace(/-/g, " "), status: "published", version: 3, draft: {}, live: {}, liveSlug: slug, ...o });
@@ -39,53 +39,67 @@ test("redirect chains, loops, conflicts and targets elsewhere", () => {
   assert.equal(followRedirect(ix, "client", "a").kind, "none"); // clients have no public address, so no redirects
 });
 
-test("save binds by current slug, keeps a verified id, drops an id whose record is gone; the editor shows the current slug", () => {
-  const known = [{ id: id(1), type: "project" as const, slug: "alpha" }, { id: id(2), type: "technology" as const, slug: "alpha" }, { id: id(3), type: "project" as const, slug: "beta-renamed" }];
-  const bound = bindRefIds("client", { projects: ["alpha", "beta", "legacy"], ref_ids: { projects: { beta: id(3), legacy: id(77) } } }, known);
-  assert.deepEqual(bound.ref_ids, { projects: { alpha: id(1), beta: id(3) } }); // technology "alpha" is not a project; unknown id 77 dropped, "legacy" stays unbound text
-  assert.deepEqual(bound.projects, ["alpha", "beta", "legacy"]);
-  const shown = showCurrentSlugs("client", bound, new Map(known.map((t) => [t.id, t])));
-  assert.deepEqual(shown.projects, ["alpha", "beta-renamed", "legacy"]);
-  assert.deepEqual(refIdsOf(shown).projects, { alpha: id(1), "beta-renamed": id(3) });
-  assert.equal(showCurrentSlugs("client", { projects: ["alpha"], ref_ids: { projects: { alpha: id(1) } } }, new Map(known.map((t) => [t.id, t]))).projects instanceof Array, true);
+const pj = (n: number, slug: string) => ({ id: id(n), type: "project" as const, slug });
+const clear = slugEvidence([], [], true);
+
+test("save: a stored identity is never replaced by the current holder of its slug (deleted, renamed or reused target)", () => {
+  // The client was tied to project 3 under the slug "beta". Project 3 was deleted and a new, unrelated project 9 took the slug.
+  const prev: Data = { projects: ["alpha", "beta"], ref_ids: { projects: { alpha: id(1), beta: id(3) } } };
+  const known = [pj(1, "alpha"), pj(9, "beta")];
+  // Sent back unchanged, with the ids...
+  assert.deepEqual(bindRefIds("client", { ...prev }, known, prev, clear).ref_ids, { projects: { alpha: id(1), beta: id(3) } });
+  // ...or with the ids stripped by an old browser tab: the stored identity still wins.
+  assert.deepEqual(bindRefIds("client", { projects: ["alpha", "beta"] }, known, prev, clear).ref_ids, { projects: { alpha: id(1), beta: id(3) } });
+  // ...or with a made-up id for a slug it does not hold: ignored.
+  assert.deepEqual(bindRefIds("client", { projects: ["beta"], ref_ids: { projects: { beta: id(1) } } }, known, prev, clear).ref_ids, { projects: { beta: id(3) } });
+  // Only an explicit choice of the record that holds the slug now replaces it (the editor removed the link and picked project 9).
+  assert.deepEqual(bindRefIds("client", { projects: ["beta"], ref_ids: { projects: { beta: id(9) } } }, known, prev, clear).ref_ids, { projects: { beta: id(9) } });
+  // Removing the link removes the identity.
+  assert.equal(bindRefIds("client", { projects: [] as string[] }, known, prev, clear).ref_ids, undefined);
+  // The public site shows nothing for the unresolved identity rather than project 9.
+  const rel = publicResolver(() => [{ item_id: id(1), type: "project", slug: "alpha" }, { item_id: id(9), type: "project", slug: "beta" }], []);
+  assert.deepEqual(rel.list(bindRefIds("client", { ...prev }, known, prev, clear), "projects", "project"), ["alpha"]);
 });
 
-test("audit: the eight classes", () => {
-  const items = [
-    item(1, "project", "expo-pavilion", { title: "Expo Pavilion 2020" }),
-    item(2, "project", "museum-wall-2024", { title: "Museum Wall" }),
-    item(3, "project", "draft-project", { status: "draft", live: null, liveSlug: null }),
-    item(4, "project", "old-show", { status: "archived", live: null, liveSlug: null }),
-    item(5, "project", "city-walk", { title: "City Walk" }),
-    item(6, "project", "city-walk-2023", { title: "City Walk 2023" }),
-    item(10, "client", "acme", { draft: { projects: ["expo-pavilion", "museum-wall", "renamed-no-redirect", "draft-project", "old-show", "ghost-pavilion", "city-walk", "bound-old"], ref_ids: { projects: { "bound-old": id(2) } } }, live: { projects: ["expo-pavilion", "museum-wall", "ghost-pavilion"] } }),
-  ];
-  const f = auditRefs(input(items, {
-    redirects: [{ source_path: "/work/museum-wall", target: "/work/museum-wall-2024" }, { source_path: "/work/city-walk", target: "/work/city-walk-2023" }],
-    slugHistory: [{ item_id: id(5), type: "project", slug: "renamed-no-redirect" }],
-  }));
-  assert.equal(only(f, "expo-pavilion").cls, "valid");
-  assert.equal(only(f, "expo-pavilion").scope, "both");
-  const viaRedirect = only(f, "museum-wall");
-  assert.equal(viaRedirect.cls, "redirect"); assert.equal(viaRedirect.visitorsAffected, false); assert.equal(viaRedirect.proposal?.target.slug, "museum-wall-2024"); assert.equal(viaRedirect.proposal?.basis, "redirect");
-  const outdated = only(f, "renamed-no-redirect");
-  assert.equal(outdated.cls, "outdated"); assert.equal(outdated.proposal?.target.id, id(5)); assert.equal(outdated.proposal?.basis, "history");
-  assert.equal(only(f, "draft-project").cls, "unpublished");
-  assert.equal(only(f, "old-show").cls, "archived");
-  const missing = only(f, "ghost-pavilion");
-  assert.equal(missing.cls, "missing"); assert.equal(missing.visitorsAffected, true); assert.equal(missing.proposal, undefined);
-  assert.deepEqual(missing.hints.map((h) => h.target.slug), ["expo-pavilion"]); // a lookalike is a hint only
-  const reused = only(f, "city-walk"); // the slug has a holder AND a redirect that says it used to be someone else
-  assert.equal(reused.cls, "ambiguous"); assert.deepEqual(reused.candidates.map((c) => c.slug).sort(), ["city-walk", "city-walk-2023"]); assert.equal(reused.proposal, undefined);
-  const bound = only(f, "bound-old");
-  assert.equal(bound.cls, "outdated"); assert.equal(bound.proposal?.basis, "identity"); assert.equal(bound.visitorsAffected, false);
+test("save: a slug-only link is tied to the current holder only when the slug never belonged to anything else", () => {
+  const known = [pj(1, "alpha"), pj(9, "beta"), pj(5, "gamma"), { id: id(2), type: "technology" as const, slug: "delta" }];
+  const prev: Data = { projects: ["alpha", "beta", "gamma", "delta", "nobody"] };
+  const ev = slugEvidence([{ item_id: id(1), type: "project", slug: "alpha" }, { item_id: id(9), type: "project", slug: "beta" }, { item_id: id(3), type: "project", slug: "beta" }, { item_id: "deleted:41", type: "project", slug: "gamma" }], [], true);
+  // alpha: only ever project 1. beta: project 3 held it before project 9. gamma: a deleted record held it. delta: a technology, not a project.
+  assert.deepEqual(bindRefIds("client", { ...prev }, known, prev, ev).ref_ids, { projects: { alpha: id(1) } });
+  // History unread or not supplied: nothing is assumed.
+  assert.equal(bindRefIds("client", { ...prev }, known, prev, slugEvidence([], [], false)).ref_ids, undefined);
+  assert.equal(bindRefIds("client", { ...prev }, known, prev).ref_ids, undefined);
+  // The slug's own address redirects elsewhere: it used to be something else.
+  assert.equal(bindRefIds("client", { projects: ["alpha"] }, known, { projects: ["alpha"] }, slugEvidence([], [{ source_path: "/work/alpha", target: "/work/other" }], true)).ref_ids, undefined);
+  assert.equal(slugStanding(ev, "project", "beta", id(9)), "reused");
+  assert.equal(slugStanding(ev, "project", "alpha", id(1)), "clear");
+  // A link chosen in the editor arrives with the identity of the record that was picked, ambiguous slug or not.
+  const picked = pickRefIds({ projects: ["alpha", "beta"] }, "projects", ["alpha"], ["alpha", "beta"], [{ id: id(1), slug: "alpha" }, { id: id(9), slug: "beta" }]);
+  assert.deepEqual(picked.ref_ids, { projects: { beta: id(9) } }); // alpha was already there and had no identity: untouched
+  assert.deepEqual(bindRefIds("client", picked, known, { projects: ["alpha"] }, ev).ref_ids, { projects: { alpha: id(1), beta: id(9) } });
+  // Removing a link in the editor drops its identity; re-adding the same slug takes the identity of the record picked now.
+  const removed = pickRefIds({ ref_ids: { projects: { beta: id(3) } } }, "projects", ["beta"], undefined, []);
+  assert.equal(removed.ref_ids, undefined);
+  assert.deepEqual(pickRefIds({ projects: ["beta"] }, "projects", undefined, ["beta"], [{ id: id(9), slug: "beta" }]).ref_ids, { projects: { beta: id(9) } });
+});
+
+test("the editor shows a bound link under its record's current slug and saving keeps the identity", () => {
+  const known = [pj(1, "alpha"), pj(3, "beta-renamed")];
+  const stored: Data = { projects: ["alpha", "beta", "legacy"], ref_ids: { projects: { alpha: id(1), beta: id(3) } } };
+  const shown = showCurrentSlugs("client", stored, new Map(known.map((t) => [t.id, t])));
+  assert.deepEqual(shown.projects, ["alpha", "beta-renamed", "legacy"]);
+  assert.deepEqual(refIdsOf(shown).projects, { alpha: id(1), "beta-renamed": id(3) });
+  const saved = bindRefIds("client", shown, known, stored, clear);
+  assert.deepEqual(saved.projects, ["alpha", "beta-renamed", "legacy"]);
+  assert.deepEqual(saved.ref_ids, { projects: { alpha: id(1), "beta-renamed": id(3) } }); // "legacy" matches nothing: stays text
 });
 
 test("audit: never healthy on unread data; deleted bound target; built-in targets; two past owners", () => {
   const items = [item(1, "project", "a"), item(2, "project", "b"), item(10, "client", "acme", { draft: { projects: ["a", "zzz", "twice", "was-deleted"], ref_ids: { projects: { "was-deleted": id(99) } } }, live: null, status: "draft", liveSlug: null }), item(11, "testimonial", "t1", { draft: { client: "starter-co" }, live: null, status: "draft", liveSlug: null })];
   assert.ok(auditRefs(input(items, { complete: { items: false, redirects: true, history: true } })).every((x) => x.cls === "unverified"));
   const partial = auditRefs(input(items, { complete: { items: true, redirects: true, history: false } }));
-  assert.equal(only(partial, "a").cls, "valid"); assert.equal(only(partial, "zzz").cls, "unverified");
+  assert.equal(only(partial, "a").cls, "unverified"); assert.equal(only(partial, "zzz").cls, "unverified"); // even a matching slug is not called valid while its history is unread
   const full = auditRefs(input(items, { slugHistory: [{ item_id: id(1), type: "project", slug: "twice" }, { item_id: id(2), type: "project", slug: "twice" }] }));
   assert.equal(only(full, "zzz").cls, "missing"); assert.equal(only(full, "twice").cls, "ambiguous"); assert.equal(only(full, "was-deleted").cls, "missing");
   // "client" here has one CMS record, so it is judged against the CMS. A type with no records and not adopted uses the built-in list.
@@ -105,13 +119,42 @@ test("repair: replace keeps order and other fields, binds the id, does not dupli
   assert.equal(applyRepairs("client", data, []).data, data);
 });
 
-test("publish safeguard: only NEW links that match nothing are refused", () => {
-  const known = [{ id: id(1), type: "project" as const, slug: "real" }, { id: id(2), type: "project" as const, slug: "target" }];
+test("audit: a slug reused after its first owner was renamed or deleted is ambiguous, and affects visitors when live", () => {
+  const client = (draft: Data, live: Data | null) => item(10, "client", "acme", { draft, live, status: live ? "published" : "draft", liveSlug: live ? "acme" : null });
+  const items = [item(1, "project", "old-name-2"), item(9, "project", "reused"), client({ projects: ["reused"] }, { projects: ["reused"] })];
+  const renamed = only(auditRefs(input(items, { slugHistory: [{ item_id: id(1), type: "project", slug: "reused" }, { item_id: id(9), type: "project", slug: "reused" }] })), "reused");
+  assert.equal(renamed.cls, "ambiguous"); assert.equal(renamed.visitorsAffected, true); assert.equal(renamed.proposal, undefined);
+  assert.deepEqual(renamed.candidates.map((c) => c.id).sort(), [id(1), id(9)]);
+  const deleted = only(auditRefs(input(items, { slugHistory: [{ item_id: id(404), type: "project", slug: "reused" }, { item_id: id(9), type: "project", slug: "reused" }] })), "reused");
+  assert.equal(deleted.cls, "ambiguous"); assert.match(deleted.evidence.join(" "), /since been deleted/);
+  const viaAudit = only(auditRefs(input(items, { slugHistory: [{ item_id: "deleted:7", type: "project", slug: "reused" }] })), "reused");
+  assert.equal(viaAudit.cls, "ambiguous");
+  // No current holder, only a deleted one: missing, with the reason, and no proposal.
+  const gone = only(auditRefs(input([client({ projects: ["was-here"] }, null)], { slugHistory: [{ item_id: id(404), type: "project", slug: "was-here" }] })), "was-here");
+  assert.equal(gone.cls, "missing"); assert.equal(gone.proposal, undefined);
+  // Once tied to an identity, the same text is no longer ambiguous: it follows the record.
+  const bound = only(auditRefs(input([item(1, "project", "old-name-2"), item(9, "project", "reused"), client({ projects: ["reused"], ref_ids: { projects: { reused: id(1) } } }, null)], { slugHistory: [{ item_id: id(1), type: "project", slug: "reused" }] })), "reused");
+  assert.equal(bound.cls, "outdated"); assert.equal(bound.proposal?.target.id, id(1)); assert.equal(bound.proposal?.basis, "identity");
+});
+
+test("publish safeguard: exemption compares identity, not slug text", () => {
+  const known = [pj(1, "real"), pj(2, "target"), pj(9, "reused")];
   const redirects = [{ source_path: "/work/moved", target: "/work/target" }];
-  const bad = (draft: Data, live: Data | null) => newInvalidRefs("client", draft, live, known, redirects).map((b) => b.stored);
-  assert.deepEqual(bad({ projects: ["real", "moved", "ghost"] }, null), ["ghost"]);
-  assert.deepEqual(bad({ projects: ["real", "ghost"] }, { projects: ["ghost"] }), []); // already live: reported by Content Health, not a block on unrelated edits
+  const ev = slugEvidence([{ item_id: id(3), type: "project", slug: "reused" }], [], true);
+  const bad = (draft: Data, live: Data | null) => newInvalidRefs("client", draft, live, known, redirects, new Set(), ev).map((b) => `${b.stored}:${b.why}`);
+  assert.deepEqual(bad({ projects: ["real", "moved", "ghost"] }, null), ["ghost:missing"]);
+  assert.deepEqual(bad({ projects: ["real", "ghost"] }, { projects: ["ghost"] }), []); // the same unbound link is already live: reported by Content Health, not a block on unrelated edits
   assert.deepEqual(bad({ projects: ["x"], ref_ids: { projects: { x: id(1) } } }, null), []);
-  assert.deepEqual(bad({ projects: ["real"], ref_ids: { projects: { real: id(50) } } }, null), ["real"]); // bound to a deleted record
+  assert.deepEqual(bad({ projects: ["real"], ref_ids: { projects: { real: id(50) } } }, null), ["real:missing"]); // bound to a deleted record
+  // Same slug text live, but the identity changed: this is a different link and is judged.
+  assert.deepEqual(bad({ projects: ["real"], ref_ids: { projects: { real: id(50) } } }, { projects: ["real"], ref_ids: { projects: { real: id(1) } } }), ["real:missing"]);
+  assert.deepEqual(bad({ projects: ["real"], ref_ids: { projects: { real: id(50) } } }, { projects: ["real"] }), ["real:missing"]);
+  assert.deepEqual(bad({ projects: ["real"], ref_ids: { projects: { real: id(2) } } }, { projects: ["real"], ref_ids: { projects: { real: id(1) } } }), []); // changed to another real record: allowed
+  // The same broken identity is already live: unchanged, so not blocked here.
+  assert.deepEqual(bad({ projects: ["real"], ref_ids: { projects: { real: id(50) } } }, { projects: ["real"], ref_ids: { projects: { real: id(50) } } }), []);
+  // A slug-only link to a reused slug: refused when new, left alone when it is already live unchanged.
+  assert.deepEqual(bad({ projects: ["reused"] }, null), ["reused:reused"]);
+  assert.deepEqual(bad({ projects: ["reused"] }, { projects: ["reused"] }), []);
+  assert.deepEqual(bad({ projects: ["reused"], ref_ids: { projects: { reused: id(9) } } }, { projects: ["reused"] }), []); // decided by a person: allowed
   assert.deepEqual(newInvalidRefs("testimonial", { client: "anything" }, null, [], [], new Set(["client"] as const)), []);
 });

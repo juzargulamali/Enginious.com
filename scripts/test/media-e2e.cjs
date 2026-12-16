@@ -129,7 +129,10 @@ const sql = (q) => require("child_process").execFileSync("psql", ["-h", "/var/tm
   await p.goto(`${BASE}/admin/media/${id1}`, { waitUntil: "load" });
   await p.locator('div[role="presentation"] img').click({ position: { x: 100, y: 60 } });
   { const crops = await p.locator('[data-testid="crops"] img').evaluateAll((els) => els.map((e) => e.style.objectPosition));
-    ok("the landscape, portrait and showroom previews follow the focal point", crops.length === 3 && crops.every((c) => c === crops[0]) && crops[0] !== "50% 50%" && parseFloat(crops[0]) < 50, crops.join(" / ")); }
+    ok("the landscape and portrait previews follow the focal point", crops.length === 3 && crops[1] === crops[0] && crops[0] !== "50% 50%" && parseFloat(crops[0]) < 50, crops.join(" / "));
+    // Showroom: the whole image stands on the bottom centre of its box (placed by the stylesheet, like its animation); the focal point must not move it.
+    const sp = await p.locator('[data-testid="crop-showroom"]').evaluate((e) => [e.style.objectPosition, getComputedStyle(e).objectPosition, getComputedStyle(e).objectFit]);
+    ok("the showroom preview ignores the focal point and stands on the bottom centre", sp[0] === "" && sp[1] === "50% 100%" && sp[2] === "contain", sp.join(" / ")); }
   await p.fill("#m-credit", "Test Studio"); await p.fill("#m-licence", "Supplied for testing"); await p.fill("#m-cap", "A caption");
   await p.getByRole("button", { name: "Save changes" }).click(); await sleep(1500);
   const meta = sql(`select credit || '|' || licence || '|' || caption || '|' || (focal_x < 0.5)::text || '|' || (focal_y < 0.5)::text from media_assets where id = '${id1}'`);
@@ -242,6 +245,82 @@ const sql = (q) => require("child_process").execFileSync("psql", ["-h", "/var/tm
   await p.goto(`${BASE}/admin/media/${privId}`, { waitUntil: "load" });
   p.once("dialog", (d) => d.accept()); await p.getByRole("button", { name: "Delete media" }).click(); await p.waitForURL(/\/admin\/media$/, { timeout: 15000 });
   ok("unreferenced media deletes, along with its files", sql(`select count(*) from media_assets where id = '${privId}'`) === "0" && sql(`select count(*) from storage.objects where name like '%${prow.split("/")[1]}%' and bucket_id = 'private'`) === "0");
+
+  // ---- the stated upload limit is the real one: min(what the buckets accept, the app's ceiling); never more than is confirmed
+  { const setLimits = async (mode) => (await fetch(`${MOCK}/__mock/media-limits`, { method: "POST", body: JSON.stringify({ mode }) })).json();
+    const hint = async () => { await p.goto(BASE + "/admin/media", { waitUntil: "load" }); const el = p.locator('[data-testid="upload-limit"]'); return { text: await el.innerText(), image: +(await el.getAttribute("data-image-limit")), pdf: +(await el.getAttribute("data-pdf-limit")), confirmed: await el.getAttribute("data-confirmed"), caveat: await p.locator('[data-testid="limit-unconfirmed"]').innerText().catch(() => "") }; };
+    const mb = (n) => (n / 1048576).toFixed(1) + " MB";
+    const rows = () => sql("select count(*) from media_assets"), waiting = () => sql("select count(*) from storage.objects where bucket_id = 'private' and name like 'incoming/%'");
+    try {
+      await setLimits("ok");
+      const bucket = +sql("select file_size_limit from storage.buckets where id = 'private'"), docs = +sql("select file_size_limit from storage.buckets where id = 'documents'");
+      const h = await hint();
+      ok("limits readable: the uploader states min(bucket, 25 MB) and marks it confirmed", h.confirmed === "yes" && h.image === Math.min(bucket, 25 * 1048576) && h.pdf === Math.min(bucket, docs, 25 * 1048576) && h.text.includes(`up to ${mb(h.image)}`) && h.caveat === "", JSON.stringify(h));
+
+      for (const mode of ["missing", "error"]) {
+        await setLimits(mode);
+        const u = await hint();
+        ok(`limits ${mode}: the uploader falls back to 15 MB, says it could not be confirmed, and does not advertise 25 MB as the limit`, u.confirmed === "no" && u.image === 15 * 1048576 && u.pdf === 15 * 1048576 && /up to 15\.0 MB/.test(u.text) && !/25\.0 MB/.test(u.text) && /could not be confirmed/.test(u.caveat) && /15\.0 MB/.test(u.caveat), JSON.stringify(u));
+      }
+      // still "error": a 16 MB image is refused in the browser, before anything is sent
+      const before = rows(), n = calls.length;
+      await p.selectOption("#up-kind", "scene"); await p.fill("#up-alt", "Too large while unconfirmed");
+      await p.locator("#up-file").setInputFiles({ name: "sixteen.png", mimeType: "image/png", buffer: Buffer.concat([small, Buffer.alloc(16 * 1024 * 1024)]) });
+      const early = await p.locator('[data-testid="too-large"]').innerText({ timeout: 10000 }).catch(() => "");
+      ok("an oversized file is refused as soon as it is chosen, with the effective limit stated", /That file is 16\.\d MB\. The limit for images is 15\.0 MB\./.test(early) && /could not be confirmed/.test(early) && /Nothing was uploaded/.test(early), early);
+      await p.getByRole("button", { name: "Upload", exact: true }).click(); await sleep(1500);
+      ok("pressing Upload sends nothing and saves nothing", calls.length === n && rows() === before && waiting() === "0", calls.slice(n).join(","));
+      const signed = await p.evaluate(async () => { const r = await fetch("/api/admin/media/sign", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ size: 16 * 1024 * 1024, document: false }) }); return { status: r.status, body: await r.json() }; });
+      ok("the server refuses it as well (the browser is not trusted), with the same limit", signed.status === 413 && signed.body.limit === 15 * 1048576 && signed.body.confirmed === false && /The limit for images is 15\.0 MB/.test(signed.body.error) && waiting() === "0", JSON.stringify(signed));
+      const pageId = sql("select id from media_assets where kind <> 'document' order by created_at limit 1");
+      await p.goto(`${BASE}/admin/media/${pageId}`, { waitUntil: "load" });
+      ok("\"Replace file\" states the same limit", /At most 15\.0 MB\..*could not be confirmed/.test(await p.locator('[data-testid="replace-limit"]').innerText()), await p.locator('[data-testid="replace-limit"]').innerText().catch(() => "missing"));
+    } finally { await setLimits("ok"); }
+
+    // ---- a failed direct upload or a failed ingest: said plainly, retryable where a retry can work, and nothing is left behind
+    const startLarge = async (alt) => { await p.goto(BASE + "/admin/media", { waitUntil: "load" }); await p.selectOption("#up-kind", "scene"); await p.selectOption("#up-status", "concept"); await p.fill("#up-alt", alt); await p.locator("#up-file").setInputFiles({ name: "retry-me.jpg", mimeType: "image/jpeg", buffer: camera }); await p.getByRole("button", { name: "Upload", exact: true }).click(); await p.locator(".adm-xfer .adm-alert-error").waitFor({ timeout: 45000 }).catch(() => {}); await sleep(1200); };
+    const xfer = async () => ({ text: await p.locator(".adm-xfer .adm-alert-error").innerText().catch(() => ""), retry: await p.locator(".adm-xfer").getByRole("button", { name: "Try again" }).count() });
+    const before = rows();
+    const PUT = "**/storage/v1/object/upload/sign/**";
+    const cors = { "Access-Control-Allow-Origin": "*" };
+    await p.route(PUT, (route) => (route.request().method() === "PUT" ? route.fulfill({ status: 400, headers: cors, contentType: "application/json", body: JSON.stringify({ statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" }) }) : route.continue()));
+    await startLarge("Storage says too large");
+    { const x = await xfer(); ok("storage refusing the file as too large (HTTP 400 carrying 413) is explained with the limit, and no pointless retry is offered", /Storage refused the file because it is too large \(the limit is \d+\.\d MB\)\. Nothing was saved/.test(x.text) && x.retry === 0 && rows() === before && waiting() === "0", JSON.stringify(x)); }
+    await p.unroute(PUT);
+    await p.route(PUT, (route) => (route.request().method() === "PUT" ? route.fulfill({ status: 500, headers: cors, contentType: "application/json", body: "{}" }) : route.continue()));
+    await startLarge("Storage is down");
+    { const x = await xfer(); ok("a failed direct upload shows a clear message with Try again, and leaves no row and no waiting file", /Storage did not accept the file \(error 500\)\. Nothing was saved\. Try again/.test(x.text) && x.retry === 1 && rows() === before && waiting() === "0", JSON.stringify(x) + ` rows=${rows()} waiting=${waiting()}`); }
+    await p.unroute(PUT);
+    const INGEST = "**/api/admin/media/ingest";
+    await p.route(INGEST, (route) => route.fulfill({ status: 502, contentType: "text/html", body: "<h1>Bad gateway</h1>" }));
+    await startLarge("Ingest never answered");
+    { const x = await xfer(); ok("a failed ingest shows a clear message with Try again, and leaves no row and no waiting file", /The upload failed\. Nothing was saved\. Please try again/.test(x.text) && x.retry === 1 && rows() === before && waiting() === "0", JSON.stringify(x) + ` rows=${rows()} waiting=${waiting()}`); }
+    await p.unroute(INGEST);
+    await p.locator(".adm-xfer").getByRole("button", { name: "Try again" }).click();
+    await p.waitForURL(/\/admin\/media\/[a-z0-9-]+$/, { timeout: 45000 }).catch(() => {});
+    ok("Try again then completes the same upload: exactly one new row, nothing waiting", /\/admin\/media\/retry-me-[a-z0-9]{6}$/.test(p.url()) && +rows() === +before + 1 && waiting() === "0", p.url() + ` rows=${rows()}`);
+  }
+
+  // ---- review note: an image marked REAL that may be a stock picture (never reclassified automatically)
+  { const pic = await sharp({ create: { width: 640, height: 480, channels: 3, background: "#3a6f8f" } }).jpeg().toBuffer();
+    await upload({ name: "shutterstock_1234567890.jpg", mimeType: "image/jpeg", buffer: pic }, { status: "real", alt: "Reception desk with a screen" });
+    await p.waitForURL(/\/admin\/media\/[a-z0-9-]+$/, { timeout: 15000 }).catch(() => {});
+    const sid = p.url().split("/").pop();
+    const note = p.locator('[data-testid="stock-review"]');
+    ok("the asset page warns that a 'real' image may be stock, and says the evidence is a filename hint only", (await note.getAttribute("data-evidence").catch(() => "")) === "filename" && /Filename hint only/.test(await note.innerText()) && /shutterstock/.test(await note.innerText()) && /Nothing is changed automatically/.test(await note.innerText()), await note.innerText().catch(() => "missing"));
+    await p.fill("#m-licence", "Unsplash License");
+    ok("a licence naming a stock library is labelled as evidence from the file's details", (await note.getAttribute("data-evidence")) === "field" && /the licence names Unsplash/.test(await note.innerText()), await note.innerText().catch(() => "missing"));
+    await p.fill("#m-licence", "");
+    await p.selectOption("#m-status", "stock");
+    ok("the note goes away once the editor sets the status to stock", (await note.count()) === 0);
+    ok("nothing was reclassified by the check itself", sql(`select status from media_assets where id = '${sid}'`) === "real");
+    const listed = await cards("?show=stock-check");
+    ok("the library can list images marked real that may be stock, with the evidence on the card", listed.includes(sid) && /filename hint only/.test(await p.locator(`.adm-mcard[data-id="${sid}"] [data-k="stock-check"]`).innerText().catch(() => "")), listed.join(","));
+    await p.goto(BASE + "/admin/health", { waitUntil: "load" });
+    await p.getByRole("searchbox", { name: "Search issues" }).fill("stock picture"); await sleep(500);
+    const issue = p.locator('li[data-code="media.stock_as_real"]').filter({ hasText: "filename hint only" }).first();
+    ok("Content Health lists it as a recommended review with a link to the file", (await issue.getAttribute("data-severity").catch(() => "")) === "recommended" && (await issue.locator(`a[href="/admin/media/${sid}#m-status"]`).count()) === 1, await issue.innerText().catch(() => "missing"));
+  }
 
   await p.goto(BASE + "/admin/media", { waitUntil: "load" });
   await p.screenshot({ path: "/tmp/claude-0/adm/media-library.png" });

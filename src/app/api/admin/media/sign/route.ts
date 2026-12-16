@@ -28,12 +28,12 @@ export async function POST(request: Request) {
   const size = Number(body.size), isDoc = body.document === true;
   if (!Number.isFinite(size) || size <= 0) return json({ error: "That file is empty." }, 400);
   const limits = await mediaLimits(g.sb), limit = uploadLimit(isDoc, limits);
-  if (size > limit) return json({ error: tooLargeMessage(size, isDoc, limits), limit }, 413);
+  if (size > limit) return json({ error: tooLargeMessage(size, isDoc, limits), limit, confirmed: limits.confirmed }, 413);
   await sweepIncoming(g.sb);
   const path = `incoming/${randomUUID()}`;
   const { data, error } = await g.sb.storage.from("private").createSignedUploadUrl(path);
-  if (error || !data?.signedUrl) return json({ error: "Storage would not accept an upload just now. You may not have permission, or storage is unavailable." }, 502);
-  return json({ ok: true, path, url: data.signedUrl, limit });
+  if (error || !data?.signedUrl) return json({ error: "Storage would not accept an upload just now. Nothing was saved. You may not have permission, or storage is unavailable: try again in a moment." }, 502);
+  return json({ ok: true, path, url: data.signedUrl, limit, confirmed: limits.confirmed });
 }
 
 /** Cancelled or failed in the browser: throw the partial upload away. */

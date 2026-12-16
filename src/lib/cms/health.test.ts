@@ -51,3 +51,85 @@ test("draft queue: blocked drafts, pending edits and imports awaiting review", (
   ]);
   assert.deepEqual(codes(draftIssues(s)), ["draft.blocked", "draft.import_review", "draft.pending"]);
 });
+
+test("categories: an uncategorised working copy of a live record is not a live problem", async () => {
+  const { GROUP_LABEL, GROUP_DESCRIPTION } = await import("./health-types.ts");
+  const site = item("setting", "site", { technology_categories: [{ label: "Interactive" }, { label: "Interactive Digital Games", key: "games" }] });
+  const s = snap([site,
+    // (a) live copy is fine, working copy lost its category: visitors are not affected.
+    item("technology", "batak", { summary: "edited" }, { title: "Basketball Batak", live: { category: "interactive", summary: "s" }, version: 4, publishedVersion: 3 }),
+    item("technology", "quiet", { summary: "s" }, { live: { category: "interactive", summary: "s" } }),
+    item("technology", "stale", { category: "gone", summary: "s" }, { live: { category: "interactive", summary: "s" }, version: 3 }),
+    // (b) the live copy itself has no category, or an unknown one: visitors are affected.
+    item("technology", "live-none", { summary: "s" }),
+    item("technology", "live-unknown", { category: "lasers", summary: "s" }),
+    item("technology", "new", { summary: "s" }, { status: "draft", live: null, publishedVersion: null }),
+    item("technology", "old", { summary: "s" }, { status: "archived", live: null, publishedVersion: null }),
+  ]);
+  const all = categoryIssues(s);
+  const of = (slug: string) => all.filter((i) => i.record?.slug === slug);
+  const [batak] = of("batak");
+  assert.equal(of("batak").length, 1);
+  assert.equal(batak.code, "category.live_ok_draft_none"); assert.equal(batak.visitorsAffected, false); assert.equal(batak.group, "draft"); assert.equal(batak.scope, "draft");
+  assert.equal(batak.severity, "attention"); // it has unpublished edits that cannot go live
+  assert.match(batak.why, /Visitors are not affected/); assert.match(batak.what, /live under "Interactive"/);
+  assert.equal(of("quiet")[0].code, "category.live_ok_draft_none"); assert.equal(of("quiet")[0].severity, "recommended");
+  assert.equal(of("stale")[0].code, "category.unavailable"); assert.equal(of("stale")[0].visitorsAffected, false); assert.match(of("stale")[0].why, /Visitors are not affected/);
+  assert.deepEqual(codes(of("live-none")), ["category.live_invalid"]); assert.equal(of("live-none")[0].visitorsAffected, true); assert.equal(of("live-none")[0].group, "live");
+  assert.equal(of("live-unknown")[0].code, "category.live_invalid"); assert.match(of("live-unknown")[0].why, /Visitors are affected/);
+  assert.deepEqual(codes(of("new")), ["category.not_selected"]);
+  assert.equal(of("old").length, 0);
+  // An empty published category is expected to be hidden publicly: reported once, as information, never as a live problem.
+  const empty = all.filter((i) => i.code === "category.empty");
+  assert.deepEqual(empty.map((i) => i.id), ["category.empty:games"]);
+  assert.equal(empty[0].visitorsAffected, false); assert.equal(empty[0].severity, "recommended"); assert.match(empty[0].why, /not shown to visitors/);
+  assert.equal(empty[0].href, "/admin/content/technology?f=category&v=games");
+  // Only issues the public site shows count as "affecting visitors", whatever queue they are in.
+  const report = buildHealth(s);
+  assert.equal(report.totals.visitors, report.issues.filter((i) => i.visitorsAffected === true).length);
+  assert.ok(report.issues.filter((i) => i.code.startsWith("category.") && i.visitorsAffected === true).every((i) => i.code === "category.live_invalid"));
+  assert.notEqual(GROUP_LABEL.live, "Live website issues");
+  for (const g of Object.keys(GROUP_LABEL)) assert.ok(GROUP_DESCRIPTION[g as keyof typeof GROUP_DESCRIPTION].length > 10);
+});
+
+test("category counts: live and working copies are counted separately; an empty category is visible as empty", async () => {
+  const { techCategoryCounts } = await import("../../content/technologies.ts");
+  const live = [{ key: "interactive", label: "Interactive", blurb: "" }, { key: "games", label: "Interactive Digital Games", blurb: "" }, { key: "old", label: "Old", blurb: "" }];
+  const work = [{ key: "interactive", label: "Interactive", blurb: "" }, { key: "games", label: "Interactive Digital Games", blurb: "" }, { key: "next", label: "Next", blurb: "" }];
+  const c = techCategoryCounts(live, work, [
+    { draftCategory: "interactive", liveCategory: "interactive" },
+    { draftCategory: "", liveCategory: "interactive" },          // uncategorised draft of a live record
+    { draftCategory: "gone", liveCategory: "interactive" },      // invalid draft of a live record
+    { draftCategory: "next", liveCategory: "interactive" },      // moved to a category that is not published yet: a pending change, not a fault
+    { draftCategory: undefined, liveCategory: "" },              // live with no category
+    { draftCategory: "lasers", liveCategory: "lasers" },         // live with an unknown category
+    { draftCategory: "games", liveCategory: null },              // draft only
+    { draftCategory: " ", liveCategory: null },
+  ]);
+  const row = (k: string) => c.rows.find((r) => r.key === k)!;
+  assert.deepEqual(c.rows.map((r) => r.key), ["interactive", "games", "old", "next", "gone", "lasers"]);
+  assert.deepEqual([row("interactive").published, row("interactive").working], [4, 1]);
+  assert.deepEqual([row("games").published, row("games").working, row("games").inLive], [0, 1, true]); // empty publicly, so hidden
+  assert.deepEqual([row("old").inLive, row("old").inWork, row("next").inLive, row("next").inWork], [true, false, false, true]);
+  assert.deepEqual([row("lasers").inLive, row("lasers").inWork, row("lasers").published], [false, false, 1]);
+  assert.deepEqual(c.none, { published: 1, working: 3 });
+  assert.equal(c.uncategorisedDraftOfLive, 2); assert.equal(c.liveInvalid, 2);
+  // Totals add up: nothing is dropped and nothing is counted twice.
+  assert.equal(c.rows.reduce((n, r) => n + r.working, 0) + c.none.working, 8);
+  assert.equal(c.rows.reduce((n, r) => n + r.published, 0) + c.none.published, 6);
+});
+
+test("return links: only Content health is accepted as a return target; links keep their own query and anchor", async () => {
+  const { safeHealthReturn, withFrom, issueDomId, singularLabel } = await import("./admin-helpers.ts");
+  for (const good of ["/admin/health", "/admin/health?group=draft&q=batak&visitors=1#hi-category-live_invalid-1", "/admin/health/relationships?scope=live", "/admin/health#hi-x"]) assert.equal(safeHealthReturn(good), good);
+  for (const bad of [undefined, null, 5, "", "/admin", "/admin/healthy", "/admin/health.evil", "https://evil.example/admin/health", "//evil.example/admin/health", "/admin/health//evil.example", "/admin/health/../users", "/admin/health?x=\\evil", "/admin/health?q=a b", " /admin/health", "/admin/health\n", "javascript:alert(1)", `/admin/health?q=${"a".repeat(2100)}`]) assert.equal(safeHealthReturn(bad), null, String(bad).slice(0, 40));
+  assert.equal(withFrom("/admin/content/technology/1", null), "/admin/content/technology/1");
+  assert.equal(withFrom("/admin/content/technology/1#f-category", "/admin/health?group=draft#hi-a"), "/admin/content/technology/1?from=%2Fadmin%2Fhealth%3Fgroup%3Ddraft%23hi-a#f-category");
+  assert.equal(withFrom("/admin/content/project/2?compare=1", "/admin/health"), "/admin/content/project/2?compare=1&from=%2Fadmin%2Fhealth");
+  const u = new URL(withFrom("/admin/content/technology/1#f-category", "/admin/health?q=basketball+batak&n=80#hi-a"), "https://cms.example");
+  assert.equal(safeHealthReturn(u.searchParams.get("from")), "/admin/health?q=basketball+batak&n=80#hi-a"); assert.equal(u.hash, "#f-category");
+  assert.equal(issueDomId("category.live_invalid:0000-1"), "hi-category-live_invalid-0000-1");
+  assert.match(issueDomId("ref.missing:client/c1/projects/ghost slug"), /^hi-[A-Za-z0-9_-]+$/);
+  assert.deepEqual(["Technology categories", "Verified outcomes", "Confirmed specifications", "Process", "Steps (for the process section)", "Extra map locations", "Delivery process for this region"].map(singularLabel),
+    ["technology category", "verified outcome", "confirmed specification", "process", "step", "extra map location", "delivery process for this region"]);
+});

@@ -178,9 +178,11 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   for (const r of byType.page_seo) pageSeo[r.slug] = seoOf(r.data);
   const shortAnswers: SiteContent["shortAnswers"] = { technology: {}, solution: {}, region: {} };
   for (const t of ["technology", "solution", "region"] as const) for (const r of byType[t]) { const v = str(r.data.short_answer); if (v) shortAnswers[t][r.slug] = v; }
+  const videoDates: SiteContent["videoDates"] = { project: {}, technology: {} };
+  for (const t of ["project", "technology"] as const) for (const r of byType[t]) { const v = str(r.data.video_date); if (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) videoDates[t][r.slug] = v; }
 
   const images: Record<string, ImageAsset> = { ...IMAGES };
   for (const m of media) { if (m.visibility !== "public") continue; const a = toImageAsset(m); if (a) images[m.id] = a; }
 
-  return { sources, projects, technologies, techCategories, mapPlaces, people, leaders, clients, testimonials, regions, settings, faqs, solutions, articles, roles, company, pageSeo, shortAnswers, images, slots };
+  return { sources, projects, technologies, techCategories, mapPlaces, people, leaders, clients, testimonials, regions, settings, faqs, solutions, articles, roles, company, pageSeo, shortAnswers, videoDates, images, slots };
 }

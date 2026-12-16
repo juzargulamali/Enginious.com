@@ -163,7 +163,7 @@ export function PlacesMap() {
               ) : (
                 <p className="muted">Project details are being added.</p>
               )}
-              {place.evidence.some((e) => e.level === "country") && <p className="muted pm-note">Projects marked country level are recorded for {place.country} as a whole, not for {place.name} specifically.</p>}
+              {place.evidence.some((e) => e.level === "country") && <p className="muted pm-note">Projects marked country level took place elsewhere in {place.country}, not in {place.name} itself.</p>}
             </div>
           )}
         </aside>

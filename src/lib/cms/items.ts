@@ -117,11 +117,11 @@ export async function getRevisions(id: string): Promise<RevisionRow[]> {
 }
 
 /** Titles of items of the given types, for reference pickers (refs fields). */
-export async function listOptions(type: ContentType): Promise<{ slug: string; title: string; status: Status }[]> {
+export async function listOptions(type: ContentType): Promise<{ id: string; slug: string; title: string; status: Status }[]> {
   const sb = await supabaseUser();
   if (!sb) return [];
-  const { data } = await sb.from("content_items").select("slug,title,status").eq("type", type).neq("status", "archived").order("title").limit(500);
-  return (data ?? []) as { slug: string; title: string; status: Status }[];
+  const { data } = await sb.from("content_items").select("id,slug,title,status").eq("type", type).neq("status", "archived").order("title").limit(500);
+  return (data ?? []) as { id: string; slug: string; title: string; status: Status }[];
 }
 
 export interface Counts { total: number; draft: number; published: number; pending: number; archived: number }

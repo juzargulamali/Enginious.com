@@ -113,6 +113,91 @@ const shot = async (p, name, full = false) => { if (SHOTS) await p.screenshot({ 
   ok("publishing a new link that matches nothing is refused with the reason", /ghost-project-xyz/.test(why) && /does not match any record/.test(why));
   ok("...the live version did not change", sql(`select (data->'projects')::text like '%ghost%' from content_published where type='client' and slug='${client2}'`) === "f");
 
+  // ===== Final correction pass: scoped review, remembered dismissals, stale proposals, slug reuse =====
+  // Fixtures: one published client and one draft-only client both hold the old slug of the renamed project as text only.
+  const client3 = sql(`select slug from content_items where type='client' and status='published' and slug not in ('${clientSlug}','${client2}') order by slug limit 1`);
+  sql(`update content_items set draft = jsonb_set(draft, '{projects}', coalesce(draft->'projects','[]') || '["${s1}"]') where type='client' and slug='${client3}'`);
+  sql(`update content_published set data = jsonb_set(data, '{projects}', coalesce(data->'projects','[]') || '["${s1}"]') where type='client' and slug='${client3}'`);
+  sql(`insert into content_items (type, slug, title, draft) values ('client', 'fx-draft-client', 'Fx Draft Client', '{"projects":["${s1}"]}')`);
+  const rb = "[data-repair-board]";
+  const selected = async () => Number(/^(\d+) change/.exec(await p.locator("[data-selected]").innerText())?.[1] ?? -1);
+  await p.goto(BASE + "/admin/health/relationships?scope=live", { waitUntil: "load" });
+  ok("repair: the scope in the address is applied (Affecting visitors)", (await p.locator('[data-scope="live"]').getAttribute("aria-pressed")) === "true");
+  const liveRows = await p.locator(`${rb} li.hl-repair`).count();
+  ok("repair: the visitor-facing view lists the published client and not the draft-only one", (await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).count()) === 0 && (await p.locator(`${rb} li[data-key$=":projects:${s1}"]`).count()) >= 1 && liveRows >= 1);
+  ok("repair: every row in that view affects visitors", (await p.locator(`${rb} li.hl-repair .hl-vis[data-v="yes"]`).count()) === liveRows);
+  ok("repair: counts name relationships and distinct records", /\d+ relationships? in \d+ records?/.test(await p.locator("[data-repair-count]").innerText()) && /\d+ in \d+ record/.test(await p.locator('[data-scope="draft"] [data-scope-count]').innerText()));
+  const liveProposals = await p.locator(`${rb} li.hl-repair [data-accept]`).count();
+  await p.locator("[data-accept-verified]").click();
+  ok("repair: 'accept verified in this view' selects only the visitor-facing proposals", (await selected()) === liveProposals && liveProposals >= 1, `${await selected()} vs ${liveProposals}`);
+  await p.locator('[data-scope="draft"]').click(); await sleep(200);
+  ok("repair: switching scope updates the address and keeps the selection", /scope=draft/.test(p.url()) && (await selected()) === liveProposals);
+  ok("repair: the draft-only client is in the working-copy view, marked as not affecting visitors", (await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).count()) === 1 && (await p.locator(`${rb} li.hl-repair .hl-vis[data-v="yes"]`).count()) === 0);
+  await p.fill(`${rb} input[type="search"]`, "fx draft"); await sleep(200);
+  ok("repair: search narrows the view and the address remembers it", (await p.locator(`${rb} li.hl-repair`).count()) === 1 && /q=fx/.test(p.url()));
+  await p.locator("[data-accept-verified]").click();
+  ok("repair: accepting inside the filtered view adds exactly what is shown", (await selected()) === liveProposals + 1);
+  await p.locator("[data-review]").click();
+  { const g = async (k) => p.locator(`[data-review-group="${k}"]`).count();
+    ok("review: the summary separates published records, records with unpublished edits and draft-only records", (await g("draft")) === 1 && (await g("published")) + (await g("pending")) >= 1 && /Fx Draft Client/.test(await p.locator('[data-review-group="draft"]').innerText()) && !/Fx Draft Client/.test(await p.locator('[data-review-group="published"], [data-review-group="pending"]').allInnerTexts().then((t) => t.join(" "))));
+    ok("review: it says existing unpublished edits are kept and nothing is published", /Nothing is published/.test(await p.locator("[data-repair-review]").innerText()) && /checked against the current evidence again/.test(await p.locator("[data-repair-review]").innerText())); }
+  // Stale proposal: between review and apply, the slug turns out to have had a second owner. The proposal must not be applied.
+  const otherProject = sql(`select id from content_items where type='project' and id <> '${pid1}' order by slug limit 1`);
+  sql(`insert into content_slug_history (item_id, type, slug) values ('${otherProject}', 'project', '${s1}')`);
+  const c3before = sql(`select version || '|' || (draft->'projects')::text from content_items where type='client' and slug='${client3}'`);
+  await p.locator("[data-apply]").click(); await p.waitForSelector("[data-repair-outcomes]", { timeout: 20000 });
+  { const out = await p.locator("[data-repair-outcomes]").innerText();
+    ok("a proposal whose evidence changed after the review is not applied", /evidence .* has changed/i.test(out) && !/Applied/.test(out), out.slice(0, 200));
+    ok("...the records are untouched (no version, no link change)", sql(`select version || '|' || (draft->'projects')::text from content_items where type='client' and slug='${client3}'`) === c3before && sql(`select version || '|' || (draft->'projects')::text from content_items where slug='fx-draft-client'`) === `1|["${s1}"]`); }
+  await p.goto(BASE + "/admin/health/relationships?q=fx+draft", { waitUntil: "load" });
+  { const r = p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).first();
+    ok("...and the link is now 'ambiguous' with no proposal (two past owners)", (await r.getAttribute("data-class")) === "ambiguous" && (await r.locator("[data-accept]").count()) === 0); }
+  sql(`delete from content_slug_history where item_id='${otherProject}' and slug='${s1}'`);
+
+  // Remembered dismissals: stored without touching the record; hidden for the next visit; back when the evidence changes.
+  await p.goto(BASE + "/admin/health/relationships?q=fx+draft", { waitUntil: "load" });
+  await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).first().locator("[data-reject]").click();
+  await p.waitForFunction(() => !document.querySelector("[data-repair-board] li.hl-repair"), null, { timeout: 15000 });
+  ok("dismissing a proposal records it in the audit log and changes no content", sql(`select count(*) from cms_audit where action='content.repair_dismiss' and target='client/fx-draft-client'`) === "1" && sql(`select version from content_items where slug='fx-draft-client'`) === "1");
+  await p.goto(BASE + "/admin/health/relationships?q=fx+draft", { waitUntil: "load" });
+  ok("the dismissal is remembered on the next visit", (await p.locator(`${rb} li.hl-repair`).count()) === 0 && /Dismissed \(1\)/.test(await p.locator("[data-view-dismissed]").innerText()));
+  await p.locator("[data-view-dismissed]").click(); await sleep(200);
+  ok("dismissed entries can be listed and reconsidered", (await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).count()) === 1 && (await p.locator("[data-reconsider]").count()) === 1);
+  sql(`insert into redirects (source_path, target, status_code, enabled) values ('/work/${s1}', '/work/${s1}-final', 301, true)`); // new evidence
+  await sleep(1200);
+  await p.goto(BASE + "/admin/health/relationships?q=fx+draft", { waitUntil: "load" });
+  ok("when the evidence changes, a dismissed entry comes back, marked as such", (await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).locator("[data-reopened]").count()) === 1);
+  sql(`delete from redirects where source_path='/work/${s1}'`);
+
+  // Slug reuse through the ordinary editor save: an unrelated project takes the old slug.
+  sql(`insert into content_items (type, slug, title, draft) values ('project', '${s1}', 'Unrelated Reuser', '{"summary":"Unrelated."}')`);
+  const reuser = sql(`select id from content_items where type='project' and slug='${s1}'`);
+  const fxId = sql(`select id from content_items where slug='fx-draft-client'`);
+  const saveDraft = async () => { await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d|All changes saved/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 }); };
+  await p.goto(`${BASE}/admin/content/client/${fxId}`, { waitUntil: "load" }); await p.waitForSelector("#ed-title");
+  await p.fill("#ed-title", "Fx Draft Client edited"); await saveDraft();
+  ok("saving a record does NOT tie an old slug-only link to an unrelated record that reused the slug", sql(`select coalesce(draft#>>'{ref_ids,projects,${s1}}','none') || '|' || version from content_items where id='${fxId}'`) === "none|2");
+  await p.goto(BASE + "/admin/health/relationships?q=fx+draft", { waitUntil: "load" });
+  ok("...Content health calls it ambiguous and names both records", (await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).first().getAttribute("data-class")) === "ambiguous" && /Unrelated Reuser/.test(await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).first().innerText()));
+  await p.goto(`${BASE}/admin/content/client/${fxId}`, { waitUntil: "load" }); await p.waitForSelector("#ed-title");
+  await p.getByRole("button", { name: /Save and (publish|update live page)/ }).click(); await p.waitForSelector("[data-publish-problems]", { timeout: 20000 });
+  ok("...and it cannot be published until someone decides", /belonged to more than one record/.test(await p.locator("[data-publish-problems]").innerText()));
+  await p.locator('[data-field="projects"] .adm-chip button').first().click();
+  await p.locator('[data-field="projects"] select').selectOption(s1); await saveDraft();
+  ok("choosing the record in the editor ties the link to the record that was picked", sql(`select draft#>>'{ref_ids,projects,${s1}}' from content_items where id='${fxId}'`) === reuser);
+  // A bound link whose record is deleted, and whose slug is then taken by another record, stays tied to the deleted identity.
+  sql(`delete from content_items where id='${reuser}'`);
+  sql(`insert into content_items (type, slug, title, draft) values ('project', '${s1}', 'Second Reuser', '{"summary":"Second."}')`);
+  await p.goto(`${BASE}/admin/content/client/${fxId}`, { waitUntil: "load" }); await p.waitForSelector("#ed-title");
+  await p.fill("#ed-title", "Fx Draft Client edited twice"); await saveDraft();
+  ok("a link tied to a deleted record is not transferred to the record that reused its slug", sql(`select draft#>>'{ref_ids,projects,${s1}}' from content_items where id='${fxId}'`) === reuser);
+  ok("...the deleted record's slug history is kept", Number(sql(`select count(*) from content_slug_history where item_id='${reuser}'`)) >= 1);
+  await p.goto(BASE + "/admin/health/relationships?q=fx+draft", { waitUntil: "load" });
+  ok("...Content health reports it as missing (record deleted), with no proposal", (await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).first().getAttribute("data-class")) === "missing" && (await p.locator(`${rb} li.hl-repair`, { hasText: "Fx Draft Client" }).first().locator("[data-accept]").count()) === 0);
+  sql(`delete from content_items where type='project' and slug='${s1}'; delete from content_items where id='${fxId}'`);
+  sql(`update content_items set draft = jsonb_set(draft, '{projects}', (draft->'projects') - '${s1}') where type='client' and slug='${client3}'`);
+  sql(`update content_published set data = jsonb_set(data, '{projects}', (data->'projects') - '${s1}') where type='client' and slug='${client3}'`);
+
   // ----- 7. lists: filters, duplicates, bulk actions with explicit scope
   await p.goto(`${BASE}/admin/content/project?f=region&v=ksa`, { waitUntil: "load" });
   const n = await p.locator("table.adm-table tbody tr").count();

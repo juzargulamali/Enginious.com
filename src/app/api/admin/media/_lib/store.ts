@@ -5,7 +5,7 @@ import { revalidateTag } from "next/cache";
 import { assertStaff, AuthError } from "@/lib/cms/auth";
 import { supabaseUser } from "@/lib/supabase/server";
 import { checkPdf, contentHash, processImage, UploadError } from "@/lib/cms/media-process";
-import { LEGACY_LIMITS, safeDisplayName, sniffType, type BucketLimits } from "@/lib/upload";
+import { safeDisplayName, sniffType } from "@/lib/upload";
 import { slugify } from "@/lib/cms/schema";
 
 // Shared by the three upload routes (small file through the app, signed direct upload, ingest of a direct upload).
@@ -54,13 +54,7 @@ export function readFields(get: (key: string) => unknown): NewFields {
 /** The content_hash column arrives with the media_phase2 migration. Until then every query that names it must fall back. */
 export const missingColumn = (e: { code?: string; message?: string } | null | undefined) => !!e && (e.code === "42703" || e.code === "PGRST204" || /content_hash/.test(e.message ?? ""));
 
-/** What the buckets accept right now. The function arrives with the migration; without it the older limits apply. */
-export async function mediaLimits(sb: Sb): Promise<BucketLimits> {
-  const { data, error } = await sb.rpc("cms_media_limits");
-  const d = data as { private?: unknown; documents?: unknown } | null;
-  if (error || !d || typeof d.private !== "number" || typeof d.documents !== "number") return LEGACY_LIMITS;
-  return { private: d.private, documents: d.documents, raised: d.private > LEGACY_LIMITS.private };
-}
+export { mediaLimits } from "@/lib/cms/media-limits";
 
 export interface Duplicate { id: string; title: string }
 /**
@@ -111,6 +105,7 @@ export async function storeUpload(sb: Sb, buf: Buffer, fileName: string, target:
 
   const name = safeDisplayName(fileName), hash = contentHash(buf);
   const stored: { bucket: string; path: string }[] = [];
+  let saved = false, newRowId: string | null = null;
   const cleanup = async () => { for (const s of stored) await sb.storage.from(s.bucket).remove([s.path]).catch(() => null); };
   const put = async (bucket: string, path: string, data: Buffer, contentType: string) => {
     const { error } = await sb.storage.from(bucket).upload(path, data, { contentType, upsert: false, cacheControl: "31536000" });
@@ -144,11 +139,15 @@ export async function storeUpload(sb: Sb, buf: Buffer, fileName: string, target:
         ...(isDoc ? {} : { focal_x: f.focalX, focal_y: f.focalY, caption: f.caption || null, credit: f.credit || null, source_url: f.sourceUrl || null, licence: f.licence || null }) };
     }
     const write = (r: Record<string, unknown>) => (cur ? sb.from("media_assets").update(r).eq("id", id).select("id") : sb.from("media_assets").insert(r).select("id"));
+    newRowId = cur ? null : id;
     let res = await write({ ...row, content_hash: hash });
     if (res.error && missingColumn(res.error)) res = await write(row); // database not updated yet: save without the fingerprint
     if (res.error) throw new StoreError(res.error.code === "42501" ? "You do not have permission to change media." : "The media could not be saved. Nothing was changed. Please try again.", res.error.code === "42501" ? 403 : 500);
     if (!res.data?.length) throw new StoreError("You do not have permission to change media.", 403);
 
+    // From here the row exists and points at the new files, so NOTHING below may fail the upload: a failure would remove files a
+    // saved row needs (or leave a row without files). Everything after the write is best effort.
+    saved = true;
     if (cur) {
       // The row now points at the new files. Remove the old ones; a failure here only leaves unused files behind, never a broken asset.
       const old = filePaths(cur);
@@ -156,8 +155,16 @@ export async function storeUpload(sb: Sb, buf: Buffer, fileName: string, target:
       if (cur.original_path) await sb.storage.from("private").remove([cur.original_path]).catch(() => null);
       await sb.rpc("cms_audit_log", { p_action: "media.replace", p_target: id, p_detail: { path: file.storage_path } }).then(() => null, () => null);
     }
-    revalidateTag("content", { expire: 0 }); // route handlers cannot use updateTag; expire immediately
+    try { revalidateTag("content", { expire: 0 }); } catch { /* route handlers cannot use updateTag; a stale cache corrects itself */ }
     const duplicates = await findDuplicates(sb, { hash, bytes: file.bytes as number, width, height, document: isDoc, exclude: id }).catch(() => []);
     return { id, width, height, replaced: !!cur, duplicates };
-  } catch (e) { await cleanup(); throw e; }
+  } catch (e) {
+    if (!saved) {
+      await cleanup();
+      // A NEW row whose write was refused or whose answer never arrived: make sure no row is left pointing at the removed files.
+      // (The id is freshly generated, so this can only ever remove this call's own row. A replacement is never touched.)
+      if (newRowId) await Promise.resolve(sb.from("media_assets").delete().eq("id", newRowId)).then(() => null, () => null);
+    }
+    throw e;
+  }
 }

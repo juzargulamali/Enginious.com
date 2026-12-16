@@ -1,39 +1,82 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { applyRelationshipRepairs, type RepairOutcome, type RepairRequest } from "@/app/(admin)/admin/actions/health";
-import { REF_CLASS_LABEL, type RefClass, type RefFinding } from "@/lib/cms/refs";
+import { applyRelationshipRepairs, setRepairDismissed, type RepairOutcome, type RepairRequest } from "@/app/(admin)/admin/actions/health";
+import { REF_CLASS_LABEL, findingSignature, type RefClass, type RefFinding } from "@/lib/cms/refs";
 
 export interface TargetOption { id: string; slug: string; title: string; status: string }
 type Decision = { action: "replace"; targetId: string; basis: "verified" | "manual" } | { action: "remove" } | { action: "keep" };
 const BASIS: Record<string, string> = { identity: "same record, renamed (stable identity)", redirect: "a unique enabled redirect", history: "previous slug ownership in version history" };
 
-export function RepairBoard({ findings, options, typeLabels, focus }: { findings: RefFinding[]; options: Record<string, TargetOption[]>; typeLabels: Record<string, string>; focus?: string }) {
+export interface RepairInitial { scope?: string; type?: string; q?: string; cls?: string; view?: string }
+export interface RecordState { published: boolean; pending: boolean }
+type Scope = "all" | "live" | "draft";
+
+export function RepairBoard({ findings, options, typeLabels, focus, records, dismissed, initial = {}, from }: { findings: RefFinding[]; options: Record<string, TargetOption[]>; typeLabels: Record<string, string>; focus?: string; records: Record<string, RecordState>; dismissed: Record<string, string>; initial?: RepairInitial; from?: string }) {
   const router = useRouter();
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
-  const [cls, setCls] = useState<RefClass | "all">("all");
-  const [q, setQ] = useState(() => (focus ? findings.find((f) => f.key === focus)?.source.title ?? "" : ""));
+  const [cls, setCls] = useState<RefClass | "all">(() => (findings.some((f) => f.cls === initial.cls) ? (initial.cls as RefClass) : "all"));
+  const [scope, setScope] = useState<Scope>(initial.scope === "live" || initial.scope === "draft" ? initial.scope : "all");
+  const [type, setType] = useState(() => (initial.type && findings.some((f) => f.source.type === initial.type) ? initial.type : "all"));
+  const [view, setView] = useState<"open" | "dismissed">(initial.view === "dismissed" ? "dismissed" : "open");
+  const [q, setQ] = useState(() => initial.q ?? (focus ? findings.find((f) => f.key === focus)?.source.title ?? "" : ""));
+  const [gone, setGone] = useState<Record<string, string>>(dismissed);
   const [reviewing, setReviewing] = useState(false);
   const [outcomes, setOutcomes] = useState<RepairOutcome[] | null>(null);
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
   const term = q.trim().toLowerCase();
-  const list = useMemo(() => findings.filter((f) => (cls === "all" || f.cls === cls) && (!term || `${f.source.title} ${f.stored} ${f.fieldLabel} ${f.proposal?.target.title ?? ""}`.toLowerCase().includes(term))), [findings, cls, term]);
+  const sigOf = useMemo(() => new Map(findings.map((f) => [f.key, findingSignature(f)])), [findings]);
+  const isDismissed = (f: RefFinding) => gone[f.key] !== undefined && gone[f.key] === sigOf.get(f.key);
+  /** Dismissed earlier, but the evidence is different now: back in the queue, marked. */
+  const reopened = (f: RefFinding) => gone[f.key] !== undefined && gone[f.key] !== sigOf.get(f.key);
+  const inScope = (f: RefFinding, sc: Scope) => sc === "all" || (sc === "live" ? f.visitorsAffected : !f.visitorsAffected);
+  const open = useMemo(() => findings.filter((f) => !(gone[f.key] !== undefined && gone[f.key] === sigOf.get(f.key))), [findings, gone, sigOf]);
+  const pool = view === "dismissed" ? findings.filter(isDismissed) : open;
+  const matches = (f: RefFinding) => (cls === "all" || f.cls === cls) && (type === "all" || f.source.type === type)
+    && (!term || `${f.source.title} ${f.source.slug} ${f.stored} ${f.fieldLabel} ${f.proposal?.target.title ?? ""} ${f.proposal?.target.slug ?? ""}`.toLowerCase().includes(term));
+  const list = pool.filter((f) => inScope(f, scope) && matches(f));
+  const count = (rows: readonly RefFinding[]) => ({ links: rows.length, records: new Set(rows.map((f) => f.source.id)).size });
+  const say = (c: { links: number; records: number }) => `${c.links} relationship${c.links === 1 ? "" : "s"} in ${c.records} record${c.records === 1 ? "" : "s"}`;
   const classes = useMemo(() => [...new Set(findings.map((f) => f.cls))], [findings]);
+  const types = useMemo(() => [...new Set(findings.map((f) => f.source.type))], [findings]);
   const titleOf = (f: RefFinding, id: string) => options[f.targetType]?.find((o) => o.id === id);
   const set = (key: string, d: Decision | undefined) => setDecisions((cur) => { const next = { ...cur }; if (d) next[key] = d; else delete next[key]; return next; });
   const editable = (f: RefFinding) => f.scope !== "live";
   const changes = findings.filter((f) => { const d = decisions[f.key]; return d && d.action !== "keep" && editable(f); });
-  const verifiedVisible = list.filter((f) => f.proposal && editable(f) && !decisions[f.key]);
+  const verifiedVisible = view === "open" ? list.filter((f) => f.proposal && editable(f) && !decisions[f.key]) : [];
+
+  // Filters live in the address, so a reload, the Back button or a link from Content health returns to the same view.
+  const params = new URLSearchParams();
+  if (scope !== "all") params.set("scope", scope);
+  if (type !== "all") params.set("type", type);
+  if (cls !== "all") params.set("cls", cls);
+  if (view !== "open") params.set("view", view);
+  if (term) params.set("q", q.trim());
+  if (from) params.set("from", from);
+  const query = params.toString();
+  useEffect(() => { window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`); }, [query]);
+  const here = `/admin/health/relationships${query ? `?${query}` : ""}`;
+
+  const remember = (rows: RefFinding[], on: boolean) => {
+    if (!rows.length) return;
+    setError("");
+    start(async () => {
+      const r = await setRepairDismissed(rows.map((f) => ({ key: f.key, sig: sigOf.get(f.key) ?? "", target: `${f.source.type}/${f.source.slug}`, stored: f.stored })), on);
+      if (!r.ok) { setError(r.error); return; }
+      setGone((cur) => { const next = { ...cur }; for (const f of rows) { if (on) next[f.key] = sigOf.get(f.key) ?? ""; else delete next[f.key]; } return next; });
+      setDecisions((cur) => { const next = { ...cur }; for (const f of rows) delete next[f.key]; return next; });
+    });
+  };
 
   const apply = () => {
     const byItem = new Map<string, RepairRequest>();
     for (const f of changes) {
       const d = decisions[f.key]!;
       const req = byItem.get(f.source.id) ?? { itemId: f.source.id, expectedVersion: f.source.version, choices: [] };
-      if (d.action === "replace") req.choices.push({ field: f.field, stored: f.stored, action: "replace", targetId: d.targetId });
+      if (d.action === "replace") req.choices.push({ field: f.field, stored: f.stored, action: "replace", targetId: d.targetId, verified: d.basis === "verified" });
       else if (d.action === "remove") req.choices.push({ field: f.field, stored: f.stored, action: "remove" });
       byItem.set(f.source.id, req);
     }
@@ -47,22 +90,33 @@ export function RepairBoard({ findings, options, typeLabels, focus }: { findings
   };
 
   if (reviewing) {
-    const records = new Set(changes.map((f) => f.source.id)).size;
+    const groups: { key: string; title: string; note: string; rows: RefFinding[] }[] = [
+      { key: "published", title: "Published records", note: "Visitors keep seeing the current live version until you publish. After applying, each record shows \"unpublished edits\" that contain only this correction.", rows: changes.filter((f) => records[f.source.id]?.published && !records[f.source.id]?.pending) },
+      { key: "pending", title: "Published records that already have unpublished edits", note: "The correction is added to the existing working copy and the other edits in it are kept as they are. Publishing such a record later also publishes those other edits, so compare it with the live version first.", rows: changes.filter((f) => records[f.source.id]?.published && records[f.source.id]?.pending) },
+      { key: "draft", title: "Draft-only records", note: "Not on the public site. Nothing changes for visitors.", rows: changes.filter((f) => !records[f.source.id]?.published) },
+    ];
+    const total = count(changes);
     return (
       <section className="adm-card" data-repair-review>
         <h2 className="adm-h2">Review before applying</h2>
-        <p>{changes.length} link{changes.length === 1 ? "" : "s"} in {records} record{records === 1 ? "" : "s"} will change in the <strong>working copies only</strong>. Nothing is published: each record then shows &quot;unpublished edits&quot; and is published separately, when you choose. Other fields are not touched. Every change creates a new version, so History in the editor can restore the previous one.</p>
-        <table className="adm-table hl-table">
-          <thead><tr><th>Record</th><th>Field</th><th>Now</th><th>Will become</th><th>Evidence</th></tr></thead>
-          <tbody>
-            {changes.map((f) => { const d = decisions[f.key]!; const t = d.action === "replace" ? titleOf(f, d.targetId) : undefined; return (
-              <tr key={f.key} data-change={d.action}>
-                <td>{f.source.title} <span className="adm-muted">{typeLabels[f.source.type]}</span></td><td>{f.fieldLabel}</td><td><code>{f.stored}</code></td>
-                <td>{d.action === "remove" ? <em>link removed</em> : <>{t?.title} <code>{t?.slug}</code></>}</td>
-                <td>{d.action === "replace" && d.basis === "verified" ? `Verified: ${BASIS[f.proposal!.basis]}` : d.action === "replace" ? "Chosen manually" : "Removed manually"}</td>
-              </tr>); })}
-          </tbody>
-        </table>
+        <p>{say(total)} will change in the <strong>working copies only</strong>. Nothing is published: each record is published separately, when you choose. Other fields are not touched. Accepted proposals are checked against the current evidence again at the moment of applying, and a record that someone edited in the meantime is skipped. Every change is recorded in the audit log and can be undone from the record&apos;s History.</p>
+        {groups.filter((g) => g.rows.length).map((g) => (
+          <div key={g.key} data-review-group={g.key}>
+            <h3 className="hl-h3">{g.title}: {say(count(g.rows))}</h3>
+            <p className="adm-muted">{g.note}</p>
+            <table className="adm-table hl-table">
+              <thead><tr><th>Record</th><th>Field</th><th>Now</th><th>Will become</th><th>Evidence</th></tr></thead>
+              <tbody>
+                {g.rows.map((f) => { const d = decisions[f.key]!; const t = d.action === "replace" ? titleOf(f, d.targetId) : undefined; return (
+                  <tr key={f.key} data-change={d.action}>
+                    <td>{f.source.title} <span className="adm-muted">{typeLabels[f.source.type]}</span></td><td>{f.fieldLabel}</td><td><code>{f.stored}</code></td>
+                    <td>{d.action === "remove" ? <em>link removed</em> : <>{t?.title} <code>{t?.slug}</code></>}</td>
+                    <td>{d.action === "replace" && d.basis === "verified" ? `Verified: ${BASIS[f.proposal!.basis]}` : d.action === "replace" ? "Chosen manually" : "Removed manually"}</td>
+                  </tr>); })}
+              </tbody>
+            </table>
+          </div>
+        ))}
         {error && <p className="adm-alert adm-alert-error" role="alert">{error}</p>}
         <p className="hl-actions">
           <button type="button" className="adm-btn adm-btn-primary" disabled={busy} onClick={apply} data-apply>{busy ? "Applying..." : `Apply ${changes.length} change${changes.length === 1 ? "" : "s"} to working copies`}</button>
@@ -74,29 +128,44 @@ export function RepairBoard({ findings, options, typeLabels, focus }: { findings
 
   return (
     <div data-repair-board>
+      {from && <p><Link href={from} data-back-health>Back to Content health results</Link></p>}
       {outcomes && (
         <section className="adm-card" data-repair-outcomes role="status">
           <h2 className="adm-h2">Result</h2>
           <ul className="hl-outcomes">
-            {outcomes.map((o) => <li key={o.itemId} data-outcome={o.status}><strong>{o.status === "applied" ? "Applied" : o.status === "conflict" ? "Not applied (changed by someone else)" : o.status === "skipped" ? "Skipped" : "Failed"}</strong>: {o.type ? <Link href={`/admin/content/${o.type}/${o.itemId}?compare=1`}>{o.title}</Link> : o.title}{o.status === "applied" ? ` (${o.applied} link${o.applied === 1 ? "" : "s"}; saved as unpublished edits)` : ""}{o.message ? ` ${o.message}` : ""}</li>)}
+            {outcomes.map((o) => <li key={o.itemId} data-outcome={o.status}><strong>{o.status === "applied" ? "Applied" : o.status === "conflict" ? "Not applied (changed by someone else)" : o.status === "skipped" ? "Skipped" : "Failed"}</strong>: {o.type ? <Link href={`/admin/content/${o.type}/${o.itemId}?compare=1`}>{o.title}</Link> : o.title}{o.status === "applied" ? ` (${o.applied} link${o.applied === 1 ? "" : "s"}; saved to the working copy${o.previousVersion ? `; to undo, restore draft v${o.previousVersion} from History` : ""})` : ""}{o.message ? ` ${o.message}` : ""}</li>)}
           </ul>
-          <p className="adm-muted">Open a record to compare the working copy with the live version and publish it. To undo a change, use History in the editor and restore the previous version.</p>
+          <p className="adm-muted">Open a record to compare the working copy with the live version and publish it. To undo a correction, open the record, find History and restore the draft version named above; that puts the previous links back as the working copy and publishes nothing.</p>
         </section>
       )}
-      <div className="hl-filters" role="search">
-        <input className="adm-input" type="search" placeholder="Search by record, link or replacement" aria-label="Search links" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="adm-input" aria-label="Classification" value={cls} onChange={(e) => setCls(e.target.value as RefClass | "all")}>
-          <option value="all">All classifications ({findings.length})</option>
-          {classes.map((c) => <option key={c} value={c}>{REF_CLASS_LABEL[c]} ({findings.filter((f) => f.cls === c).length})</option>)}
-        </select>
-        <button type="button" className="adm-btn" disabled={!verifiedVisible.length} onClick={() => setDecisions((cur) => ({ ...cur, ...Object.fromEntries(verifiedVisible.map((f) => [f.key, { action: "replace", targetId: f.proposal!.target.id, basis: "verified" } as Decision])) }))} data-accept-verified>Accept all verified replacements shown ({verifiedVisible.length})</button>
+      <div className="hl-tabs" role="group" aria-label="Which relationships to show" data-repair-scope>
+        {([["all", "All"], ["live", "Affecting visitors"], ["draft", "Working copies only"]] as const).map(([k, label]) => { const c = count(pool.filter((f) => inScope(f, k) && matches(f))); return (
+          <button key={k} type="button" className="adm-btn adm-btn-sm" aria-pressed={scope === k} onClick={() => setScope(k)} data-scope={k}>{label} <span className="adm-muted" data-scope-count>{c.links} in {c.records} record{c.records === 1 ? "" : "s"}</span></button>); })}
       </div>
+      <div className="hl-filters" role="search">
+        <input className="adm-input" type="search" placeholder="Search by record, old slug or replacement" aria-label="Search links" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className="adm-input" aria-label="Content type" value={type} onChange={(e) => setType(e.target.value)} data-repair-type>
+          <option value="all">All content types</option>
+          {types.map((t) => <option key={t} value={t}>{typeLabels[t] ?? t} ({pool.filter((f) => f.source.type === t).length})</option>)}
+        </select>
+        <select className="adm-input" aria-label="Classification" value={cls} onChange={(e) => setCls(e.target.value as RefClass | "all")}>
+          <option value="all">All classifications ({pool.length})</option>
+          {classes.map((c) => <option key={c} value={c}>{REF_CLASS_LABEL[c]} ({pool.filter((f) => f.cls === c).length})</option>)}
+        </select>
+        <button type="button" className="adm-btn adm-btn-sm" aria-pressed={view === "dismissed"} onClick={() => setView(view === "dismissed" ? "open" : "dismissed")} data-view-dismissed>{view === "dismissed" ? "Back to the open queue" : `Dismissed (${findings.filter(isDismissed).length})`}</button>
+      </div>
+      <p className="adm-muted" role="status" data-repair-count>{view === "dismissed" ? "Dismissed: " : "Showing "}{say(count(list))}{scope === "live" ? ", affecting visitors now" : scope === "draft" ? ", in working copies only (visitors not affected)" : ""}.</p>
+      {error && <p className="adm-alert adm-alert-error" role="alert">{error}</p>}
+      {view === "open" && <p className="hl-actions">
+        <button type="button" className="adm-btn" disabled={!verifiedVisible.length} onClick={() => setDecisions((cur) => ({ ...cur, ...Object.fromEntries(verifiedVisible.map((f) => [f.key, { action: "replace", targetId: f.proposal!.target.id, basis: "verified" } as Decision])) }))} data-accept-verified>Accept the {verifiedVisible.length} verified replacement{verifiedVisible.length === 1 ? "" : "s"} in this view</button>
+        <span className="adm-muted">Only what the filters above show is selected. Nothing is applied until you review it.</span>
+      </p>}
       <div className="hl-bar" role="status">
         <span data-selected>{changes.length} change{changes.length === 1 ? "" : "s"} selected</span>
         <button type="button" className="adm-btn adm-btn-primary" disabled={!changes.length} onClick={() => { setOutcomes(null); setReviewing(true); }} data-review>Review selected changes</button>
         {Object.keys(decisions).length > 0 && <button type="button" className="adm-btn" onClick={() => setDecisions({})}>Clear selection</button>}
       </div>
-      {list.length === 0 && <p className="adm-card hl-empty">{findings.length ? "No links match these filters." : "No links need review."}</p>}
+      {list.length === 0 && <p className="adm-card hl-empty">{view === "dismissed" ? "Nothing is dismissed in this view." : findings.length ? "No links match these filters." : "No links need review."}</p>}
       <ul className="hl-list">
         {list.map((f) => {
           const d = decisions[f.key];
@@ -108,7 +177,8 @@ export function RepairBoard({ findings, options, typeLabels, focus }: { findings
                 <span className="hl-vis" data-v={f.visitorsAffected ? "yes" : "no"}>{f.visitorsAffected ? "Visitors affected" : "Visitors not affected"}</span>
                 <span className="hl-vis">{f.scope === "both" ? "Live and working copy" : f.scope === "live" ? "Live version only" : "Working copy only"}</span>
               </div>
-              <p className="hl-record"><Link href={`/admin/content/${f.source.type}/${f.source.id}#f-${f.field}`}>{f.source.title}</Link> <span className="adm-muted">{typeLabels[f.source.type]} · {f.fieldLabel}</span> <span className="adm-badge" data-s={f.source.status}>{f.source.status}</span></p>
+              {reopened(f) && <p className="adm-alert adm-alert-warn" role="status" data-reopened>You dismissed this earlier, but the evidence has changed since, so it is shown again.</p>}
+              <p className="hl-record"><Link href={`/admin/content/${f.source.type}/${f.source.id}?from=${encodeURIComponent(here)}#f-${f.field}`}>{f.source.title}</Link> <span className="adm-muted">{typeLabels[f.source.type]} · {f.fieldLabel}</span> <span className="adm-badge" data-s={f.source.status}>{f.source.status}</span></p>
               <p className="hl-what">Stored link: <code>{f.stored}</code>{f.boundId ? <span className="adm-muted"> (tied to a record identity)</span> : <span className="adm-muted"> (slug text only)</span>}</p>
               <dl className="hl-detail">
                 <div><dt>Evidence</dt><dd><ul>{f.evidence.map((e) => <li key={e}>{e}</li>)}</ul></dd></div>
@@ -126,7 +196,9 @@ export function RepairBoard({ findings, options, typeLabels, focus }: { findings
                     </select>
                   </label>
                   <button type="button" className="adm-btn adm-btn-sm" aria-pressed={d?.action === "remove"} onClick={() => set(f.key, { action: "remove" })} data-remove>Remove this link</button>
-                  <button type="button" className="adm-btn adm-btn-sm" aria-pressed={d?.action === "keep"} onClick={() => set(f.key, { action: "keep" })} data-reject>{f.proposal ? "Reject, keep as it is" : "Keep as it is"}</button>
+                  {view === "dismissed"
+                    ? <button type="button" className="adm-btn adm-btn-sm" disabled={busy} onClick={() => remember([f], false)} data-reconsider>Reconsider</button>
+                    : <button type="button" className="adm-btn adm-btn-sm" disabled={busy} onClick={() => remember([f], true)} data-reject title="Hides this entry from the queue for every reviewer until the evidence changes. The link itself is not changed.">{f.proposal ? "Dismiss proposal, keep the link as it is" : "Dismiss, keep as it is"}</button>}
                   {d && <span className="hl-chosen" role="status">{d.action === "replace" ? `Will become: ${titleOf(f, d.targetId)?.title ?? "selected record"}` : d.action === "remove" ? "Will be removed" : "No change"}</span>}
                 </div>
               )}

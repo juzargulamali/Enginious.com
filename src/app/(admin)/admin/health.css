@@ -73,3 +73,29 @@
 .list-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
 .adm-table td.sel, .adm-table th.sel { width: 34px; }
 .adm-table input[data-bulk] { width: 18px; height: 18px; }
+
+.hl-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
+.hl-tabs button[aria-pressed="true"], .hl-filters button[aria-pressed="true"] { background: var(--a-brand); color: #00181b; border-color: var(--a-brand); font-weight: 700; }
+.hl-tabs button[aria-pressed="true"] .adm-muted { color: #00343a; }
+.hl-h3 { font-size: 1rem; margin: 18px 0 4px; }
+/* Phase 2 correction pass: category summary on the Technologies list, return links, unsaved-edit recovery */
+.adm-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--a-brand); text-decoration: underline; cursor: pointer; }
+.hl-issue[data-returned="true"] { outline: 2px solid var(--a-brand); outline-offset: 2px; }
+.hl-issue:focus { outline: 2px solid var(--a-brand); outline-offset: 2px; }
+.cat-summary { margin: 0 0 12px; }
+.cat-summary > summary { cursor: pointer; }
+.cat-summary > .adm-help { margin: 8px 0 10px; max-width: 90ch; }
+.cat-table td a { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cat-notes { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.88rem; }
+.ed-back { margin: 0 0 6px; }
+.ed-recovery { margin-bottom: 14px; }
+.ed-recovery .adm-btn { margin: 6px 6px 0 0; }
+.ed-recovery dl { margin: 8px 0 0; display: grid; gap: 6px; max-height: 260px; overflow: auto; }
+.ed-recovery dt { font-weight: 600; }
+.ed-recovery dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.86rem; }
+/* Not .adm-table on purpose: list tests and row tools address the record table by that class. */
+.cat-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.cat-table th, .cat-table td { text-align: left; padding: 7px 10px; border-top: 1px solid var(--a-line); vertical-align: top; }
+.cat-table thead th { border-top: 0; color: var(--a-muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.cat-table .num { text-align: right; white-space: nowrap; }
+.cat-table .sub { color: var(--a-muted); font-size: 0.8rem; margin-left: 6px; }

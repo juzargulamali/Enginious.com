@@ -10,7 +10,7 @@ import { TechForm } from "@/components/TechForm";
 import "@/components/techart.css";
 import { TriHelixDemo } from "@/components/TriHelixDemo";
 import { getContent } from "@/lib/content/load";
-import { breadcrumbLd } from "@/lib/seo/jsonld";
+import { breadcrumbLd, technologyVideoLd } from "@/lib/seo/jsonld";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 export async function generateStaticParams() {
@@ -42,6 +42,7 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
   return (
     <div className="container section" style={{ paddingTop: "clamp(24px, 4vw, 56px)" }}>
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Technologies", path: "/technologies" }, { name: t.name, path: `/technologies/${t.slug}` }])} />
+      <JsonLd data={technologyVideoLd(c, t)} />
       <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: "0.85rem" }}>
         <Link href="/technologies">Technologies</Link> / {cat.label} / <span aria-current="page" style={{ color: "#fff" }}>{t.name}</span>
       </nav>

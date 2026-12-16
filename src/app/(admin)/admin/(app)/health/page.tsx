@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireStaffPage } from "@/lib/cms/auth";
 import { loadHealth } from "@/lib/cms/health-load";
 import { TYPE_DEFS } from "@/lib/cms/schema";
+import { Suspense } from "react";
 import { SEVERITY_LABEL } from "@/lib/cms/health-types";
 import { REF_CLASS_LABEL } from "@/lib/cms/refs";
 import { needsReview } from "@/lib/cms/health";
@@ -30,8 +31,9 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
         {(["critical", "attention", "recommended", "unverified"] as const).map((s) => (
           <Link key={s} className="hl-tile" data-s={s} href={`/admin/health?severity=${s}`}><strong>{t[s]}</strong><span>{SEVERITY_LABEL[s]}</span></Link>
         ))}
-        <Link className="hl-tile" data-s="visitors" href="/admin/health?visitors=1"><strong>{t.visitors}</strong><span>Affecting visitors now</span></Link>
+        <Link className="hl-tile" data-s="visitors" href="/admin/health?visitors=1" data-visitors-total><strong>{t.visitors}</strong><span>Affecting visitors now</span></Link>
       </div>
+      <p className="adm-help" style={{ maxWidth: "72ch" }} data-health-totals-explain>The first four numbers split all {t.all} issues by severity. <b>Affecting visitors now</b> counts, across every queue below, the issues the public site shows at this moment (for example a live link to a missing record, or a live page without a cover); the rest concern working copies or missing optional content. Each number opens exactly that list. The queues are topics, so a queue&apos;s count is not the number of issues affecting visitors.</p>
 
       <section className="adm-card" data-health-links>
         <h2 className="adm-h2">Relationships</h2>
@@ -46,7 +48,10 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
         {report.unbound > 0 && <p className="adm-muted">{report.unbound} valid link{report.unbound === 1 ? " is" : "s are"} still stored by slug only. They work, and each is tied to its record&apos;s stable identity the next time that record is saved.</p>}
       </section>
 
-      <HealthBoard issues={report.issues} groups={report.groups} typeLabels={Object.fromEntries(Object.entries(TYPE_DEFS).map(([k, d]) => [k, d.label]))} initial={{ group: one("group"), severity: one("severity"), visitors: one("visitors") === "1", q: one("q") }} />
+      {/* The key follows the address the server rendered, so a tile above (a new address) resets the filters; typing in the board does not. */}
+      <Suspense fallback={null}>
+        <HealthBoard key={["group", "severity", "visitors", "type", "q"].map((k) => one(k) ?? "").join("|")} issues={report.issues} groups={report.groups} typeLabels={Object.fromEntries(Object.entries(TYPE_DEFS).map(([k, d]) => [k, d.label]))} />
+      </Suspense>
     </>
   );
 }
