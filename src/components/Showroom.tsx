@@ -281,7 +281,7 @@ export function Showroom() {
                   style={{ transform: `translate3d(0, 0, ${-Math.min(Math.abs(off), 3) * 40}px)`, left: `calc(50% + ${off} * var(--sx, 15%))`, zIndex: 10 - Math.min(Math.abs(off), 9) }}
                   onClick={() => setSelected(t.slug)}
                 >
-                  <span className="glyph"><Glyph category={t.category} seed={i} />{still && <span className="exh-fig" style={{ ["--fit-s" as string]: fitS, ["--fit-y" as string]: `${-fitY}%` }}><Photo id={still} className="exh-img" label={false} sizes="160px" /><span className="exh-anim-slot" aria-hidden="true" /></span>}</span>
+                  <span className="glyph"><Glyph category={t.category} seed={i} />{still && <span className="exh-fig" style={{ ["--fit-s" as string]: fitS, ["--fit-y" as string]: `${-fitY}%` }}><Photo id={still} className="exh-img" label={false} sizes="160px" position="css" /><span className="exh-anim-slot" aria-hidden="true" /></span>}</span>
                   <span className="lbl">{t.name}</span>
                 </button>
               );

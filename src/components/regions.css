@@ -26,6 +26,8 @@
 
 /* story */
 .rg-story { margin-top: 1.1rem; display: grid; gap: 0.9rem; max-width: 62ch; color: #c8dbdf; font-size: 1.05rem; }
+/* the office's short answer: the opening line of the story, in the lede size and heading colour */
+.rg-story .rg-answer { color: #fff; font-size: clamp(1.1rem, 1.5vw, 1.25rem); line-height: 1.45; overflow-wrap: anywhere; }
 .rg-where { margin-top: 30px; }
 .rg-where .muted { margin-top: 12px; max-width: 62ch; font-size: 0.9rem; }
 .rg-chips { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { singularLabel } from "@/lib/cms/admin-helpers";
 import { useId, useMemo, useState } from "react";
 import { Markdown } from "@/components/Markdown";
 import type { Field } from "@/lib/cms/schema";
@@ -204,7 +205,7 @@ export function FieldInput(props: FieldProps) {
                 </div>
               </div>
             ))}
-            <div><button type="button" id={id} className="adm-btn adm-btn-sm" onClick={() => onChange([...rows, {}])}>Add {field.label.toLowerCase().replace(/s$/, "")}</button></div>
+            <div><button type="button" id={id} className="adm-btn adm-btn-sm" onClick={() => onChange([...rows, {}])}>Add {singularLabel(field.label)}</button></div>
           </div>
         </Shell>
       );

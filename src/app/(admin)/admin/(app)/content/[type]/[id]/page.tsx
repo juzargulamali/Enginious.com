@@ -12,10 +12,17 @@ import type { ReviewContext } from "@/lib/cms/review";
 import { liveTechCategories, type PublishCheckClient } from "@/lib/cms/publish-check";
 import { sectorOptions } from "@/lib/listing";
 import { slugify } from "@/lib/cms/schema";
+import { allRefFields, refIdsOf, showCurrentSlugs, storedSlugs, type TargetLite } from "@/lib/cms/refs";
+import { compareDraftLive, type Comparison } from "@/lib/cms/compare";
+import { reviewNotes } from "@/lib/cms/review";
+import { readAll } from "@/lib/cms/media-list";
+import { TYPE_DEFS } from "@/lib/cms/schema";
+import { ComparePanel, UsedByPanel, type UsedByRow } from "@/components/admin/EditorPanels";
+import "../../../../health.css";
 
 export const metadata: Metadata = { title: "Edit" };
 
-export default async function EditItem({ params }: { params: Promise<{ type: string; id: string }> }) {
+export default async function EditItem({ params, searchParams }: { params: Promise<{ type: string; id: string }>; searchParams: Promise<{ compare?: string }> }) {
   const staff = await requireStaffPage();
   const { type, id } = await params;
   const def = typeDef(type);
@@ -33,7 +40,14 @@ export default async function EditItem({ params }: { params: Promise<{ type: str
 
   // Live option lists: technology categories are records in Site settings. An untouched settings item starts from the built-in list so nothing has to be retyped.
   let fields = def.fields;
+  // Links carry the stable identity of their record: show each under the record's current slug, so a renamed target stays selected.
   let data = item.draft;
+  const boundIds = Object.values(refIdsOf(data)).flatMap((m) => Object.values(m));
+  if (boundIds.length) {
+    const sb0 = await supabaseUser();
+    const { data: targets } = sb0 ? await sb0.from("content_items").select("id,type,slug").in("id", [...new Set(boundIds)]).limit(1000) : { data: null };
+    if (targets) data = showCurrentSlugs(def.type, data, new Map((targets as TargetLite[]).map((t) => [t.id, t])));
+  }
   // Review notes (stale links, sector spelling, map, cover, category): everything the editor needs to compute them while typing.
   const review: ReviewContext = { refs, publicImages: media.filter((m) => m.kind !== "document" && m.visibility === "public").map((m) => m.id) };
   const defaultCats = TECH_CATEGORIES.map((c) => ({ label: c.label, key: c.key, blurb: c.blurb }));
@@ -63,6 +77,36 @@ export default async function EditItem({ params }: { params: Promise<{ type: str
     fields = fields.map((f) => f.key === "sector" ? { ...f, suggestions, help: suggestions.length ? "Start typing to reuse a sector other projects already use, so the Work filter stays tidy." : f.help } : f);
   }
 
+  // Draft versus live, problems on the live copy, and where this record is used: three batched reads, none per record.
+  const sbx = await supabaseUser();
+  let comparison: Comparison | null = null;
+  let liveProblems: string[] = [];
+  if (item.status === "published" && sbx) {
+    const { data: pub } = await sbx.from("content_published").select("title,slug,data,sort_order,featured").eq("item_id", item.id).maybeSingle();
+    if (pub) {
+      const p = pub as { title: string; slug: string; data: Record<string, unknown>; sort_order: number; featured: boolean };
+      comparison = compareDraftLive(def, { title: item.title, slug: item.slug, data: item.draft, sortOrder: item.sort_order, featured: item.featured }, { title: p.title, slug: p.slug, data: p.data ?? {}, sortOrder: p.sort_order, featured: p.featured }, {
+        media: (m) => media.find((x) => x.id === m)?.title || undefined,
+        ref: (t, sl) => refs[t as ContentType]?.find((o) => o.slug === sl)?.title,
+      });
+      liveProblems = reviewNotes(def, { title: p.title, data: p.data ?? {} }, review).filter((n) => n.level !== "info").map((n) => n.text);
+    }
+  }
+  const linking = allRefFields().filter((f) => f.target === def.type);
+  let usedBy: UsedByRow[] = [], usedComplete = true;
+  if (linking.length && sbx) {
+    const types = [...new Set(linking.map((f) => f.type))];
+    const r = await readAll<{ id: string; type: ContentType; title: string; status: string; draft: Record<string, unknown> | null }>((a, b) => sbx.from("content_items").select("id,type,title,status,draft").in("type", types).neq("status", "archived").order("id", { ascending: true }).range(a, b));
+    usedComplete = r.complete;
+    for (const row of r.rows) {
+      if (row.id === item.id) continue;
+      const hit = linking.filter((f) => f.type === row.type && storedSlugs(row.draft, f.key).some((sl) => { const bound = refIdsOf(row.draft)[f.key]?.[sl]; return bound ? bound === item.id : sl === item.slug; }));
+      if (hit.length) usedBy.push({ id: row.id, type: row.type, typeLabel: TYPE_DEFS[row.type].label, title: row.title, status: row.status, fields: hit.map((f) => f.label), live: row.status === "published" && item.status === "published" });
+    }
+    usedBy = usedBy.sort((a, b) => a.title.localeCompare(b.title));
+  }
+  const sp = await searchParams;
+
   const prefix = def.path ? def.path("{slug}").replace("{slug}", "") : "";
   return (
     <ContentEditor
@@ -74,6 +118,12 @@ export default async function EditItem({ params }: { params: Promise<{ type: str
       role={staff.role}
       builtInCategories={def.type === "setting" ? TECH_CATEGORIES : undefined}
       review={review}
+      liveProblems={liveProblems}
+      seoFallbackKeys={["short_answer", "summary", "excerpt", "intro", "description"]}
+      panels={{
+        compare: <ComparePanel comparison={comparison} open={sp.compare === "1"} liveVersion={item.published_version} draftVersion={item.version} />,
+        usedBy: linking.length ? <UsedByPanel rows={usedBy} complete={usedComplete} label={def.label.toLowerCase()} /> : undefined,
+      }}
     />
   );
 }

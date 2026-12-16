@@ -32,7 +32,7 @@ export const REGIONS: Record<RegionKey, Region> = {
   uae: {
     key: "uae",
     name: "Dubai",
-    role: "Global headquarters",
+    role: "Global Headquarters",
     email: "info@enginious.ae",
     phone: "+971 4 251 5127",
     city: "Dubai, UAE",
@@ -41,10 +41,10 @@ export const REGIONS: Record<RegionKey, Region> = {
   ksa: {
     key: "ksa",
     name: "Saudi Arabia",
-    role: "Branch",
+    role: "Saudi Arabia Branch",
     email: "lubna@enginious.ae",
     phone: "+966 56 861 8876",
-    city: "Riyadh, KSA",
+    city: "Riyadh, Saudi Arabia",
     href: "/saudi-arabia",
   },
   europe: {

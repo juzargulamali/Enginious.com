@@ -62,7 +62,7 @@ function Fig({ tech, sizes }: { tech: Technology; sizes: string }) {
   const y = Math.min(20, Math.max(-20, tech.showcaseY ?? 0));
   return (
     <span className="sr-fig" style={{ ["--fit-s" as string]: scale, ["--fit-y" as string]: `${-y}%` }}>
-      <Photo id={tech.showcaseImage} className="sr-cut" label={false} sizes={sizes} />
+      <Photo id={tech.showcaseImage} className="sr-cut" label={false} sizes={sizes} position="css" />
       <span className="sr-anim-slot" aria-hidden="true" />
     </span>
   );
@@ -211,7 +211,7 @@ export function ShowroomTeaser() {
                 <span className="sr-art"><TechForm slug={slug} size={180} />{still && <Fig tech={tech} sizes="(max-width: 760px) 40vw, 320px" />}</span>
                 <span className="sr-pod" aria-hidden="true" />
                 <span className="sr-lbl">{tech.name}</span>
-                <span className="sr-refl" aria-hidden="true"><TechForm slug={slug} size={180} />{still && <span className="sr-fig" style={{ ["--fit-s" as string]: Math.min(1.5, Math.max(0.5, (tech.showcaseScale ?? 100) / 100)), ["--fit-y" as string]: `${-Math.min(20, Math.max(-20, tech.showcaseY ?? 0))}%` }}><Photo id={tech.showcaseImage} className="sr-cut" label={false} sizes="160px" /></span>}</span>
+                <span className="sr-refl" aria-hidden="true"><TechForm slug={slug} size={180} />{still && <span className="sr-fig" style={{ ["--fit-s" as string]: Math.min(1.5, Math.max(0.5, (tech.showcaseScale ?? 100) / 100)), ["--fit-y" as string]: `${-Math.min(20, Math.max(-20, tech.showcaseY ?? 0))}%` }}><Photo id={tech.showcaseImage} className="sr-cut" label={false} sizes="160px" position="css" /></span>}</span>
               </button>
             );
           })}

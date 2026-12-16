@@ -194,7 +194,9 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   ok("with the full built-in list saved there is no missing-category notice", (await admP.locator("text=do not include").count()) === 0);
   await cats.locator(".adm-rep-row", { has: admP.locator('input[value="Interactive Digital Games"]') }).getByRole("button", { name: "Remove" }).click(); await sleep(300);
   ok("removing Interactive Digital Games from the saved list shows a plain notice naming it", (await admP.locator(".adm-alert-warn", { hasText: /do not include: Interactive Digital Games/ }).count()) === 1);
-  await publish(admP);
+  // Phase 2 safeguard: a category that published technologies still use cannot be removed from the live list.
+  await admP.getByRole("button", { name: /Save and (publish|update live page)/ }).click(); await admP.waitForSelector("[data-publish-problems]", { timeout: 20000 });
+  ok("publishing Site settings without a category that live technologies use is refused, naming them (the draft is saved)", /still used by \d+ published technolog/.test(await admP.locator("[data-publish-problems]").innerText()));
   await admP.goto(BASE + "/admin/content/technology?sort=created", { waitUntil: "load" });
   ok("the Technologies list warns that a technology uses a category that is no longer in the list", (await admP.locator(".adm-alert-warn", { hasText: /no longer in Site settings/ }).count()) === 1);
   await admP.goto(BASE + "/admin/content/setting", { waitUntil: "load" }); await admP.locator("table.adm-table a.t").first().click(); await admP.waitForSelector("#ed-title");
@@ -272,14 +274,20 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
 
   // ----- dashboard (P1-05): three different media states, each with its records
   await admP.goto(BASE + "/admin", { waitUntil: "load" });
-  { const t = await admP.locator('section[aria-labelledby="missing-h"]').innerText();
-    ok("P1-05 dashboard: no cover source, external-thumbnail cover, no uploaded photos and no full video are reported separately", /with no cover source/.test(t) && /with no uploaded photos/.test(t) && /with no full video/.test(t) && !/projects? without media/.test(t), t.slice(0, 300));
-    const n = (re) => Number((t.match(re) || [])[1] || 0);
-    ok("P1-05 dashboard: a project with a video but no photos is not counted as having no cover", n(/(\d+) published projects? with no uploaded photos/) > n(/(\d+) published projects? with no cover source/), `${n(/(\d+) published projects? with no uploaded photos/)} vs ${n(/(\d+) published projects? with no cover source/)}`);
-    const li = admP.locator("[data-missing]", { hasText: "with no cover source" }); await li.locator("summary").click();
-    ok("P1-05 dashboard: the affected records are listed and link to their editors", (await li.locator('ul a[href^="/admin/content/project/"]').count()) >= 1);
-    ok("P1-04 dashboard: the client with the stale link is listed for repair", (await admP.locator("[data-missing]", { hasText: /client.* with a link to something that no longer exists/ }).locator("details a", { hasText: "Stale Probe Client 2" }).count()) === 1);
-    ok("P1-06 dashboard: technologies without a valid category are listed", (await admP.locator("[data-missing]", { hasText: "without a valid category" }).locator("details a", { hasText: "No Category Probe" }).count()) === 1); }
+  ok("dashboard: Content health summary lists every review queue with a computed count", (await admP.locator("[data-dashboard-health] [data-missing]").count()) === 7 && (await admP.locator('[data-dashboard-health] a[href="/admin/health"]').count()) === 1);
+  await admP.goto(BASE + "/admin/health", { waitUntil: "load" });
+  { const count = async (code, text) => { await admP.fill('[data-health-board] input[type="search"]', text ?? ""); await sleep(250); return admP.locator(`[data-health-board] li[data-code="${code}"]`).count(); };
+    await admP.fill('[data-health-board] input[type="search"]', "project.no_"); await sleep(250);
+    const total = (code) => admP.evaluate((c) => Number(/(\d+) issue/.exec(document.querySelector("[data-health-count]").textContent)?.[1] ?? 0) && [...document.querySelectorAll("[data-health-board] li.hl-issue")].filter((l) => l.dataset.code === c).length, code);
+    void total;
+    const nCover = await (async () => { await admP.fill('[data-health-board] input[type="search"]', "project.no_cover"); await sleep(250); return Number(/(\d+) issue/.exec(await admP.locator("[data-health-count]").innerText())?.[1] ?? 0); })();
+    const nPhotos = await (async () => { await admP.fill('[data-health-board] input[type="search"]', "project.no_photos"); await sleep(250); return Number(/(\d+) issue/.exec(await admP.locator("[data-health-count]").innerText())?.[1] ?? 0); })();
+    const nVideo = await (async () => { await admP.fill('[data-health-board] input[type="search"]', "project.no_video"); await sleep(250); return Number(/(\d+) issue/.exec(await admP.locator("[data-health-count]").innerText())?.[1] ?? 0); })();
+    ok("P1-05 health: no cover source, no uploaded photos and no full video are reported separately", nCover >= 1 && nPhotos >= 1 && nVideo >= 1, `${nCover}/${nPhotos}/${nVideo}`);
+    ok("P1-05 health: a project with a video but no photos is not counted as having no cover", nPhotos > nCover, `${nPhotos} vs ${nCover}`);
+    ok("P1-05 health: the affected records link to their editors", (await count("project.no_cover", "project.no_cover")) >= 1 && (await admP.locator('[data-health-board] li[data-code="project.no_cover"] a[href^="/admin/content/project/"]').count()) >= 1);
+    ok("P1-04 health: the client with the stale link is listed for repair", (await count("ref.missing", "Stale Probe Client 2")) >= 1 || (await count("ref.outdated", "Stale Probe Client 2")) >= 1 || (await count("ref.archived", "Stale Probe Client 2")) >= 1 || (await count("ref.unpublished", "Stale Probe Client 2")) >= 1);
+    ok("P1-06 health: a technology without a category is listed", (await count("category.not_selected", "No Category Probe")) === 1); }
 
   // ----- public pages, desktop and phone width (emulated viewports, not real devices)
   const SHOTS = process.env.P1_SHOTS;

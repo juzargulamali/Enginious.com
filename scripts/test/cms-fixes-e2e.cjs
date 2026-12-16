@@ -18,7 +18,7 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   const { p } = await login("editor@test.local");
   const SL = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   const create = async (type, title) => { await p.goto(BASE + `/admin/content/${type}/new`, { waitUntil: "load" }); await sleep(300); await p.fill("#title", title); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(new RegExp(`/admin/content/${type}/[0-9a-f-]{36}$`)); };
-  const rowTitles = async (qs) => { await p.goto(BASE + `/admin/content/project${qs}`, { waitUntil: "load" }); return p.$$eval("table.adm-table tbody tr td:first-child a.t", (a) => a.map((x) => x.textContent)); };
+  const rowTitles = async (qs) => { await p.goto(BASE + `/admin/content/project${qs}`, { waitUntil: "load" }); return p.$$eval("table.adm-table tbody tr td a.t", (a) => a.map((x) => x.textContent)); };
 
   // ===== 1. sorting: Recently added and Recently edited both work (on a type that defaults to display order)
   await create("project", "Sort Probe A"); await p.fill("textarea >> nth=0", "Probe A summary."); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1200);
@@ -68,10 +68,22 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   await last.locator("input").nth(0).fill("Light Shows"); await last.locator("input").nth(2).fill("Light that moves.");
   // remove Robotics
   const rob = cats.locator(".adm-rep-row", { has: admP.locator('input[value="Robotics"]') }); await rob.getByRole("button", { name: "Remove" }).click();
+  // Phase 2 safeguard: a category that live technologies use cannot leave the live list until they are moved.
+  await admP.getByRole("button", { name: /Save and (publish|update live page)/ }).click(); await admP.waitForSelector("[data-publish-problems]", { timeout: 20000 });
+  ok("removing a category that published technologies still use is refused, naming them", /still used by \d+ published technolog/.test(await admP.locator("[data-publish-problems]").innerText()));
+  { const settingsUrl = admP.url();
+    await admP.goto(BASE + "/admin/content/technology?f=category&v=robotics", { waitUntil: "load" });
+    const boxes = admP.locator("input[data-bulk]"); const n = await boxes.count(); for (let i = 0; i < n; i++) await boxes.nth(i).check();
+    await admP.selectOption("#bulk-set", "kinetic"); await admP.locator("[data-bulk-set]").click(); await admP.locator("[data-bulk-run]").click(); await admP.waitForSelector("[data-bulk-results]", { timeout: 20000 });
+    await admP.goto(BASE + "/admin/content/technology?f=category&v=kinetic&status=pending", { waitUntil: "load" });
+    const b2 = admP.locator("input[data-bulk]"); const m = await b2.count(); for (let i = 0; i < m; i++) await b2.nth(i).check();
+    await admP.locator("[data-bulk-publish]").click(); await admP.locator("[data-bulk-run]").click(); await admP.waitForSelector("[data-bulk-results]", { timeout: 30000 });
+    ok("the affected technologies can be moved to another category and published as a reviewed selection", n >= 1 && m >= n, `${n} moved, ${m} published`);
+    await admP.goto(settingsUrl, { waitUntil: "load" }); await admP.waitForSelector("#ed-title"); }
   await publish(admP);
   let tp = (await get("/technologies")).text;
-  ok("the new category and Interactive Digital Games appear on the Technologies page; Robotics is gone", />Light Shows</.test(tp) && />Interactive Digital Games</.test(tp) && !/>Robotics</.test(tp));
-  { const r = await get("/technologies/robotic-arm"); ok("a technology in a removed category still shows (under the first category), no error", r.status === 200 && /Robotic Arm Experiences/.test(tp), `status ${r.status}, inList ${/Robotic Arm Experiences/.test(tp)}`); }
+  ok("Robotics is gone from the Technologies page; categories with no technology yet are not offered (Phase 1 rule)", !/>Robotics</.test(tp) && !/>Light Shows</.test(tp));
+  { const r = await get("/technologies/robotic-arm"); ok("a technology moved out of the removed category still shows, no error", r.status === 200 && /Robotic Arm Experiences/.test(tp), `status ${r.status}, inList ${/Robotic Arm Experiences/.test(tp)}`); }
   await create("technology", "Probe Arcade Wall");
   const cur = p.locator('[data-field="category"] select');
   const opts = await cur.locator("option").evaluateAll((o) => o.map((x) => x.textContent));

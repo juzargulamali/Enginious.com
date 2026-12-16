@@ -1,6 +1,10 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+import { newInvalidRefs, refFieldsOf, refIdsOf, storedSlugs, type TargetLite } from "@/lib/cms/refs";
+import { readSlugEvidence } from "@/lib/cms/slug-evidence";
+import { readAll } from "@/lib/cms/media-list";
+import { CONTENT_TYPES } from "@/lib/cms/schema";
 import { supabaseUser } from "@/lib/supabase/server";
 import { AuthError, assertAdministrator, assertStaff } from "@/lib/cms/auth";
 import { cleanData, typeDef } from "@/lib/cms/schema";
@@ -65,6 +69,25 @@ export async function publishReviewedImport(type: string, reviewed: boolean): Pr
     if (!checked.ok) return fail(checked.error, "unavailable");
     const first = Object.values(checked.value.errors)[0];
     if (first) problems.push(`"${row.title}": ${first}`);
+  }
+  // Links: an imported draft may not go live pointing at a record that does not exist (same rule as the single Publish button).
+  if (refFieldsOf(def.type).length) {
+    const [all, red, init] = await Promise.all([
+      readAll<TargetLite>((x, y) => sb.from("content_items").select("id,type,slug").order("id", { ascending: true }).range(x, y)),
+      sb.from("redirects").select("source_path,target").eq("enabled", true).limit(3000),
+      sb.rpc("cms_type_initialised"),
+    ]);
+    if (!all.complete || red.error || init.error || !Array.isArray(init.data)) return fail("The linked records could not be checked, so nothing was published. Try again in a moment.", "unavailable");
+    const present = new Set(all.rows.map((r) => r.type));
+    const unmanaged = new Set(CONTENT_TYPES.filter((t) => !present.has(t) && !(init.data as string[]).includes(t)));
+    const cleaned = ((drafts ?? []) as { title: string; draft: unknown }[]).map((row) => ({ title: row.title, data: cleanData(def, row.draft).data }));
+    // Slug-only links: the history of every such slug decides whether the text may be taken to mean the record that holds it today.
+    const pairs = cleaned.flatMap((row) => refFieldsOf(def.type).flatMap((f) => { const ids = refIdsOf(row.data)[f.key] ?? {}; return storedSlugs(row.data, f.key).filter((sl) => !ids[sl]).map((sl) => ({ type: f.target, slug: sl })); }));
+    const ev = await readSlugEvidence(sb, pairs);
+    for (const row of cleaned) {
+      const bad = newInvalidRefs(def.type, row.data, null, all.rows, (red.data ?? []) as { source_path: string; target: string }[], unmanaged, ev)[0];
+      if (bad) problems.push(bad.why === "reused" ? `"${row.title}": ${bad.label}: the slug "${bad.stored}" has belonged to more than one record; open the draft and choose the record.` : `"${row.title}": ${bad.label}: "${bad.stored}" does not match any record.`);
+    }
   }
   if (problems.length) return fail(`Nothing was published. ${problems.length === 1 ? "One imported draft" : `${problems.length} imported drafts`} cannot be published yet. ${problems.slice(0, 5).join(" ")}${problems.length > 5 ? ` (and ${problems.length - 5} more)` : ""}`, "validation");
   const { data, error } = await sb.rpc("cms_publish_reviewed_import", { p_type: def.type, p_reviewed: true });

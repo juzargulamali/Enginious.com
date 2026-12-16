@@ -10,7 +10,7 @@ import { TechForm } from "@/components/TechForm";
 import "@/components/techart.css";
 import { TriHelixDemo } from "@/components/TriHelixDemo";
 import { getContent } from "@/lib/content/load";
-import { breadcrumbLd } from "@/lib/seo/jsonld";
+import { breadcrumbLd, technologyVideoLd } from "@/lib/seo/jsonld";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 export async function generateStaticParams() {
@@ -19,9 +19,11 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/technologies/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const t = (await getContent()).technologies.find((x) => x.slug === slug);
+  const c = await getContent();
+  const t = c.technologies.find((x) => x.slug === slug);
   if (!t) return { title: "Not found", robots: { index: false } };
-  return buildMetadata({ path: `/technologies/${t.slug}`, title: t.name, description: t.summary, seo: t.seo, image: t.media?.[0] });
+  // Description: the page's own search description, else the editor's short answer ("what it is"), else the card summary.
+  return buildMetadata({ path: `/technologies/${t.slug}`, title: t.name, description: c.shortAnswers.technology[t.slug] ?? t.summary, seo: t.seo, image: [t.cover, ...(t.media ?? [])] });
 }
 
 export default async function TechnologyPage({ params }: PageProps<"/technologies/[slug]">) {
@@ -35,10 +37,12 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
   const [intro, ...restParts] = (t.description ?? "").split(/\n\s*\n/);
   const body = restParts.join("\n\n");
   const media = (t.media ?? []).filter((id) => c.images[id]);
+  const shortAnswer = c.shortAnswers.technology[t.slug];
 
   return (
     <div className="container section" style={{ paddingTop: "clamp(24px, 4vw, 56px)" }}>
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Technologies", path: "/technologies" }, { name: t.name, path: `/technologies/${t.slug}` }])} />
+      <JsonLd data={technologyVideoLd(c, t)} />
       <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: "0.85rem" }}>
         <Link href="/technologies">Technologies</Link> / {cat.label} / <span aria-current="page" style={{ color: "#fff" }}>{t.name}</span>
       </nav>
@@ -48,6 +52,8 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
           <p className="eyebrow">{cat.label} · digital art</p>
           <h1>{t.name}</h1>
           <p className="lede">{intro || t.summary}</p>
+          {/* The editor's short answer: plain server-rendered text, so search engines and AI assistants can quote what this is without running the page. */}
+          {shortAnswer && shortAnswer !== (intro || t.summary) && <p className="muted">{shortAnswer}</p>}
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <AddToBrief slug={t.slug} name={t.name} />
             <Link href={`/contact?tech=${t.slug}`} className="btn">Enquire about {t.name}</Link>

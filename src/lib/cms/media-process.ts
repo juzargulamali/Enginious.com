@@ -1,11 +1,12 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
-import { EXTENSION, sniffType, type SniffedType } from "@/lib/upload";
+import { EXTENSION, MAX_IMAGE_PIXELS, SMALL_UPLOAD_BYTES, sniffType, type SniffedType } from "@/lib/upload";
 
-export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // hosting platforms cap request bodies (about 4.5 MB on Vercel)
+/** Files sent through the app itself (larger ones go straight to storage: see lib/upload.ts for every limit). */
+export const MAX_UPLOAD_BYTES = SMALL_UPLOAD_BYTES;
 export const VARIANT_WIDTHS = [480, 960, 1600] as const;
-const MAX_PIXELS = 40_000_000;
+const MAX_PIXELS = MAX_IMAGE_PIXELS;
 /** Animated WebP (for the showroom): kept animated, at most this wide, this long and this big after processing. */
 export const ANIMATED_MAX_WIDTH = 1200, ANIMATED_MAX_FRAMES = 240, ANIMATED_MAX_BYTES = 3_500_000;
 
@@ -19,6 +20,9 @@ export interface ProcessedImage {
 }
 
 export class UploadError extends Error {}
+
+/** Fingerprint of the file exactly as it was uploaded (sha-256, hex). Two uploads of the same file share it, whatever they are called. */
+export const contentHash = (buf: Buffer): string => createHash("sha256").update(buf).digest("hex");
 
 /** Decode, auto-rotate, strip metadata and re-encode as WebP at several widths. Never upscales. Throws UploadError with a user-safe message. */
 export async function processImage(buf: Buffer): Promise<ProcessedImage> {

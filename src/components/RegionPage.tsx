@@ -32,20 +32,20 @@ const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1
 
 const DEFAULTS: Record<RegionKey, Defaults> = {
   uae: {
-    eyebrow: "UAE · Global headquarters",
+    eyebrow: "Dubai, UAE · Global Headquarters",
     h1: <>Dubai, <span className="accent">global headquarters.</span></>,
     lede: "Our global headquarters is in Dubai, where creative, engineering, software and delivery teams work as one.",
     storyTitle: "Where the whole team works as one.",
-    story: (d) => `Dubai is home to our global headquarters, where strategy, creative, engineering, software and delivery sit together. ${d.cities.length ? `Projects recorded in the UAE are in ${list(d.cities)}.` : ""}`.trim(),
+    story: (d) => `Dubai is home to our global headquarters, where strategy, creative, engineering, software and delivery sit together. ${d.cities.length ? `Our work in the UAE includes projects in ${list(d.cities)}.` : ""}`.trim(),
     slot: "regionUae",
     serviceBadge: "Delivered from Dubai headquarters",
   },
   ksa: {
-    eyebrow: "Saudi Arabia · Branch",
+    eyebrow: "Riyadh, Saudi Arabia · Saudi Arabia Branch",
     h1: <>Our branch in <span className="accent">the Kingdom.</span></>,
     lede: "Our Saudi Arabia branch is based in Riyadh, working with Dubai on projects across the Kingdom.",
     storyTitle: "Riyadh, working with Dubai.",
-    story: (d) => `Our Saudi Arabia branch is based in Riyadh and works with the Dubai headquarters on projects across the Kingdom. ${d.cities.length ? `Projects recorded in Saudi Arabia are in ${list(d.cities)}.` : ""}`.trim(),
+    story: (d) => `Our Saudi Arabia branch is based in Riyadh and works with the Dubai headquarters on projects across the Kingdom. ${d.cities.length ? `Our work in the Kingdom includes projects in ${list(d.cities)}.` : ""}`.trim(),
     slot: "regionKsa",
   },
   europe: {
@@ -93,7 +93,7 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
   const facts: { label: string; value: React.ReactNode }[] = r.facts.length ? r.facts : [
     { label: "Role", value: r.role },
     ...(r.city ? [{ label: "City", value: r.city }] : []),
-    ...(wanted ? [{ label: "Projects recorded here", value: String(derived.count) }] : europeLocations.length ? [{ label: "European project locations", value: String(europeLocations.length) }] : []),
+    ...(wanted ? [{ label: "Projects delivered here", value: String(derived.count) }] : europeLocations.length ? [{ label: "European project locations", value: String(europeLocations.length) }] : []),
     { label: "Contact", value: <a href={`mailto:${email}`}>{email}</a> },
   ];
 
@@ -101,6 +101,10 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
   const ctaTitle = r.ctaTitle ?? (regionKey === "uae" ? "Start a project with the Dubai team." : regionKey === "ksa" ? "Start a project in the Kingdom." : "Start a project in Europe.");
   const story = r.story ?? d.story(derived);
   const storyTitle = r.storyTitle ?? d.storyTitle;
+  // The published "Short answer" of this office (CMS). Shown once, as the opening line of the story; nothing is rendered when it is empty
+  // or when it only repeats the introduction or the story.
+  const answer = content.shortAnswers.region[regionKey]?.trim();
+  const showAnswer = !!answer && ![r.intro?.trim(), r.intro ? undefined : d.lede, story.trim()].includes(answer);
 
   return (
     <>
@@ -140,7 +144,7 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
         <section className="scene" aria-labelledby="rg-story-h">
           <div className="container">
             <SceneHead eyebrow={regionKey === "europe" ? "Poznań branch" : regionKey === "ksa" ? "Riyadh branch" : "Dubai headquarters"} title={storyTitle} id="rg-story-h">
-              <div className="rg-story">{story.split(/\n\s*\n/).filter(Boolean).map((t) => <p key={t}>{t}</p>)}</div>
+              <div className="rg-story">{showAnswer && <p className="rg-answer">{answer}</p>}{story.split(/\n\s*\n/).filter(Boolean).map((t) => <p key={t}>{t}</p>)}</div>
             </SceneHead>
             {(cities.length > 0 || europeLocations.length > 0) && (
               <div className="rg-where">
@@ -150,7 +154,7 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
                     ? europeLocations.map((p) => <li key={p.id}><span className="chip" style={{ cursor: "default" }}>{p.name}, {p.country}</span></li>)
                     : cities.map((c) => <li key={c}><span className="chip" style={{ cursor: "default" }}>{c} · {regionProjects.filter((p) => cityOf(p.location) === c).length}</span></li>)}
                 </ul>
-                {regionKey === "europe" && <p className="muted">These are places where our team has delivered projects (supplied by the company). Individual European projects are not listed yet. <Link href="/#global" className="accent">See the map →</Link></p>}
+                {regionKey === "europe" && <p className="muted">Our team has delivered projects in each of these places. To talk about a project in Europe, contact our Poznań branch. <Link href="/#global" className="accent">See the map →</Link></p>}
               </div>
             )}
           </div>

@@ -82,7 +82,7 @@ export function reviewNotes(def: Pick<TypeDef, "type" | "fields">, item: { title
     if (!cat) out.push({ field: "category", level: "warn", text: "No category yet. You can keep saving this draft; choose a category before publishing." });
     else if (live && !inLive && inWorking) out.push({ field: "category", level: "block", text: `The category "${working!.find((c) => c.key === cat)!.label}" is in Site settings but has not been published, so the public site does not have it yet. Publish Site settings first, then publish this technology.` });
     else if (live ? !inLive : !inWorking) out.push({ field: "category", level: "block", text: `The category "${cat}" is not in the published category list (Site settings, Technology categories). Choose a current category; this technology cannot be published or updated live until then.` });
-    else if (live && working && !inWorking) out.push({ field: "category", level: "warn", text: `The category "${live.find((c) => c.key === cat)!.label}" is removed in unpublished Site settings changes. When those are published this technology will be listed under All only; choose another category before then.` });
+    else if (live && working && !inWorking) out.push({ field: "category", level: "warn", text: `The category "${live.find((c) => c.key === cat)!.label}" is removed in unpublished Site settings changes. Those settings cannot be published while a published technology still uses the category; choose another category for this technology first.` });
   }
   return out;
 }

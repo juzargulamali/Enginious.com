@@ -17,7 +17,7 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   await adoptAll(admin.p, BASE, ["technology", "setting"]);
   const { p } = await login("editor@test.local");
   const fs2 = require("fs");
-  const ANIM = process.env.ANIM || "/tmp/claude-0/assets/t-anim.webp";
+  const ANIM = process.env.ANIM || require("path").join(__dirname, "fixtures", "test-anim-transparent.webp");
   const create = async (title) => { await p.goto(BASE + "/admin/content/technology/new", { waitUntil: "load" }); await sleep(300); await p.fill("#title", title); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(/\/admin\/content\/technology\/[0-9a-f-]{36}$/); };
   const sharp = require("sharp");
   const still = await sharp({ create: { width: 600, height: 600, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: Buffer.from('<svg width="400" height="400" xmlns="http://www.w3.org/2000/svg"><circle cx="200" cy="200" r="190" fill="#27cdd8"/></svg>'), top: 100, left: 100 }]).png().toBuffer();

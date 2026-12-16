@@ -178,10 +178,90 @@ These limits are enforced by the database (row level security and function check
 - **Slug changes.** Publishing a new slug adds a 301 redirect from the old address automatically (the redirect list refreshes in the background within about a minute).
 - **Order and featured.** Set in the editor or with the arrows in the list; *Apply order to live site* publishes only order/featured, not text edits.
 
+## 12. Phase 2: deployment sequence (code first, then the two migrations, each only with the owner's approval)
+
+### 12.1 What works before any migration
+The Phase 2 code runs on the database exactly as it is today. Nothing below needs the migrations:
+- Content health, the relationship audit and the repair screen. Slug history is read from version history instead of the history table.
+- Link identities: a link is tied to its record when an editor chooses it, and an old slug-only link is tied on save only when version history shows the slug never belonged to another record.
+- Publish safeguards, in the admin (server actions): category must be in the published list, an in-use category cannot be removed, a new or changed link must match a record.
+- Uploads up to **15 MB** (the present storage limit), sent straight to storage above 4 MB. The Media page states the limit it could confirm.
+
+What only the migrations add: the same safeguards inside the database (so they also hold for a direct database call and for two publishes at the same moment); a slug-history table that survives deleted records; the one-off identity backfill; dismissed repair proposals visible to editors as well as administrators; uploads up to 25 MB; duplicate detection by file fingerprint.
+
+**Known gap until migration 1 is applied:** when a record was deleted and another record later took its slug, an old slug-only link to it can be recognised as reused only by an administrator (the deletion is in the audit log, which editors cannot read). After the migration this evidence is kept for everyone.
+
+### 12.2 Order
+1. **Merge and deploy the code** (PR #9). Nothing changes in the database. Check the site and the admin.
+2. **Back up** (section 0.3): a full database backup or a point-in-time restore point, taken immediately before step 4.
+3. **Preflight, read only:** run `supabase/preflight/phase2_preflight.sql` in the SQL editor. It is one read-only transaction and changes nothing. Keep its output. It shows how many links the backfill will tie to a record, how many it will leave for a person to decide, the live categories, the deletions that become history, the current storage limits, and totals to compare afterwards.
+4. **Migration 1:** `supabase/migrations/20261217000000_relationships_publish_guards.sql`, whole file, once. It is one transaction: if any statement fails, nothing is applied.
+5. **Verify migration 1** (12.4).
+6. **Migration 2:** `supabase/migrations/20261217010000_media_phase2.sql`, whole file. Independent of migration 1; it can be applied later or not at all.
+7. **Verify migration 2** (12.4).
+
+The code must be deployed **before** migration 1. The older code keeps working with the migrated database, but it publishes through the same `cms_publish`, so it would show the new refusals as plain database errors.
+
+### 12.3 What the migrations do to existing records
+| | Published versions | Working copies |
+|---|---|---|
+| Text, titles, slugs, order, media, status, published state | unchanged | unchanged |
+| Versions, "unpublished edits" state, revisions | unchanged | unchanged (the backfill is not an edit and creates no version) |
+| Link identities (`ref_ids`) | added next to a slug-only link **only** when exactly one record has ever held that slug and its address was never redirected | same rule |
+| Links whose slug was reused, redirected, or belongs to nothing | left exactly as they are; Content health lists them for a decision | same |
+| Links that already have an identity | never touched | never touched |
+| Archived records | not applicable (archived records have no live version) | **left exactly as they are**, as the preflight counts them. A restored record gets its clear links bound at its next save, or by *Bind link identities* on Content health |
+| Storage limits | not content | `private` and `documents` rise to 25 MB unless already higher; the earlier values are recorded in `cms_bucket_limits_before_phase2` |
+| Existing live problems (broken links, a live technology with an invalid category) | stay live and stay reported; nothing is unpublished | still saveable |
+
+The backfill cannot change what a link means: it only records the identity of the record the link already resolves to, and only where no other reading is possible. It never rewrites the stored slug, never removes a link and never discards a draft edit. After migration 1, publishing a record is refused when it would put live a category that is not published, a new or changed link that matches nothing, or a slug-only link whose slug has had more than one owner. Unchanged links that are already live are not re-judged.
+
+### 12.4 How to verify
+After migration 1:
+- Run the preflight file again. Section 6 (records, live versions, sum of versions, revisions, records with unpublished edits) must equal the output from before. In section 1 the "will be tied" rows are now "already tied".
+- Open Content health: every source reads, "Unable to verify" is 0, and the relationship totals match what was shown before, with one allowed difference: a link whose slug is now known to have been reused (from the recorded deletions) moves from Valid to Ambiguous and waits for a decision.
+- Open one published page that shows related projects (a technology) and confirm the list is the same as before.
+- In a test draft technology, publish with a valid category (works). Do not test refusals on real records.
+After migration 2:
+- Media shows "up to 25 MB" as a confirmed limit; a file between 15 and 25 MB uploads; a file above 25 MB is refused before the upload starts.
+
+### 12.5 Rollback and recovery
+- **Migration 1:** the header of the file holds the rollback statements as one transaction (restores the previous `cms_publish`, removes the new functions, the history table and the policy). Content is not touched. Identities already written stay in the records and are harmless: the application keeps using them. No redeploy is needed; the app falls back to the pre-migration behaviour described in 12.1.
+- **Migration 2:** the end of the file holds its rollback (fingerprint column removed, limits put back). The limits are **not** assumed to have been 15 MB: before raising anything, the migration records each bucket's limit in `public.cms_bucket_limits_before_phase2` (written once, never overwritten by a re-run, readable only by the database owner), and the rollback restores from that table. Section 5 of the preflight output shows the same values, so keep that output with the backup as a second copy; if the table were ever lost, set each bucket's `file_size_limit` back to the number printed there. Files already uploaded stay.
+- **If something looks wrong with content:** nothing in either migration edits content, so first compare section 6 of the preflight. For a single record, use History in the editor. For anything wider, restore the backup from step 2.
+- **Repairs made in the repair screen** are ordinary draft saves: each has a draft version to restore in the record's History, and an audit entry naming the previous version.
+
+## 13. Phase 2 operating notes
+
+- **Content health** (left menu and the Dashboard card). Seven queues: live website issues, draft-only issues, relationship integrity, missing content, media readiness, search and AI discovery readiness, regional completeness. Each entry says what is wrong, why it matters, whether visitors are affected and what to do, with a link to the editor. There is no score. "Unable to verify" means a table could not be read completely: reload before trusting the rest.
+- **Repair links** (Content health > Relationship integrity > Review and repair). Three views: All, **Affecting visitors** (links in live versions that show nothing or may show the wrong record) and **Working copies only** (drafts; visitors not affected). Each view states how many relationships in how many records it holds; filter further by content type and classification, or search by record, old slug or replacement. Proposals exist only where the evidence is exact (the same record renamed, a single redirect, or the old address in one record's history). Similar titles are hints and must be chosen by hand. *Accept the N verified replacements in this view* selects only what the current view shows. A selection never outlives its view: changing the scope, search, content type, classification or opening *Dismissed* clears the selections the new view does not show, a notice says how many, and going back does not restore them. The review and what is sent on *Apply* contain only rows that are on screen. *Review selected changes* then lists them in three groups: published records, published records that already have unpublished edits (those edits are kept; compare before publishing), and draft-only records. On *Apply*, each accepted proposal is checked against the current evidence again, and a record someone edited in the meantime is skipped and named. Only working copies change; you publish each record yourself. To undo, open the record's History and restore the draft version named in the result and in Repair history. *Dismiss* hides an entry for every reviewer without changing the record; it returns by itself if the evidence changes, and *Dismissed* lists them with *Reconsider*.
+- **Links and slug reuse.** A link stays tied to the record it was made for. If that record is deleted, the link shows nothing on the site and Content health lists it as missing; it is never handed to another record that later takes the same slug. An old text-only link whose slug has had more than one owner is listed as ambiguous and cannot be newly published until you remove it and pick the record again.
+- **Technology categories.** The Technologies list shows, per category, how many published records and how many working copies use it and whether it appears on the public site: a category with no published technology is hidden there until one is published in it. "Published, working copy has no category" means visitors still see the live category; choose one before the next publish. To categorise several at once: filter by *No category*, tick the records, set the category, read the confirmation, apply (drafts only), then publish the ones you want. Nothing is categorised by name.
+- **Unsaved edits.** Closing the tab, following a link and (in Chrome and Edge) Back/Forward ask before leaving. In every browser the unsaved working copy is also kept on that computer and offered the next time the record is opened.
+- **Draft and live.** The editor's status line says whether the record is a draft, live, or live with unpublished edits. *Compare with the live version* lists changed fields, media and links. If publishing is refused, the reasons are listed above the buttons and the draft is still saved.
+- **Lists.** Filter by status, by field value, by featured and by "has issues"; the duplicates view lists look-alikes (nothing is merged). Tick records for bulk actions: set a category/region/relationship, feature, or publish the selection. The confirmation names every record first.
+- **Removing a technology category.** Site settings cannot be published without a category that published technologies still use. Move those technologies first (filter the list by the category, tick, set category, publish the selection), then remove it in Site settings and publish.
+- **Media.** Search and filter the library (kind, visibility, unused, incomplete details, "marked real, possibly stock"). An asset page shows where it is used; *Replace the file* keeps every use; deleting warns when the asset is in use. The page states the upload limit it could confirm with storage: 15 MB today, 25 MB after migration 2; if storage cannot be asked, it says the limit is unconfirmed and keeps to 15 MB. A file that is too large is refused before the upload starts. Files up to 4 MB go through the server, larger ones straight to private storage with a progress bar; a failed upload can be retried and leaves nothing behind. PNG transparency and animated WebP are kept. Showroom images sit bottom centre on the stage regardless of the focal point. "Possibly stock" notes are for review only and say whether they rest on the licence/source fields or on the file name.
+- **Search readiness.** Each record has a search preview. "Short answer" fields (technologies, solutions, regions) appear on the page and feed descriptions and structured data. Video structured data is emitted only when a record has a valid main video, a public card cover and a "Video date" you entered. Site settings has two separate crawler switches: AI search and answer engines, and AI model training. They state what crawlers are allowed to do; they do not promise inclusion anywhere, and they have no effect until indexing is switched on at launch (`LAUNCH.md`).
+
 ## Field note: Card cover / Video poster (Projects and Technologies)
 - Where: the record's Video group. Stored as `video_poster` (the name is historical; the field does not need a video).
 - What it does: the picture on the listing card (Work, Technologies, regional project lists) and the still shown before the video plays.
 - It works without a video. A record with a cover and no Main video shows the picture on its card, with no Preview or Play button.
 - The image must be **public** in Media. A private image is ignored and the next source is used.
 - If empty, the card uses, in order: the first public image in the record's media list, the YouTube or Google Drive thumbnail of the Main video, then the branded text panel.
-- The Dashboard ("Missing content and review") and the editor notes use the same rule as the public card.
+- Content health and the editor notes use the same rule as the public card.
+
+## Crawler tokens: what was checked (16 December 2026)
+| Token | Purpose | Evidence |
+|---|---|---|
+| ClaudeBot, Claude-SearchBot, Claude-User | training / search / user fetch | vendor page read (Anthropic support article 8896518) |
+| GPTBot, OAI-SearchBot, ChatGPT-User | training / search / user fetch | vendor page via search summary only (OpenAI bots documentation) |
+| PerplexityBot, Perplexity-User | search / user fetch | via search summary (Perplexity crawlers documentation) |
+| Google-Extended | training control | via search summary (Google crawling documentation) |
+| meta-externalagent | training | via search summary (Meta web crawlers documentation) |
+| Applebot-Extended | training control | via search summary (Apple support 119829) |
+| Amazonbot | one token for answers and training | via search summary; not listed in either switch |
+| CCBot, Bytespider | training | not verifiable from the build session; kept in a separate unverified list |
+
+Open the vendor pages yourself before indexing is enabled; token names change.

@@ -33,6 +33,8 @@ export interface SiteSettings {
   showreelMp4Url?: string;
   showreelPoster?: string;
   privacyStatus: "provisional" | "approved";
+  /** robots.txt choices that apply only once indexing is enabled (lib/seo/robots.ts). Defaults: AI search allowed, AI training disallowed. */
+  crawlers: { aiSearch: boolean; aiTraining: boolean };
 }
 
 export interface Faq { slug: string; question: string; answer: string; category?: string; order: number }
@@ -87,6 +89,10 @@ export interface SiteContent {
   roles: JobRole[];
   company: Record<string, CompanySection>;
   pageSeo: Record<string, SeoFields>;
+  /** Optional "Short answer" text per record (slug -> text): one or two factual sentences for search engines and AI answers. Kept beside the lists so their shapes do not change. */
+  shortAnswers: Record<"technology" | "solution" | "region", Record<string, string>>;
+  /** Optional "Video publication date" per record (slug -> YYYY-MM-DD), entered by an editor. Only used for VideoObject structured data (lib/seo/jsonld.ts); never guessed. */
+  videoDates: Record<"project" | "technology", Record<string, string>>;
   images: Record<string, ImageAsset>;
   /** Image slots chosen in the CMS (slot name -> media id). Empty = use the built-in defaults. */
   slots: Record<string, string>;

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireStaffPage } from "@/lib/cms/auth";
-import { countsByType, missingContent, recentEdits } from "@/lib/cms/items";
+import { countsByType, recentEdits } from "@/lib/cms/items";
+import { loadHealth } from "@/lib/cms/health-load";
+import { GROUP_DESCRIPTION, SEVERITY_LABEL } from "@/lib/cms/health-types";
+import "../health.css";
 import { CONTENT_TYPES, TYPE_DEFS } from "@/lib/cms/schema";
 import { supabaseConfigured, supabaseAdmin, supabaseUser } from "@/lib/supabase/server";
 import { indexingAllowed } from "@/lib/seo/indexing";
@@ -14,7 +17,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const staff = await requireStaffPage();
   const sp = await searchParams;
   const sb = await supabaseUser();
-  const [counts, recent, missing] = await Promise.all([countsByType(), recentEdits(8), missingContent()]);
+  const [counts, recent, health] = await Promise.all([countsByType(), recentEdits(8), loadHealth()]);
   const sum = (k: "draft" | "published" | "pending") => Object.values(counts).reduce((a, c) => a + c[k], 0);
 
   let enq = { new: 0, in_progress: 0, failedNotify: 0 };
@@ -53,22 +56,22 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </div>
 
       <div className="adm-grid-2">
-        <section className="adm-card" aria-labelledby="missing-h">
-          <h2 id="missing-h">Missing content and review</h2>
-          {missing.length === 0 ? <p className="adm-hint" style={{ marginTop: 8 }}>Nothing flagged. Every checked area has content.</p> : (
-            <ul style={{ listStyle: "none", padding: 0, margin: "10px 0 0", display: "grid", gap: 10 }}>
-              {missing.map((m) => (
-                <li key={m.label} data-missing>
-                  <Link href={m.href} style={{ textDecoration: "none" }}><b>{m.label}</b><span className="adm-help" style={{ display: "block" }}>{m.detail}</span></Link>
-                  {m.records && (
-                    <details style={{ marginTop: 4 }}>
-                      <summary className="adm-help" style={{ cursor: "pointer" }}>Show the {m.records.length === 1 ? "record" : `${m.records.length} records`}</summary>
-                      <ul style={{ margin: "6px 0 0", paddingLeft: "1.1rem", fontSize: "0.86rem" }}>{m.records.map((r) => <li key={r.href}><Link href={r.href}>{r.title}</Link></li>)}</ul>
-                    </details>
-                  )}
-                </li>
-              ))}
-            </ul>
+        <section className="adm-card" aria-labelledby="health-h" data-dashboard-health>
+          <h2 id="health-h">Content health</h2>
+          {!health ? <p className="adm-alert adm-alert-warn" style={{ marginTop: 8 }}>The CMS data could not be read, so nothing was checked.</p> : (
+            <>
+              <div className="hl-tiles" style={{ margin: "12px 0" }}>
+                {(["critical", "attention", "recommended", "unverified"] as const).map((sv) => <Link key={sv} className="hl-tile" data-s={sv} href={`/admin/health?severity=${sv}`}><strong>{health.report.totals[sv]}</strong><span>{SEVERITY_LABEL[sv]}</span></Link>)}
+                <Link className="hl-tile" data-s="visitors" data-visitors-total href="/admin/health?visitors=1"><strong>{health.report.totals.visitors}</strong><span>Affecting visitors now</span></Link>
+              </div>
+              <p className="adm-help" data-dashboard-health-explain style={{ margin: "0 0 10px" }}>{health.report.totals.all} issue{health.report.totals.all === 1 ? "" : "s"} in total. <b>Affecting visitors now</b> counts the issues, in any of the queues below, that the public site shows at this moment; <Link href="/admin/health?visitors=1">open that list</Link>. The queues below are topics, so their counts do not add up to it.</p>
+              <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 6 }}>
+                {health.report.groups.map((g) => (
+                  <li key={g.group} data-missing data-group={g.group}><Link href={`/admin/health?group=${g.group}`} style={{ textDecoration: "none" }} title={GROUP_DESCRIPTION[g.group]}><b>{g.label}</b> <span className="adm-help">{g.total === 0 ? (g.healthy ? "Healthy" : "Unable to verify") : `${g.total} issue${g.total === 1 ? "" : "s"}${g.counts.critical ? `, ${g.counts.critical} critical` : ""}${g.counts.attention ? `, ${g.counts.attention} need attention` : ""}`}{(() => { const v = health.report.issues.filter((i) => i.group === g.group && i.visitorsAffected === true).length; return v ? `, ${v} affecting visitors` : ""; })()}</span></Link></li>
+                ))}
+              </ul>
+              <p style={{ marginTop: 12 }}><Link className="adm-btn adm-btn-primary" href="/admin/health">Open Content health</Link> <Link className="adm-btn" href="/admin/health/relationships">Relationship repair</Link></p>
+            </>
           )}
         </section>
 

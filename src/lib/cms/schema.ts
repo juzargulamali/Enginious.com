@@ -1,5 +1,6 @@
 // The content model. Pure data + small helpers (no server-only imports) so the admin editor and the server share it.
 import { parseVideoUrl } from "../video.ts";
+import { cleanRefIds, REF_IDS_KEY } from "./refs.ts";
 // Every content item is a row in public.content_items: title + slug + a `draft` JSON object whose shape is defined here.
 // Keys that start with "_" are internal (approval flags, notes); the database strips them from the public snapshot.
 
@@ -106,6 +107,7 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "video_preview_seconds", label: "Card preview length (seconds)", type: "number", min: 3, max: 60, group: "Video", help: "How long the preview plays before it repeats. Default 10. Note: this limits what is shown, not what the browser may download." },
       { key: "video_poster", label: "Card cover / Video poster", type: "media", mediaKind: "image", group: "Video", help: "Optional. The picture on the listing card, and the still shown before the video plays. It works without a video: a record with no Main video still shows this picture on its card (with no Play button). The image must be public in Media. If empty, the first public image in the media list is used, then the YouTube or Google Drive thumbnail, then the branded text panel." },
       { key: "video_preview_url", label: "Separate preview video (advanced, optional)", type: "url", video: "file", group: "Video", help: "Optional. A short direct video file used only for the card preview (never required)." },
+      { key: "video_date", label: "Video publication date (optional)", type: "date", group: "Video", help: "Optional. The date this video was first published (for example its YouTube upload date). Enter it only when you know it; never estimate. With this date, a Main video and a public Card cover / Video poster, the page describes the video to search engines in its structured data. Without any one of them it does not. This does not guarantee a video result in search." },
       { key: "media", label: "Project media", type: "mediaList", mediaKind: "image", group: "Media", help: "Only authentic project media. Concepts and previews are labelled as such." },
       { key: "outcomes", label: "Verified outcomes", type: "records", group: "Outcomes", help: "Only results the client has confirmed. An outcome must be marked verified to publish.",
         fields: [
@@ -122,8 +124,9 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
     description: "The technologies Enginious builds. Appears in the showroom, on technology pages and in enquiries.",
     path: (s) => `/technologies/${s}`, orderable: true, featurable: true, featureLabel: "In the homepage showroom", seo: true, listKeys: ["category"],
     fields: [
-      { key: "category", label: "Category", type: "select", required: true, options: TECH_CATEGORY_OPTS, optionsFrom: "tech_categories", group: "Basics", help: "Categories are managed in Site settings, under Technology categories." },
+      { key: "category", label: "Category", type: "select", required: true, options: TECH_CATEGORY_OPTS, optionsFrom: "tech_categories", group: "Basics", help: "Categories are managed in Site settings, under Technology categories. A category is required to publish, and it must be in the published category list. Saving a draft without one is allowed." },
       { key: "summary", label: "Summary", type: "textarea", required: true, max: 400, group: "Basics" },
+      { key: "short_answer", label: "Short answer: what it is", type: "textarea", max: 320, group: "Basics", help: "Optional. What this technology is, in one or two plain factual sentences, as you would answer someone who asked. Shown as text on the technology page and used as the search description when none is set. Search engines and AI assistants may use a short direct answer; nothing guarantees that they do. Confirmed facts only." },
       { key: "detailed", label: "Mark as a fully written page", type: "boolean", group: "Basics", help: "Every published technology has its own page. This only records that the page text is complete; it does not turn the page on or off." },
       { key: "description", label: "Description", type: "markdown", group: "Content" },
       { key: "use_cases", label: "Use cases", type: "strings", group: "Content" },
@@ -143,6 +146,7 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "video_preview_seconds", label: "Card preview length (seconds)", type: "number", min: 3, max: 60, group: "Video", help: "How long the preview plays before it repeats. Default 10. Note: this limits what is shown, not what the browser may download." },
       { key: "video_poster", label: "Card cover / Video poster", type: "media", mediaKind: "image", group: "Video", help: "Optional. The picture on the listing card, and the still shown before the video plays. It works without a video: a record with no Main video still shows this picture on its card (with no Play button). The image must be public in Media. If empty, the first public image in the media list is used, then the YouTube or Google Drive thumbnail, then the branded text panel." },
       { key: "video_preview_url", label: "Separate preview video (advanced, optional)", type: "url", video: "file", group: "Video", help: "Optional. A short direct video file used only for the card preview (never required)." },
+      { key: "video_date", label: "Video publication date (optional)", type: "date", group: "Video", help: "Optional. The date this video was first published (for example its YouTube upload date). Enter it only when you know it; never estimate. With this date, a Main video and a public Card cover / Video poster, the page describes the video to search engines in its structured data. Without any one of them it does not. This does not guarantee a video result in search." },
       { key: "media", label: "Media", type: "mediaList", mediaKind: "image", group: "Media" },
       ...seo(),
     ],
@@ -153,6 +157,7 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
     path: null, orderable: true, featurable: true, seo: false, listKeys: [],
     fields: [
       { key: "summary", label: "Summary", type: "textarea", required: true, max: 400, group: "Basics" },
+      { key: "short_answer", label: "Short answer: what this service is", type: "textarea", max: 320, group: "Basics", help: "Optional. What a client gets, in one or two plain factual sentences. Shown as text under the summary on the Solutions page and in the page's structured data. Leave empty if the Summary already says it plainly." },
       { key: "body", label: "Description", type: "markdown", group: "Basics" },
       { key: "benefits", label: "Benefits", type: "strings", group: "Content" },
       { key: "process", label: "Process", type: "records", group: "Content", fields: [{ key: "title", label: "Step", type: "text", max: 80 }, { key: "body", label: "What happens", type: "textarea", max: 300 }] },
@@ -191,13 +196,14 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
     description: "Dubai headquarters, Riyadh branch and the European branch in Poznań, Poland. Slugs are fixed: uae, ksa, europe.",
     path: null, orderable: true, featurable: false, seo: false, fixedSlugs: ["uae", "ksa", "europe"], listKeys: ["role_label"],
     fields: [
-      { key: "role_label", label: "Role", type: "text", required: true, max: 80, group: "Basics", placeholder: "Global headquarters" },
+      { key: "role_label", label: "Role", type: "text", required: true, max: 80, group: "Basics", placeholder: "Global Headquarters" },
       { key: "city", label: "City", type: "text", max: 80, group: "Basics", help: "Leave empty until the city is confirmed." },
       { key: "intro", label: "Introduction", type: "markdown", group: "Basics" },
+      { key: "short_answer", label: "Short answer: what this office delivers", type: "textarea", max: 320, group: "Basics", help: "Optional. One or two plain factual sentences about what this office does and for whom. Once published it is shown as text on the regional page, above the office story, and is used as the page's search description when Page search settings has none, and in its structured data. Leave empty to show nothing. Confirmed facts only: add local capabilities when they are confirmed." },
       { key: "card_title", label: "Contact card title", type: "text", max: 60, group: "Contact card", placeholder: "Riyadh", help: "Optional. The name shown on this office's card on the Contact page. Empty uses the built-in text." },
       { key: "card_subtitle", label: "Contact card subtitle", type: "text", max: 80, group: "Contact card", placeholder: "Saudi Arabia Branch", help: "Optional. Empty uses the built-in text." },
       { key: "card_image", label: "Contact card photograph", type: "media", mediaKind: "image", group: "Contact card", help: "A landscape photograph (about 3:2, 1800 px wide or more; the original is kept). Set the focal point in the Media library so the landmark stays in frame. Alt text is edited there too. Empty keeps the built-in photograph." },
-      { key: "eyebrow", label: "Page label above the headline", type: "text", max: 80, group: "Page", placeholder: "UAE · Global headquarters", help: "Optional. Empty uses the built-in text." },
+      { key: "eyebrow", label: "Page label above the headline", type: "text", max: 80, group: "Page", placeholder: "Dubai, UAE · Global Headquarters", help: "Optional. Empty uses the built-in text." },
       { key: "headline", label: "Page headline", type: "text", max: 120, group: "Page", help: "Optional. Plain text. Empty uses the built-in headline." },
       { key: "hero_image", label: "Hero photograph", type: "media", mediaKind: "image", group: "Page", help: "The large picture beside the headline: a landscape photograph (about 3:2, 1800 px or more) with the landmark fully in frame. Set the focal point and alt text in the Media library. Empty uses the built-in city photograph." },
       { key: "video_url", label: "Hero video (optional)", type: "url", video: true, group: "Page", help: "YouTube link or a direct video file. When set, the video player replaces the photograph in the hero (the photograph becomes its poster). Pressing Play watches the full video." },
@@ -308,7 +314,7 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "default_seo_image", label: "Default sharing image", type: "media", mediaKind: "image", group: "Default search and sharing" },
       { key: "company_profile", label: "Company profile (PDF)", type: "media", mediaKind: "document", group: "Downloads", help: "Upload the approved PDF in Media, then pick it here. Shown as a download only when set." },
       { key: "technology_categories", label: "Technology categories", type: "records", group: "Technology categories",
-        help: "The categories on the Technologies page and the homepage showroom. Add, rename, reorder or remove them. Leave Key empty for new rows (it is made from the name). Never change a Key after technologies use it; rename the Name instead. A technology whose category is removed is shown under the first category until you reassign it.",
+        help: "The categories on the Technologies page and the homepage showroom. Add, rename or reorder them. Leave Key empty for new rows (it is made from the name). Never change a Key after technologies use it; rename the Name instead. A category that no published technology uses is not shown to visitors (the public pages only offer categories that contain a published technology), so a new, empty category stays hidden until a technology in it is published. A category can be removed only when no published technology still uses it: Site settings cannot be published while one does, so move those technologies to another category and publish them first. A technology with an unknown category is never moved to another one; it is listed under All only. The Technologies list shows how many technologies each category has.",
         fields: [
           { key: "label", label: "Name", type: "text", required: true, max: 40 },
           { key: "key", label: "Key (optional)", type: "text", max: 40 },
@@ -335,6 +341,8 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "slot_preview_male", label: "Team preview portrait (male-named people without a photo)", type: "media", mediaKind: "image", group: "Image slots", help: "Must be a preview or fictional portrait, labelled as such." },
       { key: "slot_preview_female", label: "Team preview portrait (female-named people without a photo)", type: "media", mediaKind: "image", group: "Image slots" },
       { key: "redirect_hosts", label: "Allowed redirect hosts", type: "strings", group: "Redirects", help: "External hosts a redirect may point at, for example enginious.ae. Empty = internal redirects only." },
+      { key: "crawl_ai_search", label: "AI search and answer engines", type: "select", options: [{ value: "allow", label: "Allow (recommended)" }, { value: "disallow", label: "Disallow" }], group: "Search and AI crawlers", help: "ChatGPT search, Claude, Perplexity and similar assistants that read a page to answer a question and link back to it. Allow permits their crawlers to read the public pages, so the pages may be used and linked in those answers; it does not guarantee that they are. Empty means Allow. This has no effect until the site is opened to search engines at launch; until then every crawler is refused. Google Search and Bing (which Microsoft Copilot uses) follow the launch switch, not this setting." },
+      { key: "crawl_ai_training", label: "AI model training crawlers", type: "select", options: [{ value: "disallow", label: "Disallow (recommended)" }, { value: "allow", label: "Allow" }], group: "Search and AI crawlers", help: "Crawlers that collect text to train AI models (for example GPTBot, ClaudeBot, Google-Extended, CCBot). Disallow asks them not to use this site for training; it does not change the AI search setting above or ordinary search, with one exception: Google-Extended also covers the use of pages in answers in the Gemini app. Empty means Disallow. This is a request in robots.txt, which well-behaved crawlers follow; it is not a technical block. No effect until launch." },
       { key: "privacy_status", label: "Privacy notice status", type: "select", options: [{ value: "provisional", label: "Provisional (shown as such)" }, { value: "approved", label: "Approved by the owner" }], group: "Legal" },
     ],
   },
@@ -465,6 +473,9 @@ export function cleanData(def: TypeDef, raw: unknown): { data: Data; errors: Fie
     const v = cleanField(f, src[f.key], errors, f.key);
     if (v !== undefined && !(f.type === "boolean" && v === false)) data[f.key] = v;
   }
+  // Stable identities of the linked records (see refs.ts): kept only for slugs still stored in a link field.
+  const refIds = cleanRefIds(def, data, src[REF_IDS_KEY]);
+  if (refIds) data[REF_IDS_KEY] = refIds;
   if (def.type === "page_seo" || def.seo) {
     const c = data.seo_canonical;
     if (typeof c === "string" && (!c.startsWith("/") || c.startsWith("//") || /[\s\\]/.test(c))) errors.seo_canonical = "Canonical must be a path on this site, starting with a single /.";
