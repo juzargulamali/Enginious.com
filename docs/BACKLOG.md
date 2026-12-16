@@ -15,7 +15,7 @@
 
 ## Future phases (backlog only: do not start without the owner's go-ahead)
 **Boundary for every future phase (owner decision, 16 December 2026):** Marketing & Growth lives in Enginious OS. The website CMS keeps publishing, technical SEO, GEO, AEO, content health and future integration support. Do not build a duplicate marketing management system inside the website CMS.
-### Phase 3: portfolio, content and technology catalogue (DEVELOPED: draft PR open, not merged; owner review pending)
+### Phase 3: portfolio, content and technology catalogue (DEVELOPED: draft PR #11 open, not merged; owner review pending)
 - [x] P3-00 Owner-reported Phase 2 completion recorded as owner-reported (`docs/HANDOVER.md`).
 - [x] P3-01 Content model: tags, case-study chapters, gallery and videos, verified figures, client approvals and relationship kinds, testimonial media, solution offerings, region enrichment, FAQ placement; derived relationships and deterministic recommendations.
 - [x] P3-02 Technology catalogue (search, category and tag filters, shareable address) under the unchanged showroom; decision-ready technology pages.
