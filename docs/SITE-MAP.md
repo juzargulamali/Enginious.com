@@ -2,7 +2,7 @@
 
 An engineering navigation index: route or feature, where it starts, what it leans on, where its content comes from and the quickest relevant check. It is **not** `sitemap.xml` and not a public page. Paths are under `src/` unless they start with `scripts/`, `supabase/` or `docs/`.
 
-**Verified against:** `main` at `f4bb363` plus the Phase 2 branch, 16 December 2026 (Phase 2 rows only; other rows as of Phase 1). To see when this file last changed: `git log -1 --format='%h %ad' -- docs/SITE-MAP.md`. Rows marked *(unverified)* were not opened in the last pass.
+**Verified against:** `main` at `a4b688d` (Phase 2 merged, PR #9), 16 December 2026 (Phase 2 rows only; other rows as of Phase 1). **Pending on the hosted database:** the two Phase 2 migrations and the content repairs (`docs/cms-setup.md` section 12); until then the rows marked as needing a migration run in their fallback mode. To see when this file last changed: `git log -1 --format='%h %ad' -- docs/SITE-MAP.md`. Rows marked *(unverified)* were not opened in the last pass.
 
 **Content pipeline (every public page):** `lib/cms/schema.ts` (types, fields, validation) → `lib/content/seed.ts` (starter content) → `lib/content/load.ts` `getContent()` (published rows, media, redirects under `/work`, `/technologies`, `/insights`, `/careers`; cache tag `content`) → `lib/content/assemble.ts` (mapping, safety re-checks) → `lib/content/lean.ts` → `components/SiteShell.tsx` → `components/ContentProvider.tsx` (`useContent()` in client components). A type is **starter** until an administrator adopts it; then the CMS is authoritative. More: `docs/architecture.md`, `docs/cms-setup.md`.
 

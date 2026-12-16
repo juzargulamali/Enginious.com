@@ -15,7 +15,7 @@
 
 ## Future phases (backlog only: do not start without the owner's go-ahead)
 **Boundary for every future phase (owner decision, 16 December 2026):** Marketing & Growth lives in Enginious OS. The website CMS keeps publishing, technical SEO, GEO, AEO, content health and future integration support. Do not build a duplicate marketing management system inside the website CMS.
-### Phase 2: CMS workflow and media controls
+### Phase 2: CMS workflow and media controls (DEVELOPMENT DONE: merged to `main` via PR #9, `a4b688d`, 16 December 2026. Open items below are hosted actions for the owner, not code.)
 - [x] Bulk reviewed-import publish runs the same publish check as single publish, in the server action (correction pass; no migration).
 - [x] Technology publication is validated against the published category list, with settings-read errors refused explicitly (correction pass).
 - [x] Back/Forward between two anchors of one page keeps the browser's restored position (correction pass).
@@ -28,10 +28,11 @@
 - [x] Search readiness: structured data from verified fields, short answers, search preview in the editor, AI-search and AI-training crawler switches, `/llms.txt` (off until indexing is on).
 - [x] Enginious OS boundary documented (`docs/architecture.md`); nothing built.
 - [x] Final correction pass: identity kept for unresolved links, history-checked binding on save, identity-based publish exemption (app and SQL), history fallback for reused slugs, deleted owners kept in history; repair screen scopes, counts, scoped accept, remembered dismissals, revalidation; category counts and wording; effective upload limit; showroom positioning; stock review note; regional short answers on pages; video structured data; crawler tokens checked; deployment sequence and read-only preflight.
+- [x] Closing corrections: repair selections limited to the visible view; backfill skips archived records; media rollback restores recorded bucket limits.
 - [ ] **Owner approval, then apply the two Phase 2 migrations to the hosted database** (order, checks and rollback in `docs/cms-setup.md` section 12). Afterwards run "Bind link identities" once on Content Health.
 - [ ] On the hosted preview: read the real Content Health report, work through the repair queue, publish the corrected records (owner decision per record).
 - [ ] Verify on hosted Supabase: signed direct upload and Storage CORS for files over 4 MB; the publish guards with real data.
-- [ ] Intercept Back/Forward with unsaved edits (tab close and in-app links are covered).
+- [x] Intercept Back/Forward with unsaved edits (tab close and in-app links are covered).
 - [ ] `/work/whx` experience tabs render only the selected tab in the HTML. Region hero videos have no date field, so they emit no video structured data.
 - [ ] Before indexing is enabled: open the vendor pages for the crawler tokens that were confirmed only through search summaries, and decide on CCBot and Bytespider (unverified list in `lib/seo/robots.ts`).
 - [ ] A slug-only link that is already live and whose slug was reused still resolves by slug publicly until decided (reported as ambiguous). Consider hiding such links publicly once the backfill has run and the queue is empty.
