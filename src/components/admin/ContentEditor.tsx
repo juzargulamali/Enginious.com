@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { archiveItem, checkSlug, deleteItem, publishItem, restoreItem, restoreRevision, saveDraft, unpublishItem } from "@/app/(admin)/admin/actions/content";
 import { FieldInput } from "./fields/Fields";
 import { ShowroomPreview } from "./ShowroomPreview";
+import { SearchPreview } from "./SearchPreview";
+import { VideoCheck } from "./VideoCheck";
 import type { MediaOption, RefMap } from "./fields/types";
 import type { ContentType, Data, Field } from "@/lib/cms/schema";
 import { reviewNotes, type ReviewContext } from "@/lib/cms/review";
@@ -24,7 +26,7 @@ type Save = { s: "saved" | "dirty" | "saving" | "error"; text: string };
 
 const stateOf = (i: EditorItem): State => ({ title: i.title, slug: i.slug, data: i.data, sortOrder: i.sortOrder, featured: i.featured });
 
-export function ContentEditor({ item, def, media, refs, revisions, role, builtInCategories, review }: { item: EditorItem; def: EditorDef; media: MediaOption[]; refs: RefMap; revisions: EditorRevision[]; role: "administrator" | "editor"; builtInCategories?: TechCategoryDef[]; review?: ReviewContext }) {
+export function ContentEditor({ item, def, media, refs, revisions, role, builtInCategories, review, panels, liveProblems = [], seoFallbackKeys = [] }: { item: EditorItem; def: EditorDef; media: MediaOption[]; refs: RefMap; revisions: EditorRevision[]; role: "administrator" | "editor"; builtInCategories?: TechCategoryDef[]; review?: ReviewContext; /** Server-rendered panels: draft versus live, and where this record is used. */ panels?: { compare?: React.ReactNode; usedBy?: React.ReactNode }; /** Review notes on the LIVE copy (problems visitors can meet now). */ liveProblems?: string[]; seoFallbackKeys?: string[] }) {
   const router = useRouter();
   const [state, setState] = useState<State>(() => stateOf(item));
   const [baseline, setBaseline] = useState(() => JSON.stringify(stateOf(item)));
@@ -33,7 +35,7 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
   const [publishedVersion, setPublishedVersion] = useState(item.publishedVersion);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [save, setSave] = useState<Save>({ s: "saved", text: "All changes saved" });
-  const [banner, setBanner] = useState<{ kind: "ok" | "error" | "warn"; text: string; reload?: boolean } | null>(null);
+  const [banner, setBanner] = useState<{ kind: "ok" | "error" | "warn"; text: string; reload?: boolean; list?: string[] } | null>(null);
   const [slugNote, setSlugNote] = useState("");
   const [pending, start] = useTransition();
   const stateRef = useRef(state);
@@ -74,6 +76,7 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
       setErrors({});
       setSave({ s: "saved", text: `Saved ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` });
       setBanner(null);
+      router.refresh(); // the comparison with the live version and the where-used list follow the saved copy
       return true;
     }
     setErrors(r.fieldErrors ?? {});
@@ -81,7 +84,7 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
     setBanner({ kind: "error", text: r.error, reload: r.code === "conflict" && !r.fieldErrors });
     if (r.fieldErrors) window.requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-invalid="true"] input, [data-invalid="true"] textarea, [data-invalid="true"] select, [data-invalid="true"] button')?.focus());
     return false;
-  }, [item.id, version]);
+  }, [item.id, version, router]);
 
   // Ctrl/Cmd+S saves.
   useEffect(() => {
@@ -105,7 +108,8 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
       router.refresh();
     } else {
       setErrors(r.fieldErrors ?? {});
-      setBanner({ kind: "error", text: r.error });
+      const why = Object.entries(r.fieldErrors ?? {}).map(([k, m]) => { const f = def.fields.find((x) => x.key === k.split(".")[0]); return f && !m.startsWith(f.label) ? `${f.label}: ${m}` : m; });
+      setBanner({ kind: "error", text: `${r.error}${r.code === "validation" ? " Your draft is saved; the live page has not changed." : ""}`, list: why });
       window.requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-invalid="true"]')?.scrollIntoView({ block: "center", behavior: "smooth" }));
     }
   });
@@ -141,6 +145,12 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
   const live = status === "published";
   const pendingEdits = live && publishedVersion !== version;
   const errorCount = Object.keys(errors).length;
+  const stateLine = status === "archived" ? "Archived: not on the public site and hidden from lists."
+    : !live ? "Draft with no published version: nothing of this record is on the public site."
+    : pendingEdits ? `Published. Visitors see version ${publishedVersion}; the saved working copy (version ${version}) has edits that are not live.`
+    : "Published. The public site shows this saved version.";
+  const hasSeo = def.fields.some((f) => f.key === "seo_title");
+  const str = (k: string) => (typeof state.data[k] === "string" ? (state.data[k] as string) : undefined);
 
   return (
     <>
@@ -148,7 +158,8 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
         <div>
           <p className="adm-crumbs"><Link href="/admin">Dashboard</Link> / <Link href={`/admin/content/${item.type}`}>{def.label}</Link> / {state.title || "Untitled"}</p>
           <h1>{state.title || "Untitled"}</h1>
-          <p><span className="adm-badge" data-s={status}>{status}</span> {pendingEdits && <span className="adm-badge" data-s="pending">unpublished edits</span>}</p>
+          <p><span className="adm-badge" data-s={status}>{status}</span> {pendingEdits && <span className="adm-badge" data-s="pending">unpublished edits</span>} {dirty && <span className="adm-badge" data-s="draft">unsaved changes</span>}</p>
+          <p className="adm-help" data-state-line style={{ marginTop: 4 }}>{stateLine}{dirty ? " You also have changes in this browser that are not saved yet." : ""}</p>
         </div>
         <div className="adm-actions">
           {def.publicPath && live && <a className="adm-btn" href={def.publicPath} target="_blank" rel="noopener">View live page</a>}
@@ -174,6 +185,8 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
 
       <div aria-live="polite">
         {banner && <p className={`adm-alert adm-alert-${banner.kind === "ok" ? "ok" : banner.kind === "warn" ? "warn" : "error"}`} role={banner.kind === "error" ? "alert" : "status"} style={{ marginBottom: 14 }}>{banner.text} {banner.reload && <button type="button" className="adm-btn adm-btn-sm" onClick={() => window.location.reload()}>Reload</button>}</p>}
+        {banner?.list && banner.list.length > 0 && <ul className="adm-alert adm-alert-error" data-publish-problems style={{ marginBottom: 14, paddingLeft: 30 }}>{banner.list.slice(0, 8).map((t) => <li key={t}>{t}</li>)}</ul>}
+        {live && liveProblems.length > 0 && <div className="adm-alert adm-alert-warn" role="status" data-live-problems style={{ marginBottom: 14 }}><b>{liveProblems.length} problem{liveProblems.length === 1 ? "" : "s"} on the live version (visitors can meet {liveProblems.length === 1 ? "it" : "them"} now):</b><ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{liveProblems.slice(0, 5).map((t) => <li key={t}>{t}</li>)}</ul></div>}
         {errorCount > 0 && !banner && <p className="adm-alert adm-alert-error" role="alert" style={{ marginBottom: 14 }}>{errorCount} field{errorCount === 1 ? "" : "s"} need attention.</p>}
         {notes.length > 0 && <p className="adm-alert adm-alert-warn" role="status" data-review-summary style={{ marginBottom: 14 }}>{notes.length} review note{notes.length === 1 ? "" : "s"} below ({[...new Set(notes.map((n) => def.fields.find((f) => f.key === n.field)?.label ?? n.field))].join(", ")}). You can keep saving this draft{notes.some((n) => n.level === "block") ? "; the one marked Required stops publishing" : ""}.</p>}
       </div>
@@ -200,17 +213,24 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
           </fieldset>
 
           {groups.map((g) => (
-            <fieldset className="adm-fieldset" key={g.name}>
+            <fieldset className="adm-fieldset" key={g.name} id={`g-${g.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
               <legend>{g.name}</legend>
               {g.fields.map((f) => (
                 <div key={f.key} style={{ display: "grid", gap: 6 }}>
                   <FieldInput field={f} value={state.data[f.key]} onChange={(v) => setData(f.key, v)} error={errors[f.key]} errors={errors} path={f.key} media={media} refs={refs} />
+                  {f.video && f.type === "url" && <VideoCheck url={str(f.key)} />}
                   {notes.filter((n) => n.field === f.key).map((n) => <p key={n.text} className={`adm-alert adm-alert-${n.level === "info" ? "info" : "warn"}`} role="status" data-review={n.level} data-review-field={f.key} style={{ fontSize: "0.84rem" }}>{n.level === "block" && <b>Required to publish. </b>}{n.text}</p>)}
                 </div>
               ))}
             </fieldset>
           ))}
 
+          {hasSeo && (
+            <fieldset className="adm-fieldset" data-search-preview>
+              <legend>Search and sharing preview</legend>
+              <SearchPreview title={state.title} seoTitle={str("seo_title")} description={str("seo_description")} fallbackDescription={seoFallbackKeys.map(str).find(Boolean)} path={def.publicPath} siteName="Enginious" imageUrl={(() => { const idv = str("seo_image") ?? str("video_poster") ?? str("cover"); return idv ? media.find((m) => m.id === idv)?.thumb ?? undefined : undefined; })()} noindex={state.data.seo_noindex === true} />
+            </fieldset>
+          )}
           <div className="adm-savebar" role="region" aria-label="Save">
             <span className="status" data-s={shown.s} role="status">{shown.text}</span>
             <button type="submit" className="adm-btn" disabled={pending || !dirty}>Save draft</button>
@@ -223,7 +243,7 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
           <section className="adm-card">
             <h2>Status</h2>
             <dl className="adm-kv" style={{ marginTop: 10 }}>
-              <dt>State</dt><dd>{status}</dd>
+              <dt>State</dt><dd>{status}{pendingEdits ? ", with unpublished edits" : ""}</dd>
               <dt>Draft version</dt><dd>{version}</dd>
               <dt>Live version</dt><dd>{live && publishedVersion ? publishedVersion : "none"}</dd>
               <dt>Published</dt><dd>{item.publishedAt ? dateTime(item.publishedAt) : "never"}</dd>
@@ -236,6 +256,8 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
             </div>
           </section>
 
+          {panels?.compare}
+          {panels?.usedBy}
           {(def.orderable || def.featurable) && (
             <section className="adm-card">
               <h2>Order and featuring</h2>

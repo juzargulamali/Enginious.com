@@ -7,7 +7,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { Markdown } from "@/components/Markdown";
 import { Photo } from "@/components/Photo";
 import { getContent } from "@/lib/content/load";
-import { breadcrumbLd } from "@/lib/seo/jsonld";
+import { breadcrumbLd, projectLd } from "@/lib/seo/jsonld";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 export async function generateStaticParams() {
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/work/[slug]">): P
   const { slug } = await params;
   const p = (await getContent()).projects.find((x) => x.slug === slug);
   if (!p) return { title: "Not found", robots: { index: false } };
-  return buildMetadata({ path: `/work/${p.slug}`, title: p.caseStudy ? `${p.title}: case study` : p.title, description: p.summary, seo: p.seo, image: p.media?.[0] });
+  return buildMetadata({ path: `/work/${p.slug}`, title: p.caseStudy ? `${p.title}: case study` : p.title, description: p.summary, seo: p.seo, image: [p.cover, ...(p.media ?? [])] });
 }
 
 const CHAPTERS = [["overview", "Overview"], ["video", "Video"], ["challenge", "Challenge"], ["experience", "The experience"], ["scope", "Scope"], ["media", "Media"]] as const;
@@ -36,6 +36,7 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
   return (
     <article className="container section" style={{ paddingTop: "clamp(24px, 4vw, 56px)" }}>
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Work", path: "/work" }, { name: p.title, path: `/work/${p.slug}` }])} />
+      <JsonLd data={projectLd(c, p)} />
       <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: "0.85rem" }}>
         <Link href="/work">Work</Link> / <span aria-current="page" style={{ color: "#fff" }}>{p.title}</span>
       </nav>

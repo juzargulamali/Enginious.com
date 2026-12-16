@@ -2,7 +2,8 @@
 //   - /rest/v1  : the subset of PostgREST the app uses, executed against the local test Postgres WITH REAL ROW LEVEL SECURITY
 //                 (every request runs as the role/claims in its JWT: anon, authenticated, service_role)
 //   - /auth/v1  : password login, refresh, user, logout, recovery, invite, verify (tokens are written to an outbox, never emailed)
-//   - /storage/v1 : upload, public download, signed URLs, delete, with the bucket policies enforced through storage.objects
+//   - /storage/v1 : upload, public download, signed URLs, signed direct upload (PUT), authenticated download, list, delete,
+//                   with the bucket policies enforced through storage.objects
 // Start:  node scripts/test/mock-supabase.cjs   (needs scripts/test/db-reset.sh to have run)
 const http = require("http");
 const crypto = require("crypto");
@@ -275,6 +276,7 @@ async function auth(req, res, url) {
 
 // ------------------------------------------------------------------ Storage subset
 const signed = new Map();
+const signedUploads = new Map(); // token -> { bucket, name, claims, exp }
 const filePath = (bucket, name) => path.join(STORE, bucket, ...name.split("/").map((s) => s.replace(/\.\./g, "_")));
 function multipartFile(buf, ct) {
   const b = /boundary=(.+)$/.exec(ct)[1]; const parts = buf.toString("latin1").split("--" + b);
@@ -301,6 +303,47 @@ async function storage(req, res, url) {
     if (parts[0] === "object" && parts[1] === "sign" && req.method === "GET") {
       const s = signed.get(url.searchParams.get("token")); if (!s || s.exp < Date.now()) return send(res, 400, { error: "invalid_token" });
       return send(res, 200, fs.readFileSync(filePath(s.bucket, s.name)), { "Content-Type": mime(s.name) });
+    }
+    // ---- signed direct upload (media library, large files): the browser PUTs straight to storage with a one-time token
+    if (parts[0] === "object" && parts[1] === "upload" && parts[2] === "sign" && req.method === "POST") {
+      const [bucket, ...rest] = parts.slice(3); const name = rest.join("/");
+      const bk = (await pool.query("select 1 from storage.buckets where id = $1", [bucket])).rows[0];
+      if (!bk) return send(res, 404, { error: "Bucket not found", message: "Bucket not found", statusCode: "404" });
+      // Real storage signs only for a user who may write this object: try the insert under the caller's policies, then roll it back.
+      const probe = Object.assign(new Error("probe"), { probe: true });
+      try { await asRole(claims, async (c) => { await c.query("insert into storage.objects (bucket_id, name, owner, metadata) values ($1, $2, $3, '{}')", [bucket, name, claims.sub || null]); throw probe; }); }
+      catch (e) { if (!e.probe) throw e; }
+      const tok = crypto.randomBytes(16).toString("hex"); signedUploads.set(tok, { bucket, name, claims, exp: Date.now() + 7200e3 });
+      return send(res, 200, { url: `/object/upload/sign/${bucket}/${rest.join("/")}?token=${tok}`, token: tok });
+    }
+    if (parts[0] === "object" && parts[1] === "upload" && parts[2] === "sign" && req.method === "PUT") {
+      const [bucket, ...rest] = parts.slice(3); const name = rest.join("/");
+      const tok = url.searchParams.get("token"); const s = signedUploads.get(tok);
+      if (process.env.MOCK_SLOW_UPLOAD_MS) await new Promise((r) => setTimeout(r, +process.env.MOCK_SLOW_UPLOAD_MS)); // lets a test cancel mid-upload
+      let data = await readBody(req); let type = req.headers["content-type"] || "application/octet-stream";
+      if (!s || s.exp < Date.now() || s.bucket !== bucket || s.name !== name) return send(res, 400, { error: "InvalidSignature", message: "Invalid or expired upload token", statusCode: "403" });
+      if (/multipart\/form-data/.test(type)) { const f = multipartFile(data, type); if (f) { data = f.data; type = f.type || "application/octet-stream"; } }
+      const bk = (await pool.query("select * from storage.buckets where id = $1", [bucket])).rows[0];
+      if (bk.file_size_limit && data.length > bk.file_size_limit) return send(res, 413, { error: "Payload too large", message: "The object exceeded the maximum allowed size", statusCode: "413" });
+      if (bk.allowed_mime_types && !bk.allowed_mime_types.includes(String(type).split(";")[0])) return send(res, 415, { error: "invalid_mime_type", message: "mime type " + type + " is not supported", statusCode: "415" });
+      signedUploads.delete(tok); // one upload per token
+      await asRole(s.claims, async (c) => { await c.query("insert into storage.objects (bucket_id, name, owner, metadata) values ($1, $2, $3, $4)", [bucket, name, s.claims.sub || null, JSON.stringify({ size: data.length, mimetype: type })]); });
+      fs.mkdirSync(path.dirname(filePath(bucket, name)), { recursive: true }); fs.writeFileSync(filePath(bucket, name), data);
+      return send(res, 200, { Key: `${bucket}/${name}` });
+    }
+    // ---- list a folder (used to sweep unfinished direct uploads); only objects the caller's policies let them see
+    if (parts[0] === "object" && parts[1] === "list" && req.method === "POST") {
+      const bucket = parts[2]; const j = JSON.parse((await readBody(req)).toString() || "{}");
+      const prefix = String(j.prefix || "").replace(/\/$/, ""); const pre = prefix ? prefix + "/" : "";
+      const rows = await asRole(claims, async (c) => (await c.query("select id, name, created_at, metadata from storage.objects where bucket_id = $1 and left(name, $3) = $2 order by name limit $4", [bucket, pre, pre.length, Math.min(+j.limit || 100, 1000)])).rows);
+      return send(res, 200, rows.filter((r) => !r.name.slice(pre.length).includes("/")).map((r) => ({ name: r.name.slice(pre.length), id: r.id, created_at: r.created_at, updated_at: r.created_at, last_accessed_at: r.created_at, metadata: r.metadata })));
+    }
+    // ---- authenticated download (server-side ingest, moving files between buckets): row level security decides
+    if (parts[0] === "object" && req.method === "GET" && parts[1] !== "public" && parts[1] !== "sign") {
+      const [bucket, ...rest] = parts.slice(parts[1] === "authenticated" ? 2 : 1); const name = rest.join("/");
+      const ok = await asRole(claims, async (c) => (await c.query("select 1 from storage.objects where bucket_id = $1 and name = $2", [bucket, name])).rowCount);
+      if (!ok || !fs.existsSync(filePath(bucket, name))) return send(res, 400, { error: "not_found", message: "Object not found", statusCode: "404" });
+      return send(res, 200, fs.readFileSync(filePath(bucket, name)), { "Content-Type": mime(name) });
     }
     if (parts[0] === "object" && req.method === "POST") {
       const [bucket, ...rest] = parts.slice(1); const name = rest.join("/");

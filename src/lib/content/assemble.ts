@@ -8,7 +8,7 @@ import { publicUrl } from "@/lib/media";
 import type { Project } from "@/content/projects";
 import { coverIdOf, toVideoSpec } from "@/lib/video";
 import { effectiveTechCategories } from "@/content/technologies";
-import { resolveClientProjects } from "./links";
+import { publicResolver } from "@/lib/cms/refs";
 import type { Technology } from "@/content/technologies";
 import type { Person } from "@/content/team";
 import type { LeaderInfo } from "@/content/leaders";
@@ -68,10 +68,13 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     byType[t] = (cms ? rows.filter((r) => r.type === t && r.locale === "en") : seedRows(t)).slice().sort((a, b) => a.sort_order - b.sort_order || a.title.localeCompare(b.title));
   }
 
+  // Links between records resolve by stable id first, then by exact slug, then through a redirect; only to what is public (lib/cms/refs.ts).
+  const rel = publicResolver((t) => byType[t], redirects);
+
   const projects: Project[] = byType.project.map((r) => ({
     slug: r.slug, title: r.title, client: str(r.data.client) ?? "", event: str(r.data.event) ?? "", location: str(r.data.location) ?? "",
     region: (str(r.data.region) as Project["region"]) ?? "international", year: num(r.data.year) ?? 0, sector: str(r.data.sector) ?? "",
-    summary: str(r.data.summary) ?? "", technologies: strs(r.data.technologies), caseStudy: r.data.case_study === true,
+    summary: str(r.data.summary) ?? "", technologies: rel.list(r.data, "technologies", "technology"), caseStudy: r.data.case_study === true,
     clientAttribution: str(r.data.client_attribution), challenge: str(r.data.challenge), experience: str(r.data.experience),
     outcomes: recs(r.data.outcomes).filter((o) => o.verified === true && str(o.label) && str(o.value)).map((o) => ({ label: String(o.label), value: String(o.value), source: str(o.source) })),
     media: strs(r.data.media), cover: coverIdOf(r.data), video: toVideoSpec(r.data), featured: r.featured, seo: seoOf(r.data),
@@ -92,7 +95,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   }
   const technologies: Technology[] = byType.technology.map((r) => ({
     slug: r.slug, name: r.title, category: catOf(r.data.category), summary: str(r.data.summary) ?? "",
-    projects: strs(r.data.projects), detailed: r.data.detailed === true, description: str(r.data.description), useCases: strs(r.data.use_cases),
+    projects: rel.list(r.data, "projects", "project"), detailed: r.data.detailed === true, description: str(r.data.description), useCases: strs(r.data.use_cases),
     specs: recs(r.data.specs).filter((s) => s.confirmed === true && str(s.label) && str(s.value)).map((s) => ({ label: String(s.label), value: String(s.value) })),
     media: strs(r.data.media), cover: coverIdOf(r.data), video: toVideoSpec(r.data), showcaseImage: str(r.data.showcase_image), showcaseAnimation: str(r.data.showcase_animation), showcaseScale: num(r.data.showcase_scale), showcaseY: num(r.data.showcase_y), featured: r.featured, seo: seoOf(r.data),
   }));
@@ -108,16 +111,14 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   }
 
   // A client's links are kept only when they reach a published project (directly, or through the redirect a renamed slug leaves behind).
-  const projectSlugs = new Set(projects.map((p) => p.slug));
-  const redirectMap = new Map(redirects.map((r) => [r.source_path, r.target]));
   const clients: Client[] = byType.client.map((r) => ({
-    id: r.slug, name: r.title, relationship: (str(r.data.relationship) as Client["relationship"]) ?? "unconfirmed", logo: str(r.data.logo), projects: resolveClientProjects(strs(r.data.projects), projectSlugs, redirectMap),
+    id: r.slug, name: r.title, relationship: (str(r.data.relationship) as Client["relationship"]) ?? "unconfirmed", logo: str(r.data.logo), projects: rel.list(r.data, "projects", "project"),
     attribution: str(r.data.attribution), website: httpsUrl(r.data.website),
   }));
 
   const testimonials: Testimonial[] = byType.testimonial.map((r, i) => ({
     id: r.slug, quote: str(r.data.quote) ?? "", name: str(r.data.speaker_name) ?? "", role: str(r.data.speaker_role) ?? "", organisation: str(r.data.organisation) ?? "",
-    clientId: str(r.data.client), projectSlug: str(r.data.project), published: true, order: r.sort_order || i,
+    clientId: rel.one(r.data, "client", "client"), projectSlug: rel.one(r.data, "project", "project"), published: true, order: r.sort_order || i,
   })).filter((t) => t.quote && t.name);
 
   const regions = {} as Record<RegionKey, RegionContent>;
@@ -127,10 +128,10 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     regions[key] = r
       ? {
           key, name: r.title, role: str(r.data.role_label) ?? base.role, email: emailOf(r.data.email) ?? null, phone: str(r.data.phone) ?? null, city: str(r.data.city) ?? null, href: base.href, cardTitle: str(r.data.card_title), cardSubtitle: str(r.data.card_subtitle), cardImage: str(r.data.card_image),
-          intro: str(r.data.intro), address: str(r.data.address), capabilities: strs(r.data.capabilities), projects: strs(r.data.projects),
+          intro: str(r.data.intro), address: str(r.data.address), capabilities: strs(r.data.capabilities), projects: rel.list(r.data, "projects", "project"),
           eyebrow: str(r.data.eyebrow), headline: str(r.data.headline), heroImage: str(r.data.hero_image), video: toVideoSpec(r.data), storyTitle: str(r.data.story_title), story: str(r.data.story),
           facts: recs(r.data.facts).filter((f) => str(f.label) && str(f.value)).map((f) => ({ label: String(f.label), value: String(f.value) })),
-          servicesLocal: strs(r.data.services_local), servicesDubai: strs(r.data.services_dubai),
+          servicesLocal: rel.list(r.data, "services_local", "solution"), servicesDubai: rel.list(r.data, "services_dubai", "solution"),
           process: recs(r.data.process).filter((p) => str(p.title)).map((p) => ({ title: String(p.title), body: str(p.body) })),
           ctaTitle: str(r.data.cta_title), ctaText: str(r.data.cta_text),
         }
@@ -145,6 +146,8 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     defaultSeo: { title: str(sd.default_seo_title), description: str(sd.default_seo_description), image: str(sd.default_seo_image) },
     companyProfile: str(sd.company_profile), showreelYoutubeId: str(sd.showreel_youtube_id), filmYoutubeId: str(sd.film_youtube_id), showreelMp4Url: httpsUrl(sd.showreel_mp4_url), showreelPoster: str(sd.showreel_poster),
     privacyStatus: sd.privacy_status === "approved" ? "approved" : "provisional",
+    // Only an explicit choice changes the default: AI search allowed, AI training disallowed.
+    crawlers: { aiSearch: sd.crawl_ai_search !== "disallow", aiTraining: sd.crawl_ai_training === "allow" },
   };
   const doc = settings.companyProfile ? media.find((m) => m.id === settings.companyProfile && m.kind === "document" && m.visibility === "public") : undefined;
   if (doc) settings.companyProfileUrl = publicUrl("documents", doc.storage_path);
@@ -157,11 +160,11 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   const solutions: Solution[] = byType.solution.map((r) => ({
     slug: r.slug, title: r.title, summary: str(r.data.summary) ?? "", body: str(r.data.body), benefits: strs(r.data.benefits),
     process: recs(r.data.process).map((p) => ({ title: str(p.title) ?? "", body: str(p.body) })).filter((p) => p.title),
-    technologies: strs(r.data.technologies), projects: strs(r.data.projects), media: strs(r.data.media), order: r.sort_order, featured: r.featured,
+    technologies: rel.list(r.data, "technologies", "technology"), projects: rel.list(r.data, "projects", "project"), media: strs(r.data.media), order: r.sort_order, featured: r.featured,
   }));
   const articles: Article[] = byType.article.map((r) => ({
-    slug: r.slug, title: r.title, excerpt: str(r.data.excerpt) ?? "", body: str(r.data.body) ?? "", category: str(r.data.category), author: str(r.data.author),
-    publishedOn: str(r.data.published_on) ?? r.published_at.slice(0, 10), cover: str(r.data.cover), technologies: strs(r.data.technologies), projects: strs(r.data.projects),
+    slug: r.slug, title: r.title, excerpt: str(r.data.excerpt) ?? "", body: str(r.data.body) ?? "", category: str(r.data.category), author: rel.one(r.data, "author", "person"),
+    publishedOn: str(r.data.published_on) ?? r.published_at.slice(0, 10), cover: str(r.data.cover), technologies: rel.list(r.data, "technologies", "technology"), projects: rel.list(r.data, "projects", "project"),
     featured: r.featured, seo: seoOf(r.data), updatedAt: r.published_at,
   })).sort((a, b) => (b.publishedOn ?? "").localeCompare(a.publishedOn ?? ""));
   const roles: JobRole[] = byType.role.map((r) => ({
@@ -173,9 +176,11 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   for (const r of byType.company_section) company[r.slug] = { slug: r.slug, title: r.title, body: str(r.data.body) ?? "", steps: recs(r.data.steps).map((s) => ({ title: str(s.title) ?? "", body: str(s.body) })).filter((s) => s.title) };
   const pageSeo: Record<string, SeoFields> = {};
   for (const r of byType.page_seo) pageSeo[r.slug] = seoOf(r.data);
+  const shortAnswers: SiteContent["shortAnswers"] = { technology: {}, solution: {}, region: {} };
+  for (const t of ["technology", "solution", "region"] as const) for (const r of byType[t]) { const v = str(r.data.short_answer); if (v) shortAnswers[t][r.slug] = v; }
 
   const images: Record<string, ImageAsset> = { ...IMAGES };
   for (const m of media) { if (m.visibility !== "public") continue; const a = toImageAsset(m); if (a) images[m.id] = a; }
 
-  return { sources, projects, technologies, techCategories, mapPlaces, people, leaders, clients, testimonials, regions, settings, faqs, solutions, articles, roles, company, pageSeo, images, slots };
+  return { sources, projects, technologies, techCategories, mapPlaces, people, leaders, clients, testimonials, regions, settings, faqs, solutions, articles, roles, company, pageSeo, shortAnswers, images, slots };
 }

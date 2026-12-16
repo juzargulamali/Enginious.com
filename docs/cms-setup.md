@@ -178,10 +178,35 @@ These limits are enforced by the database (row level security and function check
 - **Slug changes.** Publishing a new slug adds a 301 redirect from the old address automatically (the redirect list refreshes in the background within about a minute).
 - **Order and featured.** Set in the editor or with the arrows in the list; *Apply order to live site* publishes only order/featured, not text edits.
 
+## 12. Phase 2 migrations (written and tested locally; apply only with the owner's approval)
+
+The site and CMS work without them. Apply them to get the database-level backstop and the larger upload limit.
+
+| Order | File | What it does | Changes content? |
+|---|---|---|---|
+| 1 | `supabase/migrations/20261217000000_relationships_publish_guards.sql` | Slug history table (staff read only) with backfill from revisions; link identities (`ref_ids`) written next to links that match exactly one record; publish safeguards inside `cms_publish` (category must be in the published list; Site settings cannot drop a category in use; a new link must match a record), serialised so two publishes cannot slip past each other. | No visible content. Adds `ref_ids` keys to record JSON without changing versions, text or order. Published rows are not republished. |
+| 2 | `supabase/migrations/20261217010000_media_phase2.sql` | Nullable `content_hash` on media (duplicate warning), `private` and `documents` buckets from 15 MB to 25 MB, `cms_media_limits()`. | No. |
+
+**Before.** Take a database backup (section 0.3). Confirm the earlier migrations are applied; both files stop with a clear message if a prerequisite is missing. Run them in the SQL editor in the order above, each as a whole.
+
+**After.** In the admin open Content health: the report should load with every source read. An administrator can run the link-identity binding on Content health once (safe to repeat). Try: save and publish a technology with a valid category (works); in a test draft pick a category, remove it from a Site settings draft and try to publish the settings (refused, naming the technologies). Upload a file between 15 and 25 MB in Media.
+
+**Rollback.** File 1: the header comment of the file holds the rollback statements (restores the previous `cms_publish` and trigger function, drops the new functions and `content_slug_history`). Content is untouched; `ref_ids` already written are harmless and may stay, and the application keeps using them. File 2: set the two bucket limits back to `15728640` in `storage.buckets` and, if wanted, drop `cms_media_limits()` and the `content_hash` column; the app falls back by itself. Neither rollback needs a redeploy.
+
+## 13. Phase 2 operating notes
+
+- **Content health** (left menu and the Dashboard card). Seven queues: live website issues, draft-only issues, relationship integrity, missing content, media readiness, search and AI discovery readiness, regional completeness. Each entry says what is wrong, why it matters, whether visitors are affected and what to do, with a link to the editor. There is no score. "Unable to verify" means a table could not be read completely: reload before trusting the rest.
+- **Repair links** (Content health > Relationship integrity > Review and repair). Each row shows the stored link, the proposed target and the evidence. Proposals exist only where the evidence is exact (a redirect, or the old address in one record's history). Similar titles are shown as hints and must be chosen by hand. Tick rows, press *Review selected changes*, read the summary, apply. Only drafts change; if someone edited a record in the meantime it is skipped and named. Publish each corrected record when you are satisfied. To undo, use *History* in the record.
+- **Draft and live.** The editor's status line says whether the record is a draft, live, or live with unpublished edits. *Compare with the live version* lists changed fields, media and links. If publishing is refused, the reasons are listed above the buttons and the draft is still saved.
+- **Lists.** Filter by status, by field value, by featured and by "has issues"; the duplicates view lists look-alikes (nothing is merged). Tick records for bulk actions: set a category/region/relationship, feature, or publish the selection. The confirmation names every record first.
+- **Removing a technology category.** Move its technologies to another category (filter the list by the category, tick, set category, publish the selection), then remove it in Site settings and publish.
+- **Media.** Search and filter the library (kind, visibility, unused, incomplete details). An asset page shows where it is used; *Replace the file* keeps every use; deleting warns when the asset is in use. Files up to 4 MB go through the server, larger ones straight to private storage with a progress bar. PNG transparency and animated WebP are kept.
+- **Search readiness.** Each record has a search preview. "Short answer" fields (technologies, solutions, regions) feed descriptions and structured data. Site settings has two crawler switches: AI search and answer engines, and AI model training. They have no effect until indexing is switched on at launch (`LAUNCH.md`); until then everything stays disallowed.
+
 ## Field note: Card cover / Video poster (Projects and Technologies)
 - Where: the record's Video group. Stored as `video_poster` (the name is historical; the field does not need a video).
 - What it does: the picture on the listing card (Work, Technologies, regional project lists) and the still shown before the video plays.
 - It works without a video. A record with a cover and no Main video shows the picture on its card, with no Preview or Play button.
 - The image must be **public** in Media. A private image is ignored and the next source is used.
 - If empty, the card uses, in order: the first public image in the record's media list, the YouTube or Google Drive thumbnail of the Main video, then the branded text panel.
-- The Dashboard ("Missing content and review") and the editor notes use the same rule as the public card.
+- Content health and the editor notes use the same rule as the public card.

@@ -22,7 +22,7 @@ import { resolveShowreel, YOUTUBE } from "@/content/media";
 import { sampleTestimonials } from "@/content/testimonials";
 import { JsonLd } from "@/components/JsonLd";
 import { getContent } from "@/lib/content/load";
-import { organizationLd } from "@/lib/seo/jsonld";
+import { organizationLd, websiteLd } from "@/lib/seo/jsonld";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 // Fictional sample testimonials exist only on non-production builds (never on production or once indexing is enabled).
@@ -60,6 +60,7 @@ export default async function Home() {
   return (
     <>
       <JsonLd data={organizationLd(c)} />
+      <JsonLd data={websiteLd(c)} />
       {/* connect early so the poster and player start sooner (React hoists these into <head>) */}
       <link rel="preconnect" href="https://i.ytimg.com" />
       <link rel="preconnect" href="https://www.youtube-nocookie.com" />

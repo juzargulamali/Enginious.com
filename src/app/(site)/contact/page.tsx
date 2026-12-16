@@ -8,6 +8,8 @@ import { Photo } from "@/components/Photo";
 import { Markdown } from "@/components/Markdown";
 import { buildMetadata } from "@/lib/seo/metadata";
 import { getContent } from "@/lib/content/load";
+import { JsonLd } from "@/components/JsonLd";
+import { breadcrumbLd, faqLd } from "@/lib/seo/jsonld";
 
 export async function generateMetadata(): Promise<Metadata> {
   return buildMetadata({ path: "/contact", pageKey: "contact", title: "Contact / Start a project", description: "Tell Enginious about your project. Choose the Dubai, Saudi Arabia or Poland (Europe) team and we will connect you with the right people." });
@@ -18,6 +20,8 @@ export default async function ContactPage() {
   const scene = content.images[content.slots.contactScene ?? "contact-scene"];
   return (
     <div className="ct-hero" data-media={scene ? "pending" : undefined}>
+      <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Contact", path: "/contact" }])} />
+      <JsonLd data={faqLd(content.faqs)} />
       <NeonController />
       {scene && <div className="ct-scene" aria-hidden="true"><Photo slot="contactScene" sizes="100vw" priority /></div>}
       <div className="ct-stage" aria-hidden="true"><span className="haze" /><span className="floor" /><span className="beam b1" /><span className="beam b2" /><span className="beam b3" /><span className="shard s1" /><span className="shard s2" /><span className="shard s3" /></div>

@@ -16,8 +16,8 @@ export interface MetaInput {
   /** Key of a page_seo item for fixed pages ("home", "work", ...). */
   pageKey?: string;
   type?: "website" | "article";
-  /** Media id of an image that represents the page (e.g. a project cover) used when no sharing image is set. */
-  image?: string;
+  /** Media id(s) of images that represent the page (e.g. a project's card cover, then its first photo), used when no sharing image is set. */
+  image?: string | (string | undefined)[];
   publishedTime?: string;
 }
 
@@ -34,7 +34,9 @@ export async function buildMetadata(input: MetaInput): Promise<Metadata> {
   const def = c.settings.defaultSeo;
   const title = input.seo?.title ?? page?.title ?? input.title ?? def.title;
   const description = input.seo?.description ?? page?.description ?? input.description ?? def.description;
-  const imageId = input.seo?.image ?? page?.image ?? input.image ?? def.image;
+  // The first candidate that is a PUBLIC library image wins. A chosen sharing image that is private or deleted no longer leaves the
+  // page with no image at all: it falls through to the page's own picture, then to the site default.
+  const imageId = [input.seo?.image, page?.image, ...(Array.isArray(input.image) ? input.image : [input.image]), def.image].find((id) => id && c.images[id]);
   const image = imageId ? c.images[imageId] : undefined;
   const canonical = input.seo?.canonical ?? page?.canonical ?? input.path;
   const noindex = input.seo?.noindex === true || page?.noindex === true;

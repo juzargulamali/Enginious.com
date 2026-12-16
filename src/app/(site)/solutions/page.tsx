@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Markdown } from "@/components/Markdown";
 import { JsonLd } from "@/components/JsonLd";
 import { getContent } from "@/lib/content/load";
-import { breadcrumbLd } from "@/lib/seo/jsonld";
+import { breadcrumbLd, servicesLd } from "@/lib/seo/jsonld";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -15,6 +15,7 @@ export default async function Solutions() {
   return (
     <>
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Solutions", path: "/solutions" }])} />
+      <JsonLd data={servicesLd(c)} />
       <section className="container" style={{ paddingBlock: "clamp(32px, 6vw, 80px)" }}>
         <p className="eyebrow">Solutions</p>
         <h1 style={{ marginTop: 12, maxWidth: "16ch" }}>What you can commission.</h1>
@@ -33,6 +34,7 @@ export default async function Solutions() {
               <article key={s.slug} id={s.slug} className="panel" style={{ padding: "clamp(20px, 3vw, 32px)" }}>
                 <h2 style={{ fontSize: "clamp(1.3rem, 2.4vw, 1.9rem)" }}>{s.title}</h2>
                 <p className="muted" style={{ marginTop: 10, maxWidth: "70ch" }}>{s.summary}</p>
+                {c.shortAnswers.solution[s.slug] && c.shortAnswers.solution[s.slug] !== s.summary && <p style={{ marginTop: 10, maxWidth: "70ch" }}>{c.shortAnswers.solution[s.slug]}</p>}
                 {s.body && <div style={{ marginTop: 14, maxWidth: "70ch" }}><Markdown source={s.body} /></div>}
                 {s.benefits.length > 0 && <ul style={{ marginTop: 14, paddingLeft: "1.2rem" }}>{s.benefits.map((b) => <li key={b}>{b}</li>)}</ul>}
                 {s.process.length > 0 && <ol style={{ marginTop: 14, paddingLeft: "1.2rem" }}>{s.process.map((p) => <li key={p.title}><b>{p.title}</b>{p.body ? `: ${p.body}` : ""}</li>)}</ol>}

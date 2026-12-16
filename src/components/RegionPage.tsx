@@ -32,7 +32,7 @@ const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1
 
 const DEFAULTS: Record<RegionKey, Defaults> = {
   uae: {
-    eyebrow: "UAE · Global headquarters",
+    eyebrow: "Dubai, UAE · Global Headquarters",
     h1: <>Dubai, <span className="accent">global headquarters.</span></>,
     lede: "Our global headquarters is in Dubai, where creative, engineering, software and delivery teams work as one.",
     storyTitle: "Where the whole team works as one.",
@@ -41,7 +41,7 @@ const DEFAULTS: Record<RegionKey, Defaults> = {
     serviceBadge: "Delivered from Dubai headquarters",
   },
   ksa: {
-    eyebrow: "Saudi Arabia · Branch",
+    eyebrow: "Riyadh, Saudi Arabia · Saudi Arabia Branch",
     h1: <>Our branch in <span className="accent">the Kingdom.</span></>,
     lede: "Our Saudi Arabia branch is based in Riyadh, working with Dubai on projects across the Kingdom.",
     storyTitle: "Riyadh, working with Dubai.",

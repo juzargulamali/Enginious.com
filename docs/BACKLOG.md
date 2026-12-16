@@ -19,23 +19,24 @@
 - [x] Bulk reviewed-import publish runs the same publish check as single publish, in the server action (correction pass; no migration).
 - [x] Technology publication is validated against the published category list, with settings-read errors refused explicitly (correction pass).
 - [x] Back/Forward between two anchors of one page keeps the browser's restored position (correction pass).
-- [ ] Database backstop for the publish rules: repeat the category check inside `cms_publish` and `cms_publish_reviewed_import` (needs a migration, written and reviewed but applied only with owner approval). Until then the rule holds only through the admin screens.
-- [ ] Check Back/Forward between anchors on real Safari and Firefox (only emulated Chromium was run).
-- [x] Final QA: card cover works without a video (pipeline fix, no content change); European branch office marker at Poznań.
-- [ ] **Relationship integrity (diagnosed in the final QA pass; nothing on the hosted CMS was changed).**
-  - Findings (from the code and the dashboard counts; the hosted database was not read from the build session):
-    - Every relationship field (`refs`: client → projects, technology → projects, project → technologies, region → projects and solutions, and others) stores the target's **slug as text**. Nothing rewrites those when a slug changes.
-    - The starter clients (35) and technologies (20) carry the original short project slugs (`f1-etihad`, ...), and the import copies them into drafts unchanged. The hosted projects now have longer addresses (for example `f1-f1-etihad-airways-abu-dhabi-grand-prix-2025`), so those links no longer match: 34 of 35 clients and all 20 starter technologies is the count that pattern predicts. This is a slug change combined with the starter import, not evidence of deleted records.
-    - A rename leaves a redirect only when the project was already published, and only client links consult redirects on the public site. Technology, project and region links do not, and the dashboard check ignores redirects completely, so it reports a link as broken even where the public client link still works.
-    - "Technologies without a valid category" counts any category note on the **working copy**: no category chosen, a category that is not published, a category that exists only in a Site settings draft, or one being removed in a draft. The Phase 1 audit recorded 23 technology working copies with Category "Not set", which matches the 24 now reported. The dashboard does not say whether the live version has the same problem.
-    - Not determined: whether any link points at a deleted record, and why those working copies have no category. Both need a read of the hosted `redirects`, `content_items` and `content_published` tables.
-  - [ ] Read-only report first (no writes): for each stale link list record, field, stored slug, whether a redirect from that slug exists, and whether the record is live or draft. Same for categories: working copy and live version side by side.
-  - [ ] Repair suggestions in the editor and dashboard: offer a target only from exact evidence (a redirect from the stored slug; a previous slug recorded in the target's revision history). Title similarity is shown as a hint to the reviewer, never applied. Each suggestion is accepted or rejected by a person.
-  - [ ] Stable references: store the target's item id with each link (keep the slug for display and old data), resolve by id first. Needs a migration and a backfill from the reviewed suggestions; write it, test on a copy, apply only with owner approval.
-  - [ ] Until then: when a slug changes, list the records that still point at the old one and offer to update them in the same step; make technology, project and region links consult rename redirects the way client links do.
-  - [ ] Safe bulk correction: a review screen with one row per proposed change (from, to, evidence), select and apply as draft changes, with an audit entry; publishing stays a separate step.
-  - [ ] Dashboard: separate "live now" problems (visitors affected) from "draft only" problems, and split the category line by cause.
-- [ ] Guard Back/Forward for unsaved edits; larger uploads (signed direct-to-storage); verified-thumbnail check for external video covers.
+- [x] Database backstop for the publish rules: written and tested locally in `20261217000000_relationships_publish_guards.sql`. **Not applied to the hosted database: needs owner approval** (`docs/cms-setup.md` section 12).
+- [x] Final QA: card cover works without a video; European branch office marker at Poznań.
+- [x] Relationship integrity: identity-based links (`ref_ids`), one resolver for public pages, editor and audit; read-only audit with eight classes; reviewed repair queue (drafts only, version-checked, audited); slug history; publish safeguards.
+- [x] Content Health dashboard (live / draft-only / relationships / missing / media / search readiness / regional), no score, "unable to verify" when a read is incomplete.
+- [x] Draft versus live comparison, "Used by", live-problem notes, publish failure list; list filters, duplicate queue, public order preview, selected-record bulk actions.
+- [x] Media Manager: search and filters, usage and unused, replace keeping the id, delete/replace warnings, focal and crop previews, duplicate warning, upload progress, direct-to-storage uploads up to 25 MB (bucket limit needs `20261217010000_media_phase2.sql`), on-demand video link check.
+- [x] Search readiness: structured data from verified fields, short answers, search preview in the editor, AI-search and AI-training crawler switches, `/llms.txt` (off until indexing is on).
+- [x] Enginious OS boundary documented (`docs/architecture.md`); nothing built.
+- [ ] **Owner approval, then apply the two Phase 2 migrations to the hosted database** (order, checks and rollback in `docs/cms-setup.md` section 12). Afterwards run "Bind link identities" once on Content Health.
+- [ ] On the hosted preview: read the real Content Health report, work through the repair queue, publish the corrected records (owner decision per record).
+- [ ] Verify on hosted Supabase: signed direct upload and Storage CORS for files over 4 MB; the publish guards with real data.
+- [ ] Store "reject" decisions for repair proposals so a rejected proposal stays hidden.
+- [ ] Intercept Back/Forward with unsaved edits (tab close and in-app links are covered).
+- [ ] Showroom focal point: `Photo` inline `object-position` overrides the showroom CSS.
+- [ ] Video structured data needs an upload-date field; region short answer is not rendered on the page; `/work/whx` experience tabs render only the selected tab in the HTML.
+- [ ] Re-verify the crawler tokens in `lib/seo/robots.ts` against each vendor's documentation before indexing is enabled.
+- [ ] Check Back/Forward between anchors, and the CMS, on real Safari and Firefox and on real phones (only emulated Chromium was run).
+- [ ] Remove the unused `lib/content/links.ts` once nothing refers to it.
 ### Phase 3: approved content
 - [ ] Owner-approved copy, client relationships and attributions, project media, leadership messages (`docs/content-todo.md`).
 ### Phase 4: visual storytelling and global presence

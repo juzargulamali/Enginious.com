@@ -92,7 +92,7 @@ select t.expect('client cannot flip status by update', 'authenticated', :'E', $q
 select t.expect('public sees nothing before publishing', 'anon', null, 'select * from public.content_published', 'ok:0');
 
 -- ============ starter imports: draft-only, explicit reviewed publish
-select t.expect('editor imports a starter draft (imported_at set)', 'authenticated', :'E', $q$insert into public.content_items (type, slug, title, draft, imported_at) values ('technology', 'imp-tech', 'Imported tech', '{"summary":"A short reviewed summary of the imported technology.","category":"Display"}', now())$q$, 'ok:1');
+select t.expect('editor imports a starter draft (imported_at set)', 'authenticated', :'E', $q$insert into public.content_items (type, slug, title, draft, imported_at) values ('technology', 'imp-tech', 'Imported tech', '{"summary":"A short reviewed summary of the imported technology.","category":"kinetic"}', now())$q$, 'ok:1');
 select t.eq('a starter-backed type is not CMS-authoritative before adoption', 'anon', null, $q$select public.cms_type_initialised()::text$q$, '{}');
 select t.expect('publishing into an unadopted starter type is refused', 'authenticated', :'E', $q$select public.cms_publish(id) from public.content_items where slug = 'imp-tech'$q$, 'err:P0001');
 select t.eq('...and the live table stays empty', 'anon', null, $q$select count(*) from public.content_published$q$, '0');
@@ -226,6 +226,61 @@ select t.eq('editor can read enquiry attachments', 'authenticated', :'E', $q$sel
 select t.eq('outsider cannot read enquiry attachments', 'authenticated', :'O', $q$select count(*) from storage.objects where bucket_id = 'enquiry-attachments'$q$, '0');
 select t.eq('anon cannot read enquiry attachments', 'anon', null, $q$select count(*) from storage.objects where bucket_id = 'enquiry-attachments'$q$, '0');
 select t.expect('editor cannot delete enquiry attachments', 'authenticated', :'E', $q$delete from storage.objects where bucket_id = 'enquiry-attachments'$q$, 'ok:0');
+
+-- ============ phase 2: slug history, stable link identities, publish safeguards
+insert into public.cms_type_adoption (type) values ('technology'), ('solution'), ('region') on conflict do nothing;
+select t.expect('editor creates two projects', 'authenticated', :'E', $q$insert into public.content_items (type, slug, title, draft) values ('project', 'rel-one', 'Rel One', '{"summary":"One."}'), ('project', 'rel-two', 'Rel Two', '{"summary":"Two."}')$q$, 'ok:2');
+select t.expect('...and publishes them', 'authenticated', :'E', $q$select public.cms_publish(id) from public.content_items where slug in ('rel-one', 'rel-two')$q$, 'ok:2');
+select t.eq('slug history records the first slug', 'authenticated', :'E', $q$select count(*) from public.content_slug_history where slug = 'rel-one'$q$, '1');
+select t.eq('anon cannot read slug history', 'anon', null, $q$select count(*) from public.content_slug_history$q$, 'err:42501');
+select t.eq('outsider sees no slug history', 'authenticated', :'O', $q$select count(*) from public.content_slug_history$q$, '0');
+select t.expect('editor cannot write slug history', 'authenticated', :'E', $q$insert into public.content_slug_history (item_id, type, slug) select id, type, 'forged' from public.content_items where slug = 'rel-one'$q$, 'err:42501');
+
+select t.expect('a client linking the projects by slug publishes', 'authenticated', :'E', $q$with i as (insert into public.content_items (type, slug, title, draft) values ('client', 'rel-client', 'Rel Client', '{"projects":["rel-one","rel-two"]}') returning id) select public.cms_publish(id) from i$q$, 'ok:1');
+select t.expect('a draft with a link that matches nothing saves', 'authenticated', :'E', $q$update public.content_items set draft = '{"projects":["rel-one","rel-two","no-such-project"]}' where slug = 'rel-client'$q$, 'ok:1');
+select t.expect('a NEW link that matches nothing is refused at publish', 'authenticated', :'E', $q$select public.cms_publish(id) from public.content_items where slug = 'rel-client'$q$, 'err:P0001');
+select t.eq('...the draft itself was saved (drafts are never blocked)', 'authenticated', :'E', $q$select draft -> 'projects' ->> 2 from public.content_items where slug = 'rel-client'$q$, 'no-such-project');
+select t.eq('...and the live copy is unchanged', 'anon', null, $q$select jsonb_array_length(data -> 'projects')::text from public.content_published where slug = 'rel-client'$q$, '2');
+select t.expect('editor cannot call the guard or the binder internals', 'authenticated', :'E', $q$select public.cms_bind_reference_ids_core()$q$, 'err:42501');
+select t.expect('editor cannot run the bulk binder', 'authenticated', :'E', $q$select public.cms_bind_reference_ids()$q$, 'err:42501');
+select t.eq('version before binding', 'authenticated', :'E', $q$select version::text || '/' || published_version::text from public.content_items where slug = 'rel-client'$q$, '2/1');
+select t.expect('put the valid draft back', 'authenticated', :'E', $q$update public.content_items set draft = '{"projects":["rel-one","rel-two"]}' where slug = 'rel-client'$q$, 'ok:1');
+select t.expect('administrator binds stable identities', 'authenticated', :'A', $q$select public.cms_bind_reference_ids()$q$, 'ok:1');
+select t.eq('...the draft link now carries the project id', 'authenticated', :'E', $q$select (c.draft #>> '{ref_ids,projects,rel-one}') = (select id::text from public.content_items where slug = 'rel-one') from public.content_items c where c.slug = 'rel-client'$q$, 'true');
+select t.eq('...so does the live copy', 'anon', null, $q$select (c.data #>> '{ref_ids,projects,rel-two}') is not null from public.content_published c where c.slug = 'rel-client'$q$, 'true');
+select t.eq('...binding is not an edit: no new version', 'authenticated', :'E', $q$select version::text from public.content_items where slug = 'rel-client'$q$, '3');
+select t.eq('...slug text and order are untouched', 'authenticated', :'E', $q$select draft ->> 'projects' from public.content_items where slug = 'rel-client'$q$, '["rel-one", "rel-two"]');
+select t.expect('an ordinary edit still creates a version', 'authenticated', :'E', $q$update public.content_items set title = 'Rel Client Ltd' where slug = 'rel-client'$q$, 'ok:1');
+select t.eq('...version moved', 'authenticated', :'E', $q$select version::text from public.content_items where slug = 'rel-client'$q$, '4');
+
+-- rename a published project: redirect + history; the bound link still passes, a legacy link passes through the redirect
+select t.expect('rename and republish a project', 'authenticated', :'E', $q$with u as (update public.content_items set slug = 'rel-one-2026' where slug = 'rel-one' returning id) select public.cms_publish(id) from u$q$, 'ok:1');
+select t.eq('history keeps both slugs', 'authenticated', :'E', $q$select count(*) from public.content_slug_history h join public.content_items i on i.id = h.item_id where i.slug = 'rel-one-2026'$q$, '2');
+select t.expect('a client with a bound link to the renamed project publishes', 'authenticated', :'E', $q$select public.cms_publish(id) from public.content_items where slug = 'rel-client'$q$, 'ok:1');
+select t.expect('a NEW legacy link to the old slug is accepted through the redirect', 'authenticated', :'E', $q$with i as (insert into public.content_items (type, slug, title, draft) values ('client', 'rel-client-2', 'Rel Client 2', '{"projects":["rel-one"]}') returning id) select public.cms_publish(id) from i$q$, 'ok:1');
+select t.expect('a link bound to a deleted record is refused', 'authenticated', :'E', $q$with i as (insert into public.content_items (type, slug, title, draft) values ('client', 'rel-client-3', 'Rel Client 3', '{"projects":["rel-two"],"ref_ids":{"projects":{"rel-two":"11111111-1111-4111-8111-111111111111"}}}') returning id) select public.cms_publish(id) from i$q$, 'err:P0001');
+-- slug reuse: another project takes the old slug. The binder must not tie legacy text to it.
+select t.expect('the redirect is removed and another project takes the old slug', 'authenticated', :'A', $q$delete from public.redirects where source_path = '/work/rel-one'$q$, 'ok:1');
+select t.expect('...new project with the reused slug', 'authenticated', :'E', $q$insert into public.content_items (type, slug, title, draft) values ('project', 'rel-one', 'A Different Project', '{"summary":"Different."}')$q$, 'ok:1');
+select t.expect('binder runs again', 'authenticated', :'A', $q$select public.cms_bind_reference_ids()$q$, 'ok:1');
+select t.eq('...the reused slug stays unbound (ambiguous)', 'authenticated', :'E', $q$select (draft #> '{ref_ids,projects}') is null from public.content_items where slug = 'rel-client-2'$q$, 'true');
+select t.eq('...and the bound client still points at the renamed project', 'authenticated', :'E', $q$select (c.draft #>> '{ref_ids,projects,rel-one}') = (select id::text from public.content_items where slug = 'rel-one-2026') from public.content_items c where c.slug = 'rel-client'$q$, 'true');
+select t.expect('links already live are not re-judged (unrelated edit publishes)', 'authenticated', :'E', $q$with u as (update public.content_items set title = 'Rel Client 2b' where slug = 'rel-client-2' returning id) select public.cms_publish(id) from u$q$, 'ok:1');
+
+-- categories
+select t.eq('live categories are the built-in list while Site settings has none', 'authenticated', :'E', $q$select array_to_string(public.cms_live_tech_categories(), ',')$q$, 'kinetic,interactive,immersive,ai,robotics,games');
+select t.eq('category keys follow the label rule', 'authenticated', :'E', $q$select array_to_string(public.cms_tech_category_keys('[{"label":" Sound & Light "},{"label":"Kinetic","key":"kinetic"},{"label":""},{"label":"Dup","key":"Kinetic"}]'), ',')$q$, 'sound-and-light,kinetic');
+select t.expect('a technology with an unknown category saves as a draft', 'authenticated', :'E', $q$insert into public.content_items (type, slug, title, draft) values ('technology', 'cat-tech', 'Cat Tech', '{"summary":"S.","category":"holograms"}')$q$, 'ok:1');
+select t.expect('...but cannot be published', 'authenticated', :'E', $q$select public.cms_publish(id) from public.content_items where slug = 'cat-tech'$q$, 'err:P0001');
+select t.expect('Site settings adds the category (draft only)', 'authenticated', :'E', $q$update public.content_items set draft = draft || '{"technology_categories":[{"label":"Kinetic","key":"kinetic"},{"label":"Holograms"}]}' where type = 'setting' and slug = 'site'$q$, 'ok:1');
+select t.expect('...still refused: only PUBLISHED settings count', 'authenticated', :'E', $q$select public.cms_publish(id) from public.content_items where slug = 'cat-tech'$q$, 'err:P0001');
+select t.expect('publish Site settings', 'authenticated', :'E', $q$select public.cms_publish(id) from public.content_items where type = 'setting' and slug = 'site'$q$, 'ok:1');
+select t.expect('...now the technology publishes', 'authenticated', :'E', $q$select public.cms_publish(id) from public.content_items where slug = 'cat-tech'$q$, 'ok:1');
+select t.expect('settings draft drops a category that is in use', 'authenticated', :'E', $q$update public.content_items set draft = draft || '{"technology_categories":[{"label":"Kinetic","key":"kinetic"}]}' where type = 'setting' and slug = 'site'$q$, 'ok:1');
+select t.expect('...and cannot be published', 'authenticated', :'E', $q$select public.cms_publish(id) from public.content_items where type = 'setting' and slug = 'site'$q$, 'err:P0001');
+select t.eq('...the live category list is unchanged', 'authenticated', :'E', $q$select array_to_string(public.cms_live_tech_categories(), ',')$q$, 'kinetic,holograms');
+select t.expect('an unrelated edit to a live technology whose category is valid publishes', 'authenticated', :'E', $q$with u as (update public.content_items set title = 'Cat Tech 2' where slug = 'cat-tech' returning id) select public.cms_publish(id) from u$q$, 'ok:1');
+
 
 -- ============ report
 select case when ok then 'PASS' else 'FAIL' end as result, name, case when ok then '' else 'got ' || got end as detail from t.results order by n;

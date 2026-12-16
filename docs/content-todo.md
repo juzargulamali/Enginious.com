@@ -101,3 +101,14 @@ Nothing below was changed for you: no content was edited, reclassified or publis
 - **Country-only Locations** (for example "Qatar", "Oman"): shown on the map as country level under Doha / Muscat. Add the city in Projects > Location if known.
 - **Solutions content gap.** "Experience centres" and "Permanent installations" on the home page both open the one shared Solutions section. For separate targets, add a Solutions item with the slug `experience-centres` and/or `permanent-installations`; the cards pick them up automatically.
 
+
+## Phase 2 (December): owner actions and decisions
+Nothing on the hosted CMS was edited, repaired, published or migrated by the Phase 2 work.
+- **Review the preview.** Sign in to the admin on the Vercel preview and open Content health. The numbers there are the real ones; the build session could not read the hosted database.
+- **Approve (or decline) the two database migrations.** `docs/cms-setup.md` section 12: what they do, order, checks, rollback. Until then the safeguards run in the admin only and uploads stop at 15 MB.
+- **Work through the repair queue** (Content health > Relationship integrity). Accept the exact proposals you agree with; decide the ambiguous ones by hand; publish each corrected record yourself. The Phase 1 notes about Etihad Airways and the starter clients are resolved here.
+- **Technology categories.** Content health lists, separately: no category chosen, category no longer available, category only in a Site settings draft, live with an invalid category. Decide each.
+- **Short answers.** Technologies, solutions and regions have an optional "Short answer" (two or three plain sentences). Supply approved wording; nothing was written for you.
+- **Offices.** Wording now reads "Dubai, UAE — Global Headquarters", "Riyadh, Saudi Arabia — Saudi Arabia Branch", "Poznań, Poland — European Branch". Street addresses, local phone numbers and local delivery statements are still not supplied and are not shown. Region records in the CMS with their own card titles keep their CMS wording: check them.
+- **Crawler policy at launch.** Decide before indexing is enabled: AI search and answer engines (default: allowed) and AI model training (default: not allowed). Site settings.
+- **Not done on purpose.** Indexing, robots policy on the live site, the production domain, DNS, environment variables and paid services are unchanged.

@@ -28,7 +28,7 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
     await cx.close();
   }
   ok("the three pages tell different stories (distinct headlines, different project sets)", new Set(Object.values(pages).map((x) => x.h1)).size === 3 && pages.uae.proj > 0 && pages.ksa.proj > 0 && pages.europe.proj === 0, JSON.stringify(Object.values(pages).map((x) => [x.h1, x.proj])));
-  { const t = (await get("/europe")).text; ok("Europe lists the six supplied European project locations and does not invent projects or an address", /Hannover/.test(t) && /Paris/.test(t) && !/imagery/i.test(t) && !/Address/.test(t)); }
+  { const t = (await get("/europe")).text.replace(/<script[\s\S]*?<\/script>/g, ""); ok("Europe lists the six supplied European project locations and does not invent projects or an address", /Hannover/.test(t) && /Paris/.test(t) && !/imagery/i.test(t) && !/Address/.test(t)); }
   { const t = (await get("/saudi-arabia")).text; ok("Saudi page lists its delivery cities derived from the projects (Riyadh, Jeddah, Madinah)", /Riyadh/.test(t) && /Jeddah/.test(t) && /Madinah/.test(t)); }
   { const t = (await get("/uae")).text; ok("UAE page labels services as delivered from Dubai headquarters", /Delivered from Dubai headquarters/.test(t)); }
 

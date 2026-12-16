@@ -5,6 +5,8 @@ import { TeamGallery } from "@/components/home/TeamGallery";
 import { Edge } from "@/components/neon/Edge";
 import { NeonController } from "@/components/neon/NeonController";
 import { buildMetadata } from "@/lib/seo/metadata";
+import { JsonLd } from "@/components/JsonLd";
+import { breadcrumbLd } from "@/lib/seo/jsonld";
 
 export async function generateMetadata(): Promise<Metadata> {
   return buildMetadata({ path: "/company/team", pageKey: "team", title: "Team & leadership", description: "Meet the engineers, creators and problem-solvers behind Enginious, and the leadership guiding the company." });
@@ -13,6 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function TeamPage() {
   return (
     <div className="container section" style={{ paddingTop: "clamp(90px, 9vw, 130px)" }}>
+      <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Company", path: "/company" }, { name: "Team", path: "/company/team" }])} />
       <NeonController />
       <p className="eyebrow">People · Inside the Enginious world</p>
       <h1 style={{ marginTop: 12, maxWidth: "16ch" }}>Meet the <span className="accent">minds</span> behind the experience.</h1>

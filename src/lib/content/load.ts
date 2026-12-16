@@ -23,8 +23,8 @@ const fetchRaw = unstable_cache(
         sb.from("content_published").select("item_id,type,locale,slug,title,data,sort_order,featured,version,published_at").limit(5000),
         sb.rpc("cms_type_initialised"),
         sb.from("media_assets").select(MEDIA_COLUMNS).limit(2000),
-        // Only the redirects a renamed project leaves behind (enabled rows are public): lets a stored link to the old slug still find the project.
-        sb.from("redirects").select("source_path,target").eq("enabled", true).like("source_path", "/work/%").limit(2000),
+        // The redirects renamed records leave behind (enabled rows are public): a stored link to an old slug still finds its record.
+        sb.from("redirects").select("source_path,target").eq("enabled", true).or("source_path.like./work/%,source_path.like./technologies/%,source_path.like./insights/%,source_path.like./careers/%").limit(3000),
       ]);
       if (pub.error || init.error) return null;
       return { rows: (pub.data ?? []) as PublishedRow[], initialised: (init.data ?? []) as ContentType[], media: (media.data ?? []) as MediaRow[], redirects: (redirects.data ?? []) as { source_path: string; target: string }[] };
@@ -32,7 +32,7 @@ const fetchRaw = unstable_cache(
       return null;
     }
   },
-  ["site-content-v2"],
+  ["site-content-v3"],
   { tags: ["content"], revalidate: 300 },
 );
 

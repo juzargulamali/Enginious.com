@@ -32,7 +32,7 @@ export default async function Article({ params }: { params: Promise<{ slug: stri
   const projects = a.projects.map((t) => c.projects.find((x) => x.slug === t)).filter((t): t is NonNullable<typeof t> => !!t);
   return (
     <>
-      <JsonLd data={articleLd(c, { title: a.title, excerpt: a.excerpt, path: `/insights/${a.slug}`, publishedOn: a.publishedOn, updatedAt: a.updatedAt, author: a.author })} />
+      <JsonLd data={articleLd(c, { title: a.title, excerpt: a.excerpt, path: `/insights/${a.slug}`, publishedOn: a.publishedOn, updatedAt: a.updatedAt, author: a.author, cover: a.cover })} />
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Insights", path: "/insights" }, { name: a.title, path: `/insights/${a.slug}` }])} />
       <article className="container section" style={{ paddingTop: "clamp(32px, 6vw, 80px)", maxWidth: 820 }}>
         <p className="eyebrow"><Link href="/insights">Insights</Link>{a.category ? ` · ${a.category}` : ""}</p>

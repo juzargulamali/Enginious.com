@@ -44,3 +44,10 @@ export function coverFor(x: { poster?: string; media?: string[]; parsed?: { kind
   if (x.parsed && (x.parsed.kind === "youtube" || x.parsed.kind === "drive") && x.parsed.id) return { kind: x.parsed.kind, id: x.parsed.id };
   return { kind: "none" };
 }
+
+/** Records whose titles are the same once case, punctuation and spacing are ignored. Returned as groups for a person to review; nothing is merged. */
+export function duplicateGroups<T extends { id: string; title: string }>(rows: readonly T[]): T[][] {
+  const by = new Map<string, T[]>();
+  for (const r of rows) { const k = r.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim(); if (!k) continue; const l = by.get(k) ?? []; l.push(r); by.set(k, l); }
+  return [...by.values()].filter((g) => g.length > 1);
+}

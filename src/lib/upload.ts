@@ -29,3 +29,31 @@ export function hasBlockedExtension(name: string): boolean {
 export function formatBytes(n: number): string {
   return n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`;
 }
+
+// ---- Upload size limits, in one place (shared by the browser and the server).
+/** Files up to this size travel through the app itself. Hosting platforms cap a request body (about 4.5 MB on Vercel). */
+export const SMALL_UPLOAD_BYTES = 4 * 1024 * 1024;
+/** Larger files go from the browser straight to private storage and are processed there. These are the ceilings the app accepts. */
+export const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+export const MAX_PDF_BYTES = 25 * 1024 * 1024;
+/** What the storage buckets accept until the media_phase2 migration raises them (private and documents: 15 MB). */
+export const LEGACY_BUCKET_BYTES = 15 * 1024 * 1024;
+
+export interface BucketLimits { private: number; documents: number; /** false: the database has not been updated yet, the older limits apply. */ raised: boolean }
+export const LEGACY_LIMITS: BucketLimits = { private: LEGACY_BUCKET_BYTES, documents: LEGACY_BUCKET_BYTES, raised: false };
+
+/** The largest file of one kind that can be stored right now: the app's ceiling, cut down to what the buckets accept. */
+export function uploadLimit(isDocument: boolean, limits: BucketLimits = LEGACY_LIMITS): number {
+  return isDocument ? Math.min(MAX_PDF_BYTES, limits.private, limits.documents) : Math.min(MAX_IMAGE_BYTES, limits.private);
+}
+
+/** A plain message for a file that is too large, saying which limit applies and why. */
+export function tooLargeMessage(size: number, isDocument: boolean, limits: BucketLimits = LEGACY_LIMITS): string {
+  const limit = uploadLimit(isDocument, limits), ceiling = isDocument ? MAX_PDF_BYTES : MAX_IMAGE_BYTES;
+  const base = `That file is ${formatBytes(size)}. The limit for ${isDocument ? "PDF documents" : "images"} is ${formatBytes(limit)}.`;
+  if (limit < ceiling && size <= ceiling) return `${base} Storage accepts files up to ${formatBytes(limit)} for now; this rises to ${formatBytes(ceiling)} once the pending database update (media_phase2) is applied.`;
+  return `${base}${isDocument ? " Export a smaller PDF." : " Export a smaller version (about 2400 px wide is plenty)."}`;
+}
+
+/** Where a direct upload waits in the private bucket until the server has checked and processed it. */
+export const INCOMING_PATH = /^incoming\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

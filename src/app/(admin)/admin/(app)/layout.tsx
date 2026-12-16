@@ -18,7 +18,7 @@ export default async function AdminApp({ children }: { children: React.ReactNode
     newEnquiries = count ?? 0;
   }
   const groups: NavGroup[] = [
-    { heading: "Overview", items: [{ href: "/admin", label: "Dashboard" }] },
+    { heading: "Overview", items: [{ href: "/admin", label: "Dashboard" }, { href: "/admin/health", label: "Content health" }] },
     { heading: "Inbox", items: [{ href: "/admin/enquiries", label: "Enquiries", badge: newEnquiries, hot: true }] },
     { heading: "Content", items: CONTENT_ORDER.map((t) => ({ href: `/admin/content/${t}`, label: TYPE_DEFS[t].plural })) },
     {
