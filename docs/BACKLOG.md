@@ -1,6 +1,6 @@
 # Backlog (tracked so nothing disappears between milestones)
 
-## Phase 1: repair visitor journeys and project memory (ACTIVE: built, awaiting owner review)
+## Phase 1: repair visitor journeys and project memory (DONE: passed independent QA, merged to `main` via PR #8 on 16 December 2026)
 - [x] P1-00 Project memory: `CLAUDE.md` session rule, `docs/SITE-MAP.md`, `docs/HANDOVER.md` current state, this list.
 - [x] P1-01 Anchors (`/#global`, `/#clients`, Solutions sections) land on their target; capability cards open Solutions sections.
 - [x] P1-02 Map: zoom, markers, details and list stay in step; country-only Locations shown as country level.
@@ -9,10 +9,12 @@
 - [x] P1-05 Card media: shared cover decision, branded text panel, equal heights; dashboard separates photos / cover / video.
 - [x] P1-06 Categories and showroom: no empty filters, no misfiling, category guidance, publish blocked for an obsolete category.
 - [x] P1-07 Regional enquiry: address, cards, office shown and payload agree; Back/Forward and refresh restore the choice.
-- [ ] **Owner:** review the preview and do the CMS repairs in `docs/content-todo.md` (section "Phase 1").
+- [x] Owner review of the preview and merge approval.
+- [ ] **Owner:** CMS repairs in `docs/content-todo.md` (section "Phase 1"). Not a blocker for the merge.
 - [ ] Follow-up found in Phase 1 (not done): sharper UAE basemap and country-level pins for Qatar and Oman via `scripts/build-map.mjs`; card eyebrow shows "· 0" when a project has no Location or Year; a separate Solutions section for permanent installations (content).
 
 ## Future phases (backlog only: do not start without the owner's go-ahead)
+**Boundary for every future phase (owner decision, 16 December 2026):** Marketing & Growth lives in Enginious OS. The website CMS keeps publishing, technical SEO, GEO, AEO, content health and future integration support. Do not build a duplicate marketing management system inside the website CMS.
 ### Phase 2: CMS workflow and media controls
 - [x] Bulk reviewed-import publish runs the same publish check as single publish, in the server action (correction pass; no migration).
 - [x] Technology publication is validated against the published category list, with settings-read errors refused explicitly (correction pass).

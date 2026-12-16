@@ -42,6 +42,9 @@ Public site (Next.js, ISR): getContent() reads content_published + media_assets 
 
 **Where each route and feature lives:** `docs/SITE-MAP.md`. Shared rules used by both the public listings and the CMS are pure modules: `src/lib/listing.ts` (sector key, card cover, title/Year), `src/lib/cms/review.ts` (review notes), `src/lib/content/links.ts` (client links), `src/content/mapView.ts` and `mapMatch.ts` (map).
 
+## System boundary: website CMS and Enginious OS (decided 16 December 2026)
+Marketing & Growth will live in Enginious OS. The website CMS is responsible for publishing, technical SEO, GEO (generative engine optimisation), AEO (answer engine optimisation), content health, and support for future integrations with other systems. A marketing management system must not be duplicated inside the website CMS; features that belong to marketing management are built in Enginious OS and connected through an integration point when needed.
+
 ## Internationalisation plan
 English at unprefixed URLs today. Add `next-intl` with `localePrefix: "as-needed"` so English URLs never change; add `hreflang` and RTL (`dir`) for Arabic when reviewed translations exist. Content tables get a `locale` column / translation table.
 
