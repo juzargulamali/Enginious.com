@@ -6,10 +6,13 @@ import { AddToBrief } from "@/components/AddToBrief";
 import { JsonLd } from "@/components/JsonLd";
 import { Markdown } from "@/components/Markdown";
 import { Photo } from "@/components/Photo";
-import { TechForm } from "@/components/TechForm";
-import "@/components/techart.css";
+import { TechPicture } from "@/components/TechPicture";
+import { DemoFrame } from "@/components/demos/DemoFrame";
+import { CardMedia } from "@/components/video/CardMedia";
+import { PreviewProvider } from "@/components/video/PreviewProvider";
+import "@/components/TechCatalogue.css";
 import "@/components/techdetail.css";
-import { TriHelixDemo } from "@/components/TriHelixDemo";
+import { demoFor } from "@/lib/demos";
 import { getContent } from "@/lib/content/load";
 import { parseMarkdown, toPlainText, type Block, type Inline } from "@/lib/markdown";
 import { MARKET_OPTS, PROJECT_TYPE_OPTS } from "@/lib/cms/schema";
@@ -123,17 +126,28 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
   const sameApplication = sameApplicationTechnologies(t, c.technologies, related.map((x) => x.slug));
   const faqs = faqsFor(c.faqs, "technologies", t.slug);
   const catLabel = (key: string) => c.techCategories.find((x) => x.key === key)?.label ?? "Technology";
+  // The picture fields only (what TechPicture needs), so nothing else of a record is sent to the browser.
+  const pic = (x: typeof t) => ({ slug: x.slug, name: x.name, cover: x.cover, media: x.media, showcaseImage: x.showcaseImage, cardStyle: x.cardStyle });
   const techCards = (list: typeof related) => (
-    <ul className="tech-grid">
+    <ul className="tech-grid td-cards">
       {list.map((x) => (
-        <li key={x.slug} className="panel tech-item">
-          <p className="eyebrow">{catLabel(x.category)}</p>
-          <h3 style={{ marginTop: 6 }}><Link href={`/technologies/${x.slug}`} className="accent">{x.name}</Link></h3>
-          <p className="muted" style={{ marginTop: 8, fontSize: "0.92rem" }}>{x.summary}</p>
+        <li key={x.slug} className="tcard">
+          <div className="tcard-media"><TechPicture tech={pic(x)} sizes="(max-width: 700px) 100vw, 320px" /></div>
+          <div className="tcard-body">
+            <p className="eyebrow">{catLabel(x.category)}</p>
+            <h3><Link href={`/technologies/${x.slug}`} className="tcard-link">{x.name}</Link></h3>
+            <p className="tcard-sum">{x.summary}</p>
+          </div>
         </li>
       ))}
     </ul>
   );
+  // The interactive demonstration: chosen in the CMS, or the automatic match for this technology; hidden when the editor says so.
+  const demo = demoFor(t);
+  const demoImages = (t.demoMedia ?? []).map((id) => c.images[id]).filter(Boolean).map((a) => `${a.src}-${a.widths[a.widths.length - 1]}.webp`);
+  // The first picture is the page's opening picture; the others are the photographs "in use".
+  const heroId = [t.cover, ...media, t.showcaseImage].find((id) => id && c.images[id]);
+  const inUse = media.filter((id) => id !== heroId);
 
   return (
     <div className="container section" style={{ paddingTop: "clamp(24px, 4vw, 56px)" }}>
@@ -162,38 +176,45 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
             </ul>
           )}
         </div>
-        {t.slug === "tri-helix" ? <TriHelixDemo /> : media[0] ? <div style={{ position: "relative", aspectRatio: "4 / 3", borderRadius: 14, overflow: "hidden" }}><Photo id={media[0]} sizes="(max-width: 900px) 100vw, 560px" priority /></div> : <div className="tech-art" aria-hidden="true"><TechForm slug={t.slug} size={260} /></div>}
+        <div className="td-hero-pic" data-tech-hero><TechPicture tech={pic(t)} sizes="(max-width: 860px) 100vw, 600px" priority /></div>
       </div>
 
       {t.video && (
-        <section className="td-sec" aria-label={`${t.name} video`}>
-          <VideoPlayer video={t.video} title={t.name} posterImageId={t.media?.[0]} />
+        <section className="td-sec td-video" aria-label={`${t.name} video`} data-tech-section="video">
+          <VideoPlayer video={t.video} title={t.name} posterImageId={t.cover ?? t.media?.[0]} />
+        </section>
+      )}
+
+      {demo && (
+        <section className="td-sec" data-tech-section="demo">
+          <h2>Try the idea</h2>
+          <DemoFrame type={demo} name={t.name} images={demoImages} />
         </section>
       )}
 
       {body && (
-        <section className="td-sec" data-tech-section="what">
+        <section className="td-sec td-split" data-tech-section="what">
           <h2>What it does</h2>
           <div className="td-body"><Markdown source={body} className="md prose" /></div>
         </section>
       )}
 
       {extra.map((x) => (
-        <section className="td-sec" data-tech-section="more" key={x.title}>
+        <section className="td-sec td-split" data-tech-section="more" key={x.title}>
           <h2>{x.title}</h2>
           <div className="td-body"><Markdown source={x.md} className="md prose" /></div>
         </section>
       ))}
 
       {interaction && (
-        <section className="td-sec" data-tech-section="interaction">
+        <section className="td-sec td-split" data-tech-section="interaction">
           <h2>How visitors interact with it</h2>
           <div className="td-body"><Markdown source={interaction} className="md prose" /></div>
         </section>
       )}
 
       {howItWorks && (
-        <section className="td-sec" data-tech-section="how">
+        <section className="td-sec td-split" data-tech-section="how">
           <h2>How it works</h2>
           <div className="td-body"><Markdown source={howItWorks} className="md prose" /></div>
         </section>
@@ -216,7 +237,7 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
       )}
 
       {customisation && (
-        <section className="td-sec" data-tech-section="customisation">
+        <section className="td-sec td-split" data-tech-section="customisation">
           <h2>Customisation possibilities</h2>
           <div className="td-body"><Markdown source={customisation} className="md prose" /></div>
         </section>
@@ -230,7 +251,7 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
       )}
 
       {requirements && (
-        <section className="td-sec" data-tech-section="requirements">
+        <section className="td-sec td-split" data-tech-section="requirements">
           <h2>Space and installation requirements</h2>
           <div className="td-body"><Markdown source={requirements} className="md prose" /></div>
         </section>
@@ -244,28 +265,31 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
         </section>
       )}
 
-      {media.length > 1 && (
-        <section className="td-sec">
-          <h2>Gallery</h2>
-          <div className="three td-gallery">{media.slice(1).map((id) => <div key={id} style={{ position: "relative", aspectRatio: "4 / 3", overflow: "hidden", borderRadius: 12 }}><Photo id={id} sizes="(max-width: 900px) 100vw, 400px" /></div>)}</div>
+      {inUse.length > 0 && (
+        <section className="td-sec" data-tech-section="gallery">
+          <h2>In use</h2>
+          <div className="td-gallery" data-n={Math.min(inUse.length, 4)}>{inUse.map((id) => <div key={id} className="td-shot"><Photo id={id} sizes="(max-width: 900px) 100vw, 640px" /></div>)}</div>
         </section>
       )}
 
       {projects.length > 0 && (
         <section className="td-sec" data-tech-section="projects">
           <h2>See it in action</h2>
-          <ul className="tech-grid">
-            {projects.map((p) => (
-              <li key={p.slug} className="panel tech-item">
-                <p className="eyebrow">{[p.location, p.year].filter(Boolean).join(" · ")}</p>
-                <h3 style={{ marginTop: 6 }}>{p.title}</h3>
-                <p className="muted" style={{ marginTop: 8, fontSize: "0.92rem" }}>{p.summary}</p>
-                <Link href={`/work/${p.slug}`} className="accent" style={{ marginTop: "auto", paddingTop: 14 }} aria-label={`${p.caseStudy ? "Read case study" : "View project"}: ${p.title}`}>
-                  {p.caseStudy ? "Read case study →" : "View project →"}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <PreviewProvider>
+            <ul className="tech-grid td-cards">
+              {projects.map((p) => (
+                <li key={p.slug} className="tcard" data-vcard>
+                  <div className="tcard-media td-proj-media"><CardMedia id={`tp-${p.slug}`} title={p.title} video={p.video} cover={p.cover} media={p.media} panel={{ eyebrow: p.sector, text: p.location || p.title }} /></div>
+                  <div className="tcard-body">
+                    <p className="eyebrow">{[p.location, p.year].filter(Boolean).join(" · ")}</p>
+                    <h3><Link href={`/work/${p.slug}`} className="tcard-link" aria-label={`${p.caseStudy ? "Read case study" : "View project"}: ${p.title}`}>{p.title}</Link></h3>
+                    <p className="tcard-sum">{p.summary}</p>
+                    <div className="tcard-foot"><span className="tcard-go" aria-hidden="true">{p.caseStudy ? "Read case study →" : "View project →"}</span></div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </PreviewProvider>
         </section>
       )}
 

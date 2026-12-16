@@ -27,12 +27,13 @@ import "./video.css";
  * then the video's own thumbnail. When `panel` is given the frame is always drawn at the same height and a branded text panel (real sector and
  * location, never stripes) sits underneath, so it is what shows when there is no cover or the picture fails to load.
  */
-type Props = { id: string; title: string; video?: VideoSpec; /** Chosen card cover (media id). Works with or without a video. */ cover?: string; media?: string[]; panel?: { eyebrow?: string; text: string } };
+type Props = { id: string; title: string; video?: VideoSpec; /** Chosen card cover (media id). Works with or without a video. */ cover?: string; media?: string[]; panel?: { eyebrow?: string; text: string }; /** A ready-made poster (for example the technology picture). When given it replaces the cover decision and the text panel; the preview and its button work as usual. */ poster?: React.ReactNode };
 
 const DWELL_MS = 250;
-const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+// No automatic preview for visitors who reduce motion or ask to save data (the Preview button still works: it is their own choice).
+const reduced = () => typeof window !== "undefined" && (window.matchMedia("(prefers-reduced-motion: reduce)").matches || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true);
 
-export function CardMedia({ id, title, video, cover: chosen, media, panel }: Props) {
+export function CardMedia({ id, title, video, cover: chosen, media, panel, poster: given }: Props) {
   const { imageById } = useContent();
   const { active, activate, deactivate } = usePreview();
   const root = useRef<HTMLDivElement>(null);
@@ -67,7 +68,7 @@ export function CardMedia({ id, title, video, cover: chosen, media, panel }: Pro
     return () => io.disconnect();
   }, [isActive, id, deactivate]);
 
-  const poster = cover.kind === "image"
+  const poster = given ? given : cover.kind === "image"
     ? <Photo id={cover.id} className="vc-img" sizes="(max-width: 700px) 100vw, 420px" />
     : cover.kind === "youtube" ? <YtThumb id={cover.id} className="vc-img" /> : cover.kind === "drive" ? <DriveThumb id={cover.id} className="vc-img" /> : null;
   if (!video && !poster && !panel) return null;
@@ -75,8 +76,8 @@ export function CardMedia({ id, title, video, cover: chosen, media, panel }: Pro
   return (
     <div ref={root} className="vc" data-state={isActive ? (playing ? "playing" : "loading") : "idle"} data-video={video && source ? "1" : undefined}>
       {/* Photo marks data-media loaded/failed; a failed picture is hidden so the panel underneath shows instead of a broken image */}
-      <div className="vc-poster" data-media={cover.kind === "image" ? "pending" : undefined} data-cover={cover.kind}>
-        {panel && <div className="vc-fb" aria-hidden="true">{panel.eyebrow && <span>{panel.eyebrow}</span>}<b>{panel.text}</b></div>}
+      <div className="vc-poster" data-media={!given && cover.kind === "image" ? "pending" : undefined} data-cover={given ? "given" : cover.kind}>
+        {panel && !given && <div className="vc-fb" aria-hidden="true">{panel.eyebrow && <span>{panel.eyebrow}</span>}<b>{panel.text}</b></div>}
         {poster}
       </div>
       {isActive && source && (

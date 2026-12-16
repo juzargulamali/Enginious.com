@@ -244,6 +244,8 @@ const FORMS: Record<string, () => ReactNode> = {
 };
 
 export type FormSlug = keyof typeof FORMS;
+/** True when this technology has its own drawing (otherwise callers may prefer a category symbol to the generic mark). */
+export const hasTechForm = (slug: string): boolean => slug !== "mark" && Object.prototype.hasOwnProperty.call(FORMS, slug);
 
 export function TechForm({ slug, size = 120, className = "", title }: { slug: string; size?: number; className?: string; title?: string }) {
   const draw = FORMS[slug] ?? FORMS.mark;

@@ -10,10 +10,11 @@ import { useContent } from "./ContentProvider";
 import { AddToBrief } from "./AddToBrief";
 import { TechCatalogue } from "./TechCatalogue";
 import { Photo } from "./Photo";
+import { TechForm, hasTechForm } from "./TechForm";
 
 const bigUrl = (a: ImageAsset) => `${a.src}-${a.widths[a.widths.length - 1]}.webp`;
 
-/** Abstract exhibit glyphs: stylised category icons, NOT models of the real equipment. */
+/** Category symbols: the fallback for a technology that has neither a showroom image nor its own drawing (TechForm). NOT models of the real equipment. */
 function Glyph({ category, seed }: { category: TechCategory; seed: number }) {
   const r = (seed % 3) * 8;
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinejoin: "round" as const };
@@ -275,7 +276,7 @@ export function Showroom() {
                   style={{ transform: `translate3d(0, 0, ${-Math.min(Math.abs(off), 3) * 40}px)`, left: `calc(50% + ${off} * var(--sx, 15%))`, zIndex: 10 - Math.min(Math.abs(off), 9) }}
                   onClick={() => setSelected(t.slug)}
                 >
-                  <span className="glyph"><Glyph category={t.category} seed={i} />{still && <span className="exh-fig" style={{ ["--fit-s" as string]: fitS, ["--fit-y" as string]: `${-fitY}%` }}><Photo id={still} className="exh-img" label={false} sizes="160px" position="css" /><span className="exh-anim-slot" aria-hidden="true" /></span>}</span>
+                  <span className="glyph">{hasTechForm(t.slug) ? <TechForm slug={t.slug} /> : <Glyph category={t.category} seed={i} />}{still && <span className="exh-fig" style={{ ["--fit-s" as string]: fitS, ["--fit-y" as string]: `${-fitY}%` }}><Photo id={still} className="exh-img" label={false} sizes="160px" position="css" /><span className="exh-anim-slot" aria-hidden="true" /></span>}</span>
                   <span className="lbl">{t.name}</span>
                 </button>
               );

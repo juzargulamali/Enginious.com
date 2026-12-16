@@ -6,6 +6,7 @@ import { useContent } from "./ContentProvider";
 import { useBrief } from "./BriefProvider";
 import { PreviewProvider } from "./video/PreviewProvider";
 import { CardMedia } from "./video/CardMedia";
+import { TechPicture } from "./TechPicture";
 import "./TechCatalogue.css";
 
 /** How many tag filters are offered before the "More tags" disclosure. */
@@ -58,6 +59,7 @@ export function TechCatalogue() {
   const [moreTags, setMoreTags] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false); // narrow screens only; wide screens always show the filters
   const section = useRef<HTMLElement>(null);
+  const grid = useRef<HTMLUListElement>(null);
 
   // A shared, filtered address (for example a tag link from a technology page) opens at the list, not at the showroom above it.
   useEffect(() => {
@@ -96,6 +98,23 @@ export function TechCatalogue() {
   const toggleTag = (key: string) => writeUrl({ ...state, tags: tags.includes(key) ? tags.filter((k) => k !== key) : [...tags, key] }, "push");
   const clearAll = () => writeUrl({ q: "", category: "all", tags: [] }, "push");
 
+  // Feedback when the list changes: the cards settle in briefly (never on first paint, never for reduced motion).
+  const sig = results.map((r) => r.t.slug).join(",");
+  const lastSig = useRef<string | null>(null);
+  useEffect(() => {
+    const first = lastSig.current === null, same = lastSig.current === sig;
+    lastSig.current = sig;
+    if (first || same || !grid.current?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    grid.current.animate([{ opacity: 0.35, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: "cubic-bezier(0.3, 0.7, 0.2, 1)" });
+  }, [sig]);
+  // Phones: the filters open as a sheet; Escape closes it.
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setFiltersOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [filtersOpen]);
+
   const term = q.trim();
   const activeCount = (term ? 1 : 0) + (category !== "all" ? 1 : 0) + tags.length;
   const pickerCount = (category !== "all" ? 1 : 0) + tags.length;
@@ -104,7 +123,8 @@ export function TechCatalogue() {
   return (
     <section id="browse" ref={section} className="section tc" style={{ paddingBottom: 0 }}>
       <p className="eyebrow">Browse</p>
-      <h2 style={{ marginTop: 10 }}>All technologies</h2>
+      <h2 style={{ marginTop: 10 }}>The technology catalogue</h2>
+      <p className="muted tc-intro">Every technology we build with. Search, filter by category or tag, open one for the detail, or add it to your project brief.</p>
 
       <div className="tc-bar">
         <div className="tc-search">
@@ -129,7 +149,9 @@ export function TechCatalogue() {
         </button>
       </div>
 
+      {filtersOpen && <button type="button" className="tc-backdrop" aria-label="Close filters" tabIndex={-1} onClick={() => setFiltersOpen(false)} />}
       <div id="tech-filters" className="tc-filters" data-open={filtersOpen}>
+        <p className="tc-sheet-title" aria-hidden="true">Filter technologies</p>
         <div role="group" aria-label="Filter the list by category" className="tc-row">
           <span className="eyebrow tc-row-label" aria-hidden="true">Filter the list</span>
           <button type="button" className="chip" data-tech-cat="all" aria-pressed={category === "all"} onClick={() => setCategory("all")}>All</button>
@@ -158,6 +180,10 @@ export function TechCatalogue() {
             )}
           </div>
         )}
+        <div className="tc-sheet-foot">
+          {pickerCount > 0 && <button type="button" className="btn" onClick={clearAll}>Clear</button>}
+          <button type="button" className="btn btn-primary" data-tech-sheet-done onClick={() => setFiltersOpen(false)}>Show {total} {total === 1 ? "technology" : "technologies"}</button>
+        </div>
       </div>
 
       <div className="tc-status">
@@ -189,27 +215,33 @@ export function TechCatalogue() {
         </div>
       ) : (
         <PreviewProvider>
-          <ul className="tech-grid">
-            {results.map(({ t, labels }) => (
-              <li key={t.slug} id={`cat-${t.category}-${t.slug}`} className="panel tech-item" data-vcard data-tech-card={t.slug}>
-                <CardMedia id={`tech-${t.slug}`} title={t.name} video={t.video} cover={t.cover} media={t.media} />
-                <p className="eyebrow">{catLabel(t.category) ?? "Technology"}</p>
-                <h3 style={{ marginTop: 6 }}>
-                  <Link href={`/technologies/${t.slug}`} className="accent">{t.name}</Link>
-                </h3>
-                <p className="muted" style={{ marginTop: 8, fontSize: "0.92rem" }}>{t.summary}</p>
-                {labels.length > 0 && (
-                  <ul className="tc-card-tags" aria-label="Tags">
-                    {labels.slice(0, 3).map((l) => <li key={l}>{l}</li>)}
-                  </ul>
-                )}
-                <div style={{ marginTop: "auto", paddingTop: 14, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                  <button type="button" className="chip" aria-pressed={brief.has(t.slug)} onClick={() => brief.toggle(t.slug)}>
-                    {brief.has(t.slug) ? "✓ In brief" : "+ Brief"}
-                  </button>
-                </div>
-              </li>
-            ))}
+          <ul className="tech-grid tc-grid" ref={grid}>
+            {results.map(({ t, labels }) => {
+              const inBrief = brief.has(t.slug);
+              return (
+                <li key={t.slug} id={`cat-${t.category}-${t.slug}`} className="tcard" data-vcard data-tech-card={t.slug}>
+                  <div className="tcard-media">
+                    <CardMedia id={`tech-${t.slug}`} title={t.name} video={t.video} poster={<TechPicture tech={t} sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 400px" />} />
+                  </div>
+                  <div className="tcard-body">
+                    <p className="eyebrow">{catLabel(t.category) ?? "Technology"}</p>
+                    <h3><Link href={`/technologies/${t.slug}`} className="tcard-link">{t.name}</Link></h3>
+                    <p className="tcard-sum">{t.summary}</p>
+                    {labels.length > 0 && (
+                      <ul className="tc-card-tags" aria-label="Tags">
+                        {labels.slice(0, 3).map((l) => <li key={l}>{l}</li>)}
+                      </ul>
+                    )}
+                    <div className="tcard-foot">
+                      <button type="button" className="chip tcard-brief" aria-pressed={inBrief} disabled={!inBrief && brief.full} title={!inBrief && brief.full ? `Your brief holds ${brief.limit} technologies. Remove one to add another.` : undefined} onClick={() => brief.toggle(t.slug)}>
+                        {inBrief ? "✓ In brief" : brief.full ? "Brief full" : "+ Brief"}
+                      </button>
+                      <span className="tcard-go" aria-hidden="true">View details →</span>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </PreviewProvider>
       )}

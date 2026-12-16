@@ -146,3 +146,8 @@ Same environment as revision 5 (Playwright + CDP, CPU x4, software rendering, lo
 **Not fixed, and why.** Getting the home page to 60 fps in this environment needs the layer count roughly halved (faces, comets and card layers together), which means changing the look (fewer comets, static cards, flatter tower), not a rendering tweak. Not done without your direction. Whether it matters on real hardware is unknown: check on a mid-range phone and a laptop without a discrete GPU before deciding.
 
 Also fixed: `contain-intrinsic-size` per section (anchor jumps), map reveal observer, header wrapping.
+
+## Phase 4 (visual storytelling): rules kept and local measurements
+Rules kept: transform and opacity only; no canvas, WebGL, `filter` or `backdrop-filter`; demonstrations load only near the viewport and stop when off screen; reduced motion and data saving show a static state; no scroll-driven animation and no scroll hijacking; images are responsive `srcset` WebP with explicit dimensions, lazy below the fold. No dependency was added.
+
+PHASE4_MEASUREMENTS

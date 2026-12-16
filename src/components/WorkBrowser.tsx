@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Region3 } from "@/content/projects";
 import { countryId, countryName, inRegion } from "@/content/countries";
 import { industryOf } from "@/lib/cms/dictionary";
@@ -36,7 +36,7 @@ function AddressWatch() {
  * The filters live in the query string (q, sector, region, country, tech, type, year), so a view can be shared and Back/Forward work.
  */
 export function WorkBrowser({ typeLabels = {} }: { /** Project type value -> label (from the CMS schema, passed by the server page). */ typeLabels?: Record<string, string> }) {
-  const { projects: PROJECTS, techBySlug, industries } = useContent();
+  const { projects: PROJECTS, techBySlug, industries, imageById } = useContent();
   const search = useSyncExternalStore(subscribe, readSearch, noSearch);
   const uid = useId();
   const [open, setOpen] = useState(false);
@@ -86,10 +86,23 @@ export function WorkBrowser({ typeLabels = {} }: { /** Project type value -> lab
 
   const list = rows.filter((r) => matchesWork(r.facets, f)).map((r) => r.p);
   const labelOf = (k: Exclude<WorkParam, "q">, v: string) => options[k].find((o) => o.key === v)?.label ?? v;
+  // Feedback when the result changes: the cards settle in briefly (not on first paint, not for reduced motion).
+  const grid = useRef<HTMLUListElement>(null);
+  const sig = list.map((p) => p.slug).join(",");
+  const lastSig = useRef<string | null>(null);
+  useEffect(() => {
+    const first = lastSig.current === null, same = lastSig.current === sig;
+    lastSig.current = sig;
+    if (first || same || !grid.current?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    grid.current.animate([{ opacity: 0.35, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: "cubic-bezier(0.3, 0.7, 0.2, 1)" });
+  }, [sig]);
   const active = (["q", "sector", "region", "country", "tech", "type", "year"] as const).filter((k) => f[k]).map((k) => ({ k, text: k === "q" ? `“${f.q}”` : labelOf(k, f[k]) }));
   const selects = (["sector", "country", "tech", "type", "year"] as const).filter((k) => options[k].length > 0);
   const inSelects = selects.filter((k) => f[k]).length;
 
+  // The large opening card is used only when its project has a picture or a video; an empty panel is never enlarged.
+  const lead = list[0];
+  const leadHasPicture = !!lead && (!!lead.video || [lead.cover, ...(lead.media ?? [])].some((id) => !!id && !!imageById(id)));
   return (
     <>
       <Suspense fallback={null}><AddressWatch /></Suspense>
@@ -149,28 +162,31 @@ export function WorkBrowser({ typeLabels = {} }: { /** Project type value -> lab
         </div>
       )}
       <PreviewProvider>
-      <ul className="tech-grid" style={{ ["--min" as string]: "300px" }}>
-        {list.map((p) => (
-          <li key={p.slug} id={p.slug} className="panel tech-item" style={{ padding: 14 }} data-vcard data-work-card={p.slug}>
-            <CardMedia id={`work-${p.slug}`} title={p.title} video={p.video} cover={p.cover} media={p.media} panel={{ eyebrow: p.sector || undefined, text: p.location || p.title }} />
-            <p className="eyebrow" style={{ marginTop: 14 }}>{[p.location, p.year > 0 ? p.year : ""].filter(Boolean).join(" · ")}</p>
-            <h3 style={{ marginTop: 6 }}><Link href={`/work/${p.slug}`}>{p.title}</Link></h3>
-            {p.client && <p className="muted" style={{ fontSize: "0.85rem", marginTop: 4 }}>Client: {p.client}</p>}
-            <p className="muted" style={{ marginTop: 8, fontSize: "0.92rem" }}>{p.summary}</p>
-            {p.technologies.length > 0 && (
-              <p style={{ marginTop: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {p.technologies.map((s) => {
-                  const t = techBySlug(s);
-                  if (!t) return null;
-                  return <Link key={s} href={`/technologies/${s}`} className="chip" style={{ minHeight: 28, padding: "0 .6rem", fontSize: ".76rem" }}>{t.name}</Link>;
-                })}
-              </p>
-            )}
-            <div style={{ marginTop: "auto", paddingTop: 14 }}>
-              <Link href={`/work/${p.slug}`} className="accent">{p.caseStudy ? "Read case study →" : "View project →"}</Link>
-            </div>
-          </li>
-        ))}
+      <ul className="tech-grid wk-grid" ref={grid} data-lead={active.length === 0 && list.length > 3 && leadHasPicture ? "1" : undefined}>
+        {list.map((p) => {
+          const techs = p.technologies.map((s) => techBySlug(s)).filter((t): t is NonNullable<typeof t> => !!t);
+          return (
+            <li key={p.slug} id={p.slug} className="wcard" data-vcard data-work-card={p.slug}>
+              <div className="wcard-media">
+                <CardMedia id={`work-${p.slug}`} title={p.title} video={p.video} cover={p.cover} media={p.media} panel={{ eyebrow: p.sector || undefined, text: p.location || p.title }} />
+                {p.caseStudy && <span className="wcard-flag">Case study</span>}
+              </div>
+              <div className="wcard-body">
+                <p className="eyebrow">{[p.location, p.year > 0 ? p.year : ""].filter(Boolean).join(" · ")}</p>
+                <h3><Link href={`/work/${p.slug}`} className="wcard-link">{p.title}</Link></h3>
+                {p.client && <p className="wcard-client">Client: {p.client}</p>}
+                <p className="wcard-sum">{p.summary}</p>
+                {techs.length > 0 && (
+                  <p className="wcard-tech">
+                    {techs.slice(0, 3).map((t) => <Link key={t.slug} href={`/technologies/${t.slug}`} className="chip">{t.name}</Link>)}
+                    {techs.length > 3 && <span className="wcard-more">+{techs.length - 3} more</span>}
+                  </p>
+                )}
+                <p className="wcard-go" aria-hidden="true">{p.caseStudy ? "Read case study →" : "View project →"}</p>
+              </div>
+            </li>
+          );
+        })}
       </ul>
       </PreviewProvider>
     </>

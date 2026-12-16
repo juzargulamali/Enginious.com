@@ -400,3 +400,46 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 #clients { padding-bottom: clamp(24px, 4vw, 56px); }
 #testimonials { padding-block: clamp(16px, 3vw, 40px) clamp(24px, 4vw, 56px); }
 #people { padding-top: clamp(40px, 6vw, 84px); }
+
+/* ---- Phase 4: map totals, reset, project thumbnails and technology connections ---- */
+.pm-reset[disabled] { opacity: 0.45; cursor: default; }
+.pm-totals { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 14px 0 0; color: var(--muted); font-size: 0.9rem; }
+.pm-totals b { color: #fff; font-family: var(--font-display), sans-serif; font-size: 1.25rem; margin-right: 6px; }
+.pm-related ul.pm-projects { border-top: 0; gap: 8px; }
+.pm-related .pm-projects li a { display: grid; grid-template-columns: minmax(0, 1fr); padding: 9px 12px !important; }
+.pm-related .pm-projects li a[data-pic] { grid-template-columns: 64px minmax(0, 1fr); }
+.pm-related .pm-projects li a { grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 12px; justify-content: stretch; }
+.pm-related .pm-projects li a:hover, .pm-related .pm-projects li a:focus-visible { border-color: var(--neon); }
+.pm-thumb { grid-row: 1 / 3; position: relative; width: 64px; height: 48px; border-radius: 8px; overflow: hidden; background: linear-gradient(135deg, #0c3a45, #05141b); display: block; }
+.pm-thumb .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pm-projects b { font-weight: 600; align-self: end; overflow-wrap: anywhere; }
+.pm-projects span { align-self: start; font-size: 0.8rem; }
+.pm-techs ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; border: 0; }
+.pm-techs .chip { font-size: 0.78rem; min-height: 32px; }
+.pm-li .pm-n { margin-left: auto; font-style: normal; font-size: 0.72rem; min-width: 22px; text-align: center; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--neon); }
+.pm-mk:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+@media (max-width: 700px) {
+  /* On a phone the list is the main way in: it sits directly under the bar, the map becomes a compact locator. */
+  .pm-bar .pm-chips { overflow-x: auto; flex-wrap: nowrap; max-width: 100%; padding-bottom: 2px; }
+  .pm-li { min-height: 44px; }
+}
+
+/* ---- Phase 4: selected work is photography-led when a project has a public picture; widths vary so the row reads as an edit, not a grid ---- */
+.pr[data-pic] { background: #04121a; }
+.pr[data-pic][data-v="1"] { flex-basis: clamp(300px, 40vw, 520px); aspect-ratio: auto; }
+.pr[data-pic][data-v="2"] { flex-basis: clamp(250px, 24vw, 320px); }
+.pr .pr-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s ease; }
+.pr[data-pic] { isolation: isolate; background-image: none; }
+.pr[data-pic] .pr-photo { z-index: -2; }
+.pr .pr-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(2, 7, 11, 0.1) 0%, rgba(2, 7, 11, 0.15) 40%, rgba(2, 7, 11, 0.92) 100%); pointer-events: none; }
+.pr[data-media="failed"] .pr-shade { display: none; }
+.pr[data-pic]:hover .pr-photo { transform: scale(1.04); }
+.pr[data-media="failed"] .pr-photo { display: none; }
+.pr .pr-go { position: relative; margin-top: 10px; font-size: 0.82rem; color: var(--neon); opacity: 0; transform: translateY(4px); transition: opacity 0.25s, transform 0.25s; }
+.pr:hover .pr-go, .pr:focus-visible .pr-go { opacity: 1; transform: none; }
+@media (hover: none) { .pr .pr-go { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pr .pr-photo, .pr .pr-go { transition: none; } .pr[data-pic]:hover .pr-photo { transform: none; } }
+.pm-li { min-width: 0; }
+.pm-li b { min-width: 0; overflow-wrap: anywhere; }
+.pm-li .pm-n { flex: none; }
+.pm-thumb[data-media="failed"] { visibility: hidden; }

@@ -7,7 +7,7 @@ export function toClientContent(c: SiteContent): ClientContent {
   const regions = Object.fromEntries(Object.entries(c.regions).map(([k, r]) => [k, { key: r.key, name: r.name, role: r.role, email: r.email, phone: r.phone, city: r.city, href: r.href, cardTitle: r.cardTitle, cardSubtitle: r.cardSubtitle, cardImage: r.cardImage } satisfies LeanRegion])) as ClientContent["regions"];
   return {
     projects: c.projects.map((p) => ({ id: p.id, slug: p.slug, title: p.title, client: p.client, event: p.event, location: p.location, region: p.region, year: p.year, sector: p.sector, countries: p.countries, summary: p.summary, technologies: p.technologies, caseStudy: p.caseStudy, projectType: p.projectType, media: p.media, cover: p.cover, video: p.video, featured: p.featured })),
-    technologies: c.technologies.map((t) => ({ slug: t.slug, name: t.name, category: t.category, tags: t.tags, summary: t.summary, projects: t.projects, detailed: t.detailed, featured: t.featured, media: t.media, cover: t.cover, video: t.video, showcaseImage: t.showcaseImage, showcaseAnimation: t.showcaseAnimation, showcaseScale: t.showcaseScale, showcaseY: t.showcaseY })),
+    technologies: c.technologies.map((t) => ({ slug: t.slug, name: t.name, category: t.category, tags: t.tags, summary: t.summary, projects: t.projects, detailed: t.detailed, featured: t.featured, media: t.media, cover: t.cover, video: t.video, showcaseImage: t.showcaseImage, showcaseAnimation: t.showcaseAnimation, showcaseScale: t.showcaseScale, showcaseY: t.showcaseY, cardStyle: t.cardStyle })),
     techCategories: c.techCategories,
     techTags: c.techTags,
     industries: c.industries,

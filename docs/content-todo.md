@@ -159,3 +159,63 @@ The code is live on `main`. Nothing on the hosted CMS was edited, published or m
 - [x] Phase 3 migration applied and verified by the owner (owner-reported, 16 December 2026).
 - [ ] Before launch (owner with the developer): the four items in `docs/BACKLOG.md`, "Mandatory before launch".
 
+## Phase 4 (December): consolidated team content checklist (visual assets)
+One list for the whole team. The site works without any of these: a missing picture shows a labelled line drawing or a branded panel, never a stand-in. Enter assets as described in `docs/content-entry-guide.md` section 10. **Nothing on the hosted CMS was changed by the Phase 4 build.**
+
+**What the build session could and could not confirm.** The repository's starter content contains no technology or project photographs, so on a database that still serves starter content every row below is missing (confirmed locally). The hosted CMS could not be read from the build session, so what has already been uploaded there **needs owner verification**: open CMS > Content health > Media readiness, which lists exactly which published technologies and projects have no picture.
+
+### Asset specifications
+| Asset | CMS field | Dimensions | Aspect | Format | File size | Transparency | Responsibility |
+|---|---|---|---|---|---|---|---|
+| Technology photographs (in use) | Technology > Media > **Media** (first public one is the card and page picture) | 2400 px wide or more (1800 minimum) | 3:2 landscape | JPEG or WebP | up to about 4 MB each (the uploader states the current limit) | no | Marketing / photography; owner approves |
+| Technology card cover (optional override) | Technology > Video > **Card cover / Video poster** | 1800 px wide or more | 4:3 or 3:2 | JPEG or WebP | under 2 MB | no | Marketing |
+| Showroom cut-out | Technology > Showroom > **Showroom image (transparent background)** | about 1600 px on the long side, product filling the frame, standing on the bottom edge | free (portrait or square works best) | PNG or WebP with alpha | under 1.5 MB | **yes, required** | Design (cut-out from a real photograph or render of the real product) |
+| Technology video (optional) | Technology > Video > **Main video** | 1080p | 16:9 | YouTube link or direct MP4 (H.264) | direct files: keep previews under about 8 MB | no | Marketing; muted preview plays on cards, full player on the page |
+| Demonstration images (optional) | Technology > Interactive demonstration > **Demonstration images (optional)** | 1600 px wide | 16:9 | JPEG or WebP | under 1 MB | no | Design |
+| Project cover | Project > Video > **Card cover / Video poster** | 2400 px wide or more | 3:2 landscape; keep the subject out of the bottom third | JPEG or WebP | up to about 4 MB | no | Marketing; client approval where the client is shown |
+| Project gallery | Project > Gallery > **Photo gallery** (with captions) | 2400 px wide or more | any; landscape first | JPEG or WebP | up to about 4 MB each | no | Marketing; owner approves |
+| Project video (optional) | Project > Video > **Main video** | 1080p | 16:9 | YouTube link or direct MP4 | as above | no | Marketing |
+| Regional hero | Region > Page > **Hero photograph** | 1800 px wide or more | 3:2 landscape | JPEG or WebP | up to about 4 MB | no | Regional office lead |
+| Regional photographs | Region > Page > **Regional photographs** | 1800 px wide or more | 3:2 | JPEG or WebP | up to about 4 MB each | no | Regional office lead |
+| Showreel poster | Site settings > Video > showreel poster | 1920 × 1080 | 16:9 | JPEG or WebP | under 500 kB | no | Marketing |
+
+### Technologies: needs owner verification on the hosted CMS (confirmed missing in the repository's starter content)
+Priority: P1 = starred showroom and demonstration technologies first; P2 = remaining catalogue; P3 = later. Tick when the asset is uploaded, public and assigned.
+| Technology | Priority | Photographs (Media, 2 or more) | Showroom cut-out | Video (optional) | Approved by owner |
+|---|---|---|---|---|---|
+| Tri-Helix | P1 | ☐ | ☐ | ☐ | ☐ |
+| Arc Shift | P2 | ☐ | ☐ | ☐ | ☐ |
+| Arc Revolve | P2 | ☐ | ☐ | ☐ | ☐ |
+| DNA XS | P2 | ☐ | ☐ | ☐ | ☐ |
+| TriAxis Display | P2 | ☐ | ☐ | ☐ | ☐ |
+| Sliding Screen | P1 | ☐ | ☐ | ☐ | ☐ |
+| Kinetic Wall & Ceiling | P1 | ☐ | ☐ | ☐ | ☐ |
+| Touch & Throw | P2 | ☐ | ☐ | ☐ | ☐ |
+| Circular Dial Interface | P2 | ☐ | ☐ | ☐ | ☐ |
+| Transparent OLED | P2 | ☐ | ☐ | ☐ | ☐ |
+| Interactive Wall | P2 | ☐ | ☐ | ☐ | ☐ |
+| Interactive Games | P3 | ☐ | ☐ | ☐ | ☐ |
+| Immersive Room & Tunnel | P1 | ☐ | ☐ | ☐ | ☐ |
+| HoloFan Display | P2 | ☐ | ☐ | ☐ | ☐ |
+| RFID Holotube | P3 | ☐ | ☐ | ☐ | ☐ |
+| AR / VR Experiences | P3 | ☐ | ☐ | ☐ | ☐ |
+| AI Photobooth | P2 | ☐ | ☐ | ☐ | ☐ |
+| AI Assistant | P3 | ☐ | ☐ | ☐ | ☐ |
+| AI Camera Tracking | P3 | ☐ | ☐ | ☐ | ☐ |
+| Robotic Arm Experiences | P1 | ☐ | ☐ | ☐ | ☐ |
+
+### Projects: needs owner verification on the hosted CMS
+For each published project (26 in the starter content): a cover, three or more gallery photographs with captions, and an optional video. Start with the projects starred as featured (they fill the homepage "Selected work" row) and those marked as case studies (they open on a full-width picture). Content health names the projects that have none.
+- [ ] Featured projects: cover + gallery (P1).
+- [ ] Case studies: cover + gallery + verified figures with a source (P1).
+- [ ] All other published projects: at least one photograph (P2).
+
+### Regional pages and homepage
+- [ ] Hero photograph for each of UAE, Saudi Arabia and Europe (P2; needs owner verification whether already supplied).
+- [ ] Showreel poster and file or YouTube id confirmed (needs owner verification).
+
+### Owner decisions
+- [ ] Review the three conceptual demonstrations (Tri-Helix, Sliding Screen, Kinetic Wall & Ceiling) on the preview and decide whether each stays switched on (Technology > Interactive demonstration > Hide the interactive demonstration).
+- [ ] Decide whether any other technology should show one of the existing demonstrations.
+- [ ] Confirm the homepage order (what we deliver, how we engineer, technologies, selected work, global presence, clients and testimonials, people, start a project).
+- [ ] Still open from Phase 3 and unchanged: the four items under "Mandatory before launch" in `docs/BACKLOG.md`, client permissions, industry mappings.

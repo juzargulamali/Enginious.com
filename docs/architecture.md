@@ -79,6 +79,17 @@ Link fields use the Phase 2 identity system (`ref_ids`); the database list `cms_
 
 Publishing rules live in `validateForPublish` (`schema.ts`), which every publishing path calls; database functions do not repeat them (see `docs/HANDOVER.md`, known limitations).
 
+## Phase 4: visual layer, demonstrations and media fallback rules
+No new dependency. Everything is CSS (transforms and opacity), inline SVG, pointer events and the Web Animations API. Evaluated and not installed: Motion and GSAP (the motion here is small state changes that CSS already does), Embla and Swiper (the existing showroom and reel already scroll natively), React Three Fiber / Three (no page needs real 3D; the demonstrations use CSS 3D on a handful of elements), MapLibre and D3-geo at run time (the map is a pre-built SVG; `d3-geo` stays a build-time tool), `react-zoom-pan-pinch` (the map has four fixed views). `yet-another-react-lightbox` stays the only gallery library.
+
+**One picture rule for a technology** (`lib/demos.ts` `techVisual`, rendered by `components/TechPicture.tsx`): Card cover → first public Media photograph → Showroom cut-out (shown as a product on a stage) → the technology's own line drawing, tagged "Illustration". The CMS field *Card picture presentation* can force photograph or product framing. A drawing is never presented as the real product, and a picture that fails to load falls back to the drawing. Projects: Card cover → first public photograph → video thumbnail → branded panel (unchanged, `lib/listing.ts` `coverFor`); the case-study opening uses the cover or first gallery photograph and is a plain title without one.
+
+**Demonstrations** (`lib/demos.ts`, `components/demos/`): `DEMOS` is the registry (key, CMS label, the technology slugs it shows on automatically, hint text). `demoFor(technology)` decides: *Hide the interactive demonstration* wins; a chosen *Interactive demonstration* type wins next (an unknown key shows nothing); otherwise the automatic match by slug. `DemoFrame` loads the component only when the frame approaches the viewport, tells it when it is on screen (`active`) and whether reduced motion or data saving is on (`reduced`), offers Reset, and prints that the demonstration is conceptual and not to scale. Demonstrations use `touch-action: pan-y`, so a vertical swipe still scrolls the page. They state no dimensions, ranges or capabilities.
+
+**Adding a demonstration:** (1) add an entry to `DEMOS` in `lib/demos.ts`; (2) add `components/demos/<Name>.tsx` taking `DemoProps` (`images`, `reduced`, `active`): transform/opacity only, keyboard operable, a static state when `reduced`, nothing running when `active` is false; (3) register its loader in `LOADERS` in `DemoFrame.tsx`; (4) add styles to `demos.css`; (5) extend `lib/demos.test.ts` and `scripts/test/phase4-e2e.cjs`. The CMS selector, the technology page and the tests read the registry, so nothing else changes.
+
+**Visual brief:** still `BriefProvider` (local storage, twelve technologies) and the server validation from Phase 3. `lib/briefRef.ts` keeps the reference project's identity for the session so the header panel and the Contact form show the same thing; removing it in either place removes it in both.
+
 ## Integration boundary with Enginious OS (documented only; nothing is built)
 The website stays the publishing system; Marketing & Growth (campaigns, leads pipeline, attribution reporting, social scheduling, competitor monitoring, ROI) lives in Enginious OS. Neither system reads the other's database.
 

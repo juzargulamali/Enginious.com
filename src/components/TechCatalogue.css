@@ -49,3 +49,44 @@
   .tc-on { min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .tc-tag, .tc-on, .tc-more { transition: none; } }
+
+/* ---- Phase 4: visual cards */
+.tc-intro { margin-top: 10px; max-width: 62ch; }
+.tc .tech-grid.tc-grid { --min: 290px; gap: clamp(14px, 1.8vw, 22px); }
+.tcard { position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: 16px; overflow: hidden; background: linear-gradient(180deg, rgba(7, 27, 37, 0.9), rgba(2, 7, 11, 0.9)); border: 1px solid var(--line); transition: border-color 0.25s, transform 0.25s; }
+.tcard:hover, .tcard:focus-within { border-color: var(--line-strong); }
+@media (hover: hover) and (pointer: fine) { .tcard:hover { transform: translateY(-3px); } }
+.tcard-media { position: relative; aspect-ratio: 4 / 3; }
+.tcard-media .vc { aspect-ratio: auto; height: 100%; border-radius: 0; }
+.tcard-media .vc-poster::after { display: none; }
+.tcard-media .tpic-art svg { transition: transform 0.4s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.tcard-media .tpic-img { transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1); }
+@media (hover: hover) and (pointer: fine) { .tcard:hover .tpic[data-style="photo"] .tpic-img { transform: scale(1.04); } .tcard:hover .tpic-art svg, .tcard:hover .tpic[data-style="product"] .tpic-img { transform: translateY(-4px); } }
+.tcard-body { display: flex; flex-direction: column; flex: 1 1 auto; padding: 16px 18px 16px; min-width: 0; }
+.tcard-body h3 { margin-top: 6px; font-size: 1.2rem; line-height: 1.2; overflow-wrap: anywhere; }
+.tcard-link { color: #fff; }
+.tcard:hover .tcard-link { color: var(--brand); }
+/* the whole card opens the technology; the buttons sit above that link */
+.tcard-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.tcard-link:focus-visible { outline: none; }
+.tcard:has(.tcard-link:focus-visible) { outline: 2px solid var(--brand); outline-offset: 3px; }
+.tcard-sum { margin-top: 8px; color: var(--muted); font-size: 0.92rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tcard-foot { margin-top: auto; padding-top: 14px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.tcard-brief, .tcard .vc-btn { position: relative; z-index: 3; }
+.tcard .vc-btn { position: absolute; }
+.tcard-brief { min-height: 40px; }
+.tcard-brief[disabled] { opacity: 0.55; cursor: not-allowed; }
+.tcard-go { color: var(--brand); font-size: 0.88rem; white-space: nowrap; }
+.tc-backdrop, .tc-sheet-title, .tc-sheet-foot { display: none; }
+@media (max-width: 700px) {
+  /* phones: the filters are a bottom sheet over the list, closed by its button, the backdrop or Escape */
+  .tc-backdrop { display: block; position: fixed; inset: 0; z-index: 70; border: 0; background: rgba(2, 7, 11, 0.7); }
+  .tc-filters[data-open="true"] { position: fixed; left: 0; right: 0; bottom: 0; z-index: 71; margin: 0; max-height: 78vh; overflow: auto; overscroll-behavior: contain; border-radius: 18px 18px 0 0; border: 1px solid var(--line-strong); border-bottom: 0; background: #04121b; padding: 18px 16px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.6); }
+  .tc-sheet-title { display: block; font-family: var(--font-display), sans-serif; font-weight: 600; color: #fff; font-size: 1.05rem; }
+  .tc-sheet-foot { display: flex; gap: 10px; position: sticky; bottom: 0; padding-top: 12px; background: linear-gradient(180deg, transparent, #04121b 30%); }
+  .tc-sheet-foot .btn { flex: 1 1 auto; justify-content: center; min-height: 48px; }
+  .tc .tech-grid.tc-grid { grid-template-columns: 1fr; }
+  .tcard-media { aspect-ratio: 16 / 10; }
+}
+@media (min-width: 701px) and (max-width: 1000px) { .tc .tech-grid.tc-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .tcard, .tcard-media .tpic-img, .tcard-media .tpic-art svg { transition: none; } .tcard:hover { transform: none; } }

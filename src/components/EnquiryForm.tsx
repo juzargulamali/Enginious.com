@@ -9,6 +9,8 @@ import { useBrief } from "./BriefProvider";
 import { useContent } from "./ContentProvider";
 import { Photo } from "./Photo";
 import { MAX_ENQUIRY_TECH, resolveReference } from "@/lib/enquiry";
+import { clearRef, readRefRaw, subscribeRef, writeRef } from "@/lib/briefRef";
+import { TechPicture } from "./TechPicture";
 
 type Errors = Record<string, string>;
 type State = { s: "idle" } | { s: "sending" } | { s: "error"; message: string } | { s: "done"; reference: string; attach?: { stored: number; failed: string[] } };
@@ -112,7 +114,12 @@ export function EnquiryForm() {
     const url = new URL(window.location.href);
     url.searchParams.delete("project"); url.searchParams.delete("pid");
     window.history.replaceState(null, "", url);
+    clearRef();
   };
+  // The header's visual brief shows the same reference project: remember it while it is valid, and follow a removal made there.
+  const refSlug = refProject?.slug, refId = refProject?.id;
+  useEffect(() => { if (refSlug) writeRef({ slug: refSlug, id: refId }); }, [refSlug, refId]);
+  useEffect(() => subscribeRef(() => { if (!readRefRaw() && new URL(window.location.href).searchParams.has("project")) removeReference(); }), []);
   // Where the reference project was delivered, offered as a choice when the visitor has not chosen an office and the project sits in
   // exactly one region. A project in several countries, or an international one, suggests nothing.
   const refRegion = refProject && isRegion(refProject.region) && (refProject.countries?.length ?? 0) <= 1 ? refProject.region : null;
@@ -206,7 +213,7 @@ export function EnquiryForm() {
         <div className="ct-tgroup" data-tech-own>
           {refProject && <p className="ct-tlabel">Your selection ({brief.items.length})</p>}
           <ul className="ct-tlist">
-            {brief.items.map((s) => <li key={s}><button type="button" className="chip" data-ref-tech={s} data-selected="1" data-ref-tech-remove aria-label={`Remove ${name(s)} from your selection`} onClick={() => removeOwn(s)}>{name(s)}{projectTech.includes(s) && <small>also in this project</small>} ✕</button></li>)}
+            {brief.items.map((s) => <li key={s}><button type="button" className="chip" data-ref-tech={s} data-selected="1" data-ref-tech-remove aria-label={`Remove ${name(s)} from your selection`} onClick={() => removeOwn(s)}>{techBySlug(s) && <span className="ct-thumb" aria-hidden="true"><TechPicture tech={techBySlug(s)!} sizes="56px" tag={false} /></span>}{name(s)}{projectTech.includes(s) && <small>also in this project</small>} ✕</button></li>)}
           </ul>
         </div>
       )}

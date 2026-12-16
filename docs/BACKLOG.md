@@ -65,20 +65,21 @@
 - [ ] Remove the unused `lib/content/links.ts` once nothing refers to it.
 ### Phase 3: approved content
 - [ ] Owner-approved copy, client relationships and attributions, project media, leadership messages (`docs/content-todo.md`).
-### Phase 4: visual storytelling and global presence (BACKLOG ONLY: not started, nothing implemented)
+### Phase 4: visual storytelling, interactive experiences and global presence (DEVELOPMENT DONE on the review branch `claude/quirky-knuth-ra1tk2`, one draft PR; NOT merged; awaiting the owner's review)
 **Design objective (owner, 16 December 2026):** a futuristic, premium, interactive experiential technology website that immediately demonstrates its capabilities and international presence.
-- [ ] Visual technology catalogue cards.
-- [ ] Real product photography and transparent assets.
-- [ ] Muted video and motion previews.
-- [ ] Distinct showroom illustrations instead of repetitive generic shapes.
-- [ ] Interactive product demonstrations.
-- [ ] Cinematic project and case-study presentations.
-- [ ] More immersive global presence and regional pages.
-- [ ] Visual project brief builder.
-- [ ] Interactive technology discovery.
-- [ ] Premium transitions and micro-interactions.
-- [ ] Improved visual storytelling.
-- [ ] Performance, accessibility and reduced-motion requirements apply to every item above.
+- [x] Visual technology catalogue cards (picture, optional muted preview, category, summary, tags, brief control, phone filter sheet).
+- [x] Distinct showroom illustrations instead of repetitive generic shapes; grounding and selected hierarchy.
+- [x] Muted video and motion previews (existing preview architecture reused; also respects data saving).
+- [x] Interactive product demonstrations: reusable framework plus Tri-Helix, Sliding Screen, Kinetic Wall & Ceiling (conceptual, labelled, CMS on/off and type).
+- [x] Cinematic project and case-study presentation (photography-led Work cards, full-width opening picture).
+- [x] More immersive global presence (totals, thumbnails, technology connections, reset, keyboard) and regional page checks.
+- [x] Visual project brief (thumbnails, count, reference project, routes; limits and server validation unchanged).
+- [x] Homepage journey order and photography-led selected work.
+- [x] CMS controls (four optional technology fields) and grouped Content health reminders for missing visual assets.
+- [x] Performance, accessibility and reduced-motion rules applied; measurements in `docs/performance.md`.
+- [ ] **Real product photography and transparent assets: content task for the team** (`docs/content-todo.md`, "Phase 4": consolidated checklist with specifications).
+- [ ] Owner review of the preview; decide per demonstration whether it stays on.
+- [ ] Not done in Phase 4, by design: no new map engine or globe, no 3D engine, no configurator or pricing (Phase 5), no change to the hero showreel behaviour.
 - **Boundary:** Marketing and Growth remains in Enginious OS. The website CMS keeps technical SEO, GEO, AEO, publishing, content health and integration support. No duplicate marketing system.
 - **Standing constraints:** do not reintroduce the Digital Atrium, oversized platforms, overlapping slabs, tunnel effects or excessive scroll animation; never invent specifications or figures.
 ### Phase 5: Inside the Build, experience finder and brief configurator

@@ -1,0 +1,27 @@
+// The reference project of the current enquiry journey ("Start a similar project"), remembered for the browser session so the visual brief
+// in the header can show it and lead back to Contact with it. Identity only (address and record id): the title is always read from published
+// content. Contact writes it when it opens with a valid reference and clears it when the visitor removes the reference.
+const KEY = "enginious.enquiry.ref";
+const EVENT = "enginious:brief-ref";
+export interface BriefRef { slug: string; id?: string }
+
+let memory = "";
+const raw = (): string => { try { return sessionStorage.getItem(KEY) ?? memory; } catch { return memory; } };
+export const readRefRaw = raw;
+export function parseRef(value: string): BriefRef | null {
+  try {
+    const v = JSON.parse(value) as { slug?: unknown; id?: unknown };
+    return typeof v?.slug === "string" && v.slug ? { slug: v.slug, ...(typeof v.id === "string" && v.id ? { id: v.id } : {}) } : null;
+  } catch { return null; }
+}
+function write(value: string) {
+  if (value === raw()) return;
+  memory = value;
+  try { if (value) sessionStorage.setItem(KEY, value); else sessionStorage.removeItem(KEY); } catch { /* remembered for this page only */ }
+  window.dispatchEvent(new Event(EVENT));
+}
+export const writeRef = (r: BriefRef) => write(JSON.stringify(r.id ? { slug: r.slug, id: r.id } : { slug: r.slug }));
+export const clearRef = () => write("");
+export const subscribeRef = (cb: () => void) => { window.addEventListener(EVENT, cb); return () => window.removeEventListener(EVENT, cb); };
+/** The Contact address that carries a reference project. */
+export const refHref = (r: BriefRef | null, hash = "") => (r ? `/contact?project=${encodeURIComponent(r.slug)}${r.id ? `&pid=${encodeURIComponent(r.id)}` : ""}${hash}` : `/contact${hash}`);

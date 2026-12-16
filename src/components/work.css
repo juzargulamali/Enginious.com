@@ -76,3 +76,53 @@
 .pj-sections h3 { overflow-wrap: anywhere; }
 .pj-title { overflow-wrap: anywhere; hyphens: auto; }
 .pj-cta .btn { max-width: 100%; }
+
+/* ---- Phase 4: photography-led project cards */
+.wk-grid { --min: 320px; gap: clamp(16px, 2vw, 26px); }
+.wcard { position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: 18px; overflow: hidden; background: #040e15; border: 1px solid var(--line); transition: border-color 0.25s, transform 0.25s; }
+.wcard:hover, .wcard:focus-within { border-color: var(--line-strong); }
+@media (hover: hover) and (pointer: fine) { .wcard:hover { transform: translateY(-3px); } .wcard:hover .vc-img { transform: scale(1.04); } }
+.wcard-media { position: relative; aspect-ratio: 3 / 2; }
+.wcard-media .vc { aspect-ratio: auto; height: 100%; border-radius: 0; }
+.wcard-media .vc-img { transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.wcard-flag { position: absolute; right: 12px; bottom: 12px; z-index: 2; padding: 4px 10px; border-radius: 999px; background: rgba(2, 7, 11, 0.72); border: 1px solid var(--line-strong); color: #fff; font-family: var(--font-code), ui-monospace, monospace; font-size: 0.64rem; letter-spacing: 0.14em; text-transform: uppercase; pointer-events: none; }
+.wcard-body { display: flex; flex-direction: column; flex: 1 1 auto; padding: 18px 20px 18px; min-width: 0; }
+.wcard-body h3 { margin-top: 6px; font-size: clamp(1.2rem, 1.6vw, 1.45rem); line-height: 1.18; overflow-wrap: anywhere; }
+.wcard-link { color: #fff; }
+.wcard:hover .wcard-link { color: var(--brand); }
+.wcard-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.wcard-link:focus-visible { outline: none; }
+.wcard:has(.wcard-link:focus-visible) { outline: 2px solid var(--brand); outline-offset: 3px; }
+.wcard-client { margin-top: 4px; color: var(--muted); font-size: 0.85rem; }
+.wcard-sum { margin-top: 10px; color: #b9cdd2; font-size: 0.94rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.wcard-tech { margin-top: 12px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.wcard-tech .chip { position: relative; z-index: 3; min-height: 30px; padding: 0 0.65rem; font-size: 0.76rem; }
+.wcard-more { color: var(--muted); font-size: 0.78rem; }
+.wcard .vc-btn { z-index: 3; }
+.wcard-go { margin-top: auto; padding-top: 14px; color: var(--brand); font-size: 0.9rem; }
+/* the unfiltered page opens with one wide lead project */
+@media (min-width: 1000px) {
+  .wk-grid { grid-template-columns: repeat(3, 1fr); }
+  .wk-grid[data-lead] .wcard:first-child { grid-column: span 2; grid-row: span 2; }
+  .wk-grid[data-lead] .wcard:first-child .wcard-media { aspect-ratio: auto; flex: 1 1 auto; min-height: 320px; }
+  .wk-grid[data-lead] .wcard:first-child .wcard-body { flex: none; }
+  .wk-grid[data-lead] .wcard:first-child h3 { font-size: clamp(1.6rem, 2.4vw, 2.1rem); }
+}
+@media (pointer: coarse) { .wcard-tech .chip { min-height: 36px; } }
+@media (prefers-reduced-motion: reduce) { .wcard, .wcard-media .vc-img { transition: none; } .wcard:hover { transform: none; } }
+
+/* ---- Phase 4: cinematic case-study opening. The picture runs edge to edge behind the title; without a picture the same block is a lit stage. */
+.pj-open { position: relative; margin: 18px calc(50% - 50vw) 0; min-height: clamp(380px, 62vh, 680px); display: grid; align-items: end; overflow: hidden; isolation: isolate; background: radial-gradient(70% 90% at 80% 0%, rgba(39, 205, 216, 0.22), transparent 62%), linear-gradient(180deg, #06202a, #02070b); }
+.pj-open[data-project-open="plain"] { min-height: clamp(280px, 42vh, 460px); border-block: 1px solid var(--line); }
+.pj-open-bg { position: absolute; inset: 0; z-index: -1; }
+.pj-open-bg .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pj-open-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(2, 7, 11, 0.25) 0%, rgba(2, 7, 11, 0.2) 35%, rgba(2, 7, 11, 0.9) 100%), linear-gradient(90deg, rgba(2, 7, 11, 0.55), transparent 65%); }
+.pj-open-bg[data-media="failed"]::after { display: none; }
+.pj-open-text { width: 100%; max-width: var(--maxw); margin-inline: auto; padding: clamp(28px, 5vw, 64px) var(--gutter); }
+.pj-open .pj-title { margin-top: 12px; max-width: 18ch; font-size: clamp(2.2rem, 6vw, 4.6rem); line-height: 1.02; text-wrap: balance; }
+.pj-open .lede { margin-top: 16px; max-width: 60ch; color: #e4f3f5; }
+.pj-facts { margin-top: 0; border-top: 0; padding-block: 26px; }
+.pj-sections .lede { max-width: 68ch; }
+.pj-sections section > h2 { position: relative; padding-top: 18px; }
+.pj-sections section > h2::before { content: ""; position: absolute; left: 0; top: 0; width: 44px; height: 2px; background: var(--brand); }
+@media (max-width: 700px) { .pj-open { min-height: clamp(360px, 70vh, 520px); } }

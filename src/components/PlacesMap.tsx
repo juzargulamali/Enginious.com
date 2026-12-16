@@ -9,6 +9,7 @@ import { matchLevel, norm } from "@/content/mapMatch";
 import { layerOf, selectionFor, viewFor, type Layers, type ViewKey } from "@/content/mapView";
 import { useContent } from "./ContentProvider";
 import { Trace } from "@/components/neon/Trace";
+import { Photo } from "./Photo";
 
 const VIEWS: { key: ViewKey; label: string }[] = [
   { key: "world", label: "World" },
@@ -31,7 +32,7 @@ const P = (id: string): [number, number] => {
  * Intro: offices appear first, then project locations, once, when the map scrolls into view; then it is all user control.
  */
 export function PlacesMap() {
-  const { projectBySlug, projects, mapPlaces } = useContent();
+  const { projectBySlug, projects, mapPlaces, techBySlug, imageById } = useContent();
   // Built-in places plus the ones added in Site settings. Each place lists the recorded projects and every published project whose Location mentions it,
   // so projects added in the CMS appear on the map without a code change.
   const { places, pos } = useMemo(() => {
@@ -58,6 +59,12 @@ export function PlacesMap() {
   const reduced = useReducedMotion();
   const [introStage, setStage] = useState<0 | 1 | 2>(0); // 0 nothing yet, 1 offices, 2 offices + projects
   const stage = reduced ? 2 : introStage;
+  // Totals come from the published records: a project that matches several pins (its city and its country) is counted once.
+  const totals = useMemo(() => {
+    const slugs = new Set<string>();
+    for (const p of places) for (const e of p.evidence) slugs.add(e.slug);
+    return { projects: slugs.size, locations: places.filter((p) => p.evidence.length).length, offices: places.filter((p) => p.office).length };
+  }, [places]);
 
   useEffect(() => {
     const el = root.current?.querySelector(".pm-frame");
@@ -90,6 +97,21 @@ export function PlacesMap() {
   // Zoom, markers, details and the pressed list item always describe the same place. Changing the view or a layer keeps the selection
   // only while its marker is still drawn; picking a place (marker or list) brings its marker into view and switches its layer on.
   const show = (nextView: ViewKey, nextLayers: Layers) => { setView(nextView); setLayers(nextLayers); setSel(selectionFor(sel, places, pos, MAP.views[nextView], nextLayers)); };
+  const atStart = view === "world" && sel === "dubai" && layers.offices && layers.projects;
+  const reset = () => { setView("world"); setLayers({ offices: true, projects: true }); setSel("dubai"); };
+  // Arrow keys move between the markers that are drawn, west to east; Escape returns to the opening view.
+  const onKeys = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") { reset(); return; }
+    const dir = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    const from = (e.target as HTMLElement).closest<HTMLElement>(".pm-mk");
+    if (!dir || !from) return;
+    const marks = [...e.currentTarget.querySelectorAll<HTMLElement>(".pm-mk")].filter((m) => m.offsetParent !== null && getComputedStyle(m).visibility !== "hidden").sort((a, b) => parseFloat(a.style.left) - parseFloat(b.style.left));
+    const next = marks[(marks.indexOf(from) + dir + marks.length) % marks.length];
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
+    next.click();
+  };
   const pick = (id: string) => {
     const p = places.find((x) => x.id === id);
     if (!p) return;
@@ -108,10 +130,16 @@ export function PlacesMap() {
           <button type="button" className="chip" aria-pressed={layers.offices} onClick={() => show(view, { ...layers, offices: !layers.offices })}><i className="key-o" aria-hidden="true" /> Offices</button>
           <button type="button" className="chip" aria-pressed={layers.projects} onClick={() => show(view, { ...layers, projects: !layers.projects })}><i className="key-p" aria-hidden="true" /> Project locations</button>
         </div>
+        <button type="button" className="chip pm-reset" data-map-reset disabled={atStart} onClick={reset}>Reset view</button>
       </div>
+      <p className="pm-totals" data-map-totals>
+        <span><b>{totals.offices}</b> offices</span>
+        {totals.projects > 0 && <span><b data-map-projects>{totals.projects}</b> delivered {totals.projects === 1 ? "project" : "projects"} shown</span>}
+        {totals.locations > 0 && <span><b>{totals.locations}</b> project {totals.locations === 1 ? "location" : "locations"}</span>}
+      </p>
 
       <div className="pm-grid">
-        <div className="pm-frame">
+        <div className="pm-frame" onKeyDown={onKeys}>
           <div className="pm-stage" style={{ aspectRatio: `${W} / ${H}`, transform: `translate(${tx}%, ${ty}%) scale(${k})`, ["--k" as string]: k }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="pm-land" src="/art/map-land.svg" alt="" width={W} height={H} decoding="async" loading="lazy" />
@@ -153,16 +181,36 @@ export function PlacesMap() {
           {place.office && (
             <Link href={`/contact?region=${place.office.region}`} className="btn btn-primary">Start a project with this team →</Link>
           )}
-          {place.project && (
+          {place.project && place.evidence.length > 0 && (
             <div className="pm-related">
               <p className="eyebrow">Delivered projects</p>
-              {place.evidence.length ? (
-                <ul>
-                  {place.evidence.map(({ slug, level }) => { const p = projectBySlug(slug); return p ? <li key={slug}><Link href={`/work/${p.slug}`}>{p.title}<span>{level === "country" ? `${place.country} · country level · ` : ""}{p.year}</span></Link></li> : null; })}
+              {(
+                <ul className="pm-projects">
+                  {place.evidence.map(({ slug, level }) => {
+                    const p = projectBySlug(slug);
+                    if (!p) return null;
+                    const pic = [p.cover, ...(p.media ?? [])].find((id) => id && imageById(id));
+                    return (
+                      <li key={slug} data-map-project>
+                        <Link href={`/work/${p.slug}`} data-pic={pic ? "" : undefined}>
+                          {pic && <i className="pm-thumb" data-media="pending" aria-hidden="true"><Photo id={pic} sizes="72px" label={false} /></i>}
+                          <b>{p.title}</b>
+                          <span>{level === "country" ? `${place.country} · country level · ` : ""}{p.year}{p.caseStudy ? " · Case study" : ""}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
-              ) : (
-                <p className="muted">Project details are being added.</p>
               )}
+              {(() => {
+                const techs = [...new Set(place.evidence.flatMap((e) => projectBySlug(e.slug)?.technologies ?? []))].map((t) => techBySlug(t)).filter((t): t is NonNullable<typeof t> => !!t);
+                return techs.length ? (
+                  <div className="pm-techs" data-map-techs>
+                    <p className="eyebrow">Technologies used here</p>
+                    <ul>{techs.slice(0, 8).map((t) => <li key={t.slug}><Link className="chip" href={`/technologies/${t.slug}`}>{t.name}</Link></li>)}</ul>
+                  </div>
+                ) : null;
+              })()}
               {place.evidence.some((e) => e.level === "country") && <p className="muted pm-note">Projects marked country level took place elsewhere in {place.country}, not in {place.name} itself.</p>}
             </div>
           )}
@@ -183,7 +231,7 @@ export function PlacesMap() {
         </div>
         <div>
           <h4>Project locations</h4>
-          <ul className="pm-cols">{PROJECT_PLACES.map((p) => <li key={p.id}><button type="button" className="pm-li" aria-pressed={sel === p.id} onClick={() => pick(p.id)}><i className={p.precision === "country" ? "key-pc" : "key-p"} aria-hidden="true" /><b>{p.name}</b>{p.precision === "country" && <span>Country</span>}</button></li>)}</ul>
+          <ul className="pm-cols">{PROJECT_PLACES.map((p) => <li key={p.id}><button type="button" className="pm-li" aria-pressed={sel === p.id} onClick={() => pick(p.id)}><i className={p.precision === "country" ? "key-pc" : "key-p"} aria-hidden="true" /><b>{p.name}</b>{p.precision === "country" && <span>Country</span>}{p.evidence.length > 0 && <em className="pm-n" aria-label={`${p.evidence.length} ${p.evidence.length === 1 ? "project" : "projects"}`}>{p.evidence.length}</em>}</button></li>)}</ul>
         </div>
       </div>
     </div>
