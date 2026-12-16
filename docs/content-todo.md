@@ -112,3 +112,11 @@ Nothing on the hosted CMS was edited, repaired, published or migrated by the Pha
 - **Offices.** Wording now reads "Dubai, UAE — Global Headquarters", "Riyadh, Saudi Arabia — Saudi Arabia Branch", "Poznań, Poland — European Branch". Street addresses, local phone numbers and local delivery statements are still not supplied and are not shown. Region records in the CMS with their own card titles keep their CMS wording: check them.
 - **Crawler policy at launch.** Decide before indexing is enabled: AI search and answer engines (default: allowed) and AI model training (default: not allowed). Site settings.
 - **Not done on purpose.** Indexing, robots policy on the live site, the production domain, DNS, environment variables and paid services are unchanged.
+
+### Phase 2 final correction pass: decisions and actions
+- **Repair queue.** Review *Affecting visitors* first (the links in live technologies), then *Working copies only* (the draft clients). Accept, choose by hand or dismiss; then publish each corrected record yourself. Nothing was applied for you.
+- **Technology categories.** Decide a category for each working copy that has none (the list filter *No category*), including Basketball Batak. "Interactive Digital Games" is published but holds no published technology, so it is hidden on the site: either move technologies into it (for example Interactive Games, if that is intended) or leave it.
+- **Media marked real, possibly stock.** Check each note in Media; change the status only if it is stock.
+- **Video dates.** Enter "Video date" on records whose video should carry structured data. Not entered for you.
+- **Regional short answers.** Supply approved wording; they now show on the regional pages.
+- **Crawler policy.** Confirm the two switches and open the vendor pages (table in `docs/cms-setup.md`) before indexing is enabled.

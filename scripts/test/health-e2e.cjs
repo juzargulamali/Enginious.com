@@ -238,6 +238,33 @@ const shot = async (p, name, full = false) => { if (SHOTS) await p.screenshot({ 
   await p.goto(BASE + "/admin/health?q=removed", { waitUntil: "load" });
   ok("Content Health reports those technologies as 'scheduled for removal'", (await p.locator('[data-health-board] li[data-code="category.scheduled_removal"]').count()) >= 1 || (await p.goto(BASE + "/admin/health", { waitUntil: "load" }).then(() => p.fill('[data-health-board] input[type="search"]', "would remove")).then(() => sleep(250)).then(() => p.locator('[data-health-board] li[data-code="category.scheduled_removal"]').count())) >= 1);
 
+  // ----- 8b. final correction pass: category counts, health navigation, unsaved-edit recovery
+  await p.goto(BASE + "/admin/content/technology", { waitUntil: "load" });
+  ok("technologies list: per-category counts for live and working copies, with the public-visibility rule explained", (await p.locator("[data-cat-summary] tr[data-cat-row]").count()) >= 2 && (await p.locator("[data-cat-summary] a[data-cat-live]").count()) >= 1 && (await p.locator("[data-cat-explain]").count()) === 1);
+  await p.goto(BASE + "/admin/content/technology?f=category&v=", { waitUntil: "load" });
+  ok("technologies list: the 'no category' filter loads and offers reviewed bulk categorisation", (await p.locator("h1").count()) === 1 && (await p.locator('[data-cat-filter], [data-cat-bulk-hint], [data-cat-summary]').count()) >= 1 && !/__all/.test(p.url()));
+  await p.goto(BASE + "/admin/health", { waitUntil: "load" });
+  await p.fill('[data-health-board] input[type="search"]', "project.no_"); await sleep(400);
+  ok("content health: filters are kept in the address", /q=project\.no_/.test(decodeURIComponent(p.url())));
+  ok("content health: the totals explain 'affecting visitors' and the queues", (await p.locator("[data-health-totals-explain], [data-health-explain]").count()) >= 1);
+  { const link = p.locator("[data-health-board] li.hl-issue a[data-open-editor]").first(); const href = await link.getAttribute("href");
+    ok("content health: editor links carry a return address", /from=%2Fadmin%2Fhealth/.test(href || ""), href || "");
+    await p.goto(BASE + href, { waitUntil: "load" }); await p.waitForSelector("#ed-title");
+    const back = p.locator("[data-back-to-health]"); const bh = await back.getAttribute("href");
+    ok("editor: 'back to Content health' returns to the same filtered results", (await back.count()) === 1 && /q=project\.no_/.test(decodeURIComponent(bh || "")), bh || "");
+    // unsaved edits survive leaving the page: a local copy is offered on return
+    const before = await p.inputValue("#ed-title");
+    const acceptLeave = (d) => d.accept().catch(() => {}); p.on("dialog", acceptLeave);
+    await p.fill("#ed-title", before + " UNSAVED"); await sleep(1500);
+    await p.goto(BASE + "/admin", { waitUntil: "load" }); await p.goto(BASE + href, { waitUntil: "load" }); await p.waitForSelector("#ed-title");
+    ok("editor: unsaved edits are offered for recovery after leaving without saving", (await p.locator('[data-recovery="same-version"]').count()) === 1 && (await p.inputValue("#ed-title")) === before);
+    await p.locator("[data-recovery-restore]").click(); await sleep(300);
+    ok("...restoring brings them back as unsaved edits (nothing is saved or published)", (await p.inputValue("#ed-title")) === before + " UNSAVED" && sql(`select count(*) from content_items where title like '% UNSAVED'`) === "0");
+    await p.fill("#ed-title", before + " kept"); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1800);
+    await p.goto(BASE + href, { waitUntil: "load" }); await p.waitForSelector("#ed-title");
+    p.off("dialog", acceptLeave);
+    ok("...and the local copy is cleared once the record is saved", (await p.locator("[data-recovery]").count()) === 0); }
+
   // ----- 9. permissions and privacy
   const anon = await b.newContext(); const ap = await anon.newPage();
   const r = await ap.goto(BASE + "/admin/health", { waitUntil: "load" });
