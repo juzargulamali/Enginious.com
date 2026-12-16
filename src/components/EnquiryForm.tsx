@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Edge } from "@/components/neon/Edge";
 import { BUDGETS, PROJECT_TYPES, type RegionKey } from "@/content/site";
 import { useBrief } from "./BriefProvider";
 import { useContent } from "./ContentProvider";
 import { Photo } from "./Photo";
 import { MAX_ENQUIRY_TECH, resolveReference } from "@/lib/enquiry";
-import { clearRef, readRefRaw, subscribeRef, writeRef } from "@/lib/briefRef";
+import { clearRef, parseRef, readRefRaw, subscribeRef, writeRef } from "@/lib/briefRef";
+import { techCount } from "@/lib/briefScope";
+import { useEnquiryScope } from "./useEnquiryScope";
 import { TechPicture } from "./TechPicture";
 
 type Errors = Record<string, string>;
@@ -29,21 +31,6 @@ const SHARDS: Record<RegionKey, React.ReactNode> = {
   europe: <svg viewBox="0 0 100 120" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M10 110 L40 40 L70 110 Z" /><path d="M50 110 L74 24 L96 110 Z" opacity=".7" /><path d="M40 40 L74 24" opacity=".5" /></svg>,
 };
 
-// Technologies suggested by a reference project that the visitor removed. Kept for the browser session, per project, so a refresh or a
-// re-render never puts a removed suggestion back. (The visitor's own brief selections live in BriefProvider and are not touched.)
-const DISMISS_KEY = (slug: string) => `enginious.ref.dismissed.${slug}`;
-const dismissListeners = new Set<() => void>();
-const dismissMemory = new Map<string, string>();
-const readDismissed = (slug: string): string => {
-  try { return sessionStorage.getItem(DISMISS_KEY(slug)) ?? dismissMemory.get(slug) ?? "[]"; } catch { return dismissMemory.get(slug) ?? "[]"; }
-};
-const writeDismissed = (slug: string, list: string[]) => {
-  const v = JSON.stringify(list);
-  dismissMemory.set(slug, v);
-  try { sessionStorage.setItem(DISMISS_KEY(slug), v); } catch { /* storage unavailable: remembered for this page only */ }
-  dismissListeners.forEach((l) => l());
-};
-const subscribeDismissed = (cb: () => void) => { dismissListeners.add(cb); return () => { dismissListeners.delete(cb); }; };
 // The office the visitor chose explicitly (a card, the "Send to" list, or a link that named one). Kept for the browser session so a later
 // "Start a similar project" does not fall back to the default office. It is applied by writing ?region= into the address, which stays
 // the single record of the choice.
@@ -98,18 +85,10 @@ export function EnquiryForm() {
   // The visitor's own selection (the brief) is separate and is never changed by the reference project.
   const projectParam = params.get("project");
   const refProject = resolveReference(PROJECTS, projectAliases, projectParam, params.get("pid"));
-  const refKey = refProject ? refProject.id ?? refProject.slug : "";
-  const dismissedRaw = useSyncExternalStore(subscribeDismissed, () => (refKey ? readDismissed(refKey) : "[]"), () => "[]");
-  const dismissed: string[] = (() => { try { const v = JSON.parse(dismissedRaw); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })();
-  const projectTech = refProject ? [...new Set(refProject.technologies)].filter((s) => techBySlug(s)) : [];
-  const suggestions = projectTech.filter((s) => !brief.items.includes(s));
-  const chosenSuggestions = suggestions.filter((s) => !dismissed.includes(s));
-  const selectedTech = [...brief.items, ...chosenSuggestions];
-  const overLimit = Math.max(0, selectedTech.length - MAX_ENQUIRY_TECH);
-  const setDismissed = (list: string[]) => { if (refKey) writeDismissed(refKey, [...new Set(list)]); };
-  const toggleSuggested = (s: string) => setDismissed(dismissed.includes(s) ? dismissed.filter((x) => x !== s) : [...dismissed, s]);
-  // Removing one of the visitor's own technologies that the project also uses must not bring it back as a suggestion.
-  const removeOwn = (s: string) => { if (projectTech.includes(s)) setDismissed([...dismissed, s]); brief.remove(s); };
+  // The selection itself is the shared state behind the header brief and the catalogue (useEnquiryScope): what is listed here is exactly
+  // what the header counts and exactly what is submitted.
+  const sc = useEnquiryScope(refProject);
+  const { projectTech, suggestions, chosen: chosenSuggestions, selected: selectedTech, over: overLimit, dismissed, setDismissed, toggleSuggested, removeOwn } = sc;
   const removeReference = () => {
     const url = new URL(window.location.href);
     url.searchParams.delete("project"); url.searchParams.delete("pid");
@@ -120,6 +99,18 @@ export function EnquiryForm() {
   const refSlug = refProject?.slug, refId = refProject?.id;
   useEffect(() => { if (refSlug) writeRef({ slug: refSlug, id: refId }); }, [refSlug, refId]);
   useEffect(() => subscribeRef(() => { if (!readRefRaw() && new URL(window.location.href).searchParams.has("project")) removeReference(); }), []);
+  // Contact opened without a project in the address (the menu link, a typed address) while a reference project is still part of this
+  // enquiry: put it back into the address, so this page, the header brief and what is submitted agree. A removed or completed reference
+  // is cleared from the session first, so this never brings one back.
+  useEffect(() => {
+    if (projectParam || state.s === "done") return;
+    const stored = parseRef(readRefRaw());
+    if (!stored || !resolveReference(PROJECTS, projectAliases, stored.slug, stored.id ?? null)) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("project", stored.slug); if (stored.id) url.searchParams.set("pid", stored.id);
+    window.history.replaceState(null, "", url);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectParam]);
   // Where the reference project was delivered, offered as a choice when the visitor has not chosen an office and the project sits in
   // exactly one region. A project in several countries, or an international one, suggests nothing.
   const refRegion = refProject && isRegion(refProject.region) && (refProject.countries?.length ?? 0) <= 1 ? refProject.region : null;
@@ -160,7 +151,14 @@ export function EnquiryForm() {
         }
         setFiles([]);
         setState({ s: "done", reference: data.reference, attach });
-        brief.clear();
+        // The enquiry is stored: forget everything that belonged to it (own selection, reference project, what was left out) and take the
+        // project out of the address, so a refresh, the header brief or "Send another enquiry" cannot bring the completed enquiry back.
+        // The chosen office (?region=) is kept. A failed submission never reaches this point: everything stays as the visitor left it.
+        sc.forgetEnquiry();
+        const done = new URL(window.location.href);
+        for (const k of ["project", "pid", "tech"]) done.searchParams.delete(k);
+        done.hash = "";
+        window.history.replaceState(null, "", done);
         requestAnimationFrame(() => status.current?.focus());
         return;
       }
@@ -207,11 +205,17 @@ export function EnquiryForm() {
   const shownSuggestions = showAll ? suggestions : suggestions.slice(0, SUGGEST_FOLD);
   const exp = () => (
     <div className="ct-exp" data-tech-total={selectedTech.length}>
-      <p className="eyebrow">Selected experiences (optional){selectedTech.length > 0 ? ` · ${selectedTech.length}` : ""}</p>
+      <p className="eyebrow">Selected experiences (optional)</p>
+      {(selectedTech.length > 0 || refProject) && (
+        <p className="ct-total" role="status" data-enquiry-total>
+          <b>{selectedTech.length === 0 ? "No technologies" : techCount(selectedTech.length)}</b> will be sent with this enquiry
+          {refProject ? <> · {brief.items.length} personally selected · {chosenSuggestions.length} from {refProject.title}{selectedTech.length === 0 ? " · the reference project is still sent" : ""}</> : null}
+        </p>
+      )}
       {brief.items.length === 0 && suggestions.length === 0 && <p className="muted" style={{ marginTop: 8, fontSize: "0.92rem" }}>None yet. <Link href="/technologies" className="accent">Explore technologies →</Link></p>}
       {brief.items.length > 0 && (
         <div className="ct-tgroup" data-tech-own>
-          {refProject && <p className="ct-tlabel">Your selection ({brief.items.length})</p>}
+          {refProject && <p className="ct-tlabel">Personally selected ({brief.items.length})</p>}
           <ul className="ct-tlist">
             {brief.items.map((s) => <li key={s}><button type="button" className="chip" data-ref-tech={s} data-selected="1" data-ref-tech-remove aria-label={`Remove ${name(s)} from your selection`} onClick={() => removeOwn(s)}>{techBySlug(s) && <span className="ct-thumb" aria-hidden="true"><TechPicture tech={techBySlug(s)!} sizes="56px" tag={false} /></span>}{name(s)}{projectTech.includes(s) && <small>also in this project</small>} ✕</button></li>)}
           </ul>

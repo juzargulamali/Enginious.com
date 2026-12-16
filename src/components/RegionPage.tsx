@@ -147,6 +147,22 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
         <ul>{facts.map((f) => <li key={f.label}><span>{f.label}</span><b>{f.value}</b></li>)}</ul>
       </div>
 
+      {/* One company, three offices: where this page sits, and the way to the other two. Names and roles come from the CMS records. */}
+      <nav className="rg-net container" aria-label="Enginious offices" data-region-net>
+        <ol>
+          {(["uae", "ksa", "europe"] as RegionKey[]).map((k) => {
+            const o = content.regions[k];
+            return (
+              <li key={k} data-on={k === regionKey || undefined}>
+                {k === regionKey
+                  ? <span aria-current="page"><b>{o.cardTitle ?? DISPLAY[k]}</b><small>{o.role} · this page</small></span>
+                  : <Link href={PATH[k]}><b>{o.cardTitle ?? DISPLAY[k]}</b><small>{o.role} →</small></Link>}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
       <div className="scenes" style={{ position: "relative" }}>
         <Spine />
 

@@ -90,6 +90,14 @@ No new dependency. Everything is CSS (transforms and opacity), inline SVG, point
 
 **Visual brief:** still `BriefProvider` (local storage, twelve technologies) and the server validation from Phase 3. `lib/briefRef.ts` keeps the reference project's identity for the session so the header panel and the Contact form show the same thing; removing it in either place removes it in both.
 
+### Phase 4 correction pass: rules added
+- **Enquiry contents are computed once.** `enquiryScope(own, projectTechnologies, leftOut)` returns the personal selection, the project's remaining suggestions, the chosen ones and the deduplicated total; every surface renders from it. The server still validates and resolves the reference project and its technologies itself; nothing the browser sends about them is trusted (the sourcePath protections are unchanged).
+- **Browser storage for an enquiry in progress:** `localStorage` holds the personal selection; `sessionStorage` holds the reference project and the left-out list (keyed by the project's stable id). A successful send removes all three; the chosen office is separate and survives.
+- **Map.** Three kinds of place, never merged: an office; a delivery location with individually published projects; a delivery location known only from confirmed company material. A place with no published project links to the Work page rather than implying a project. Label sides and visibility are computed from the frame size; counters are computed from the places inside the visible view. Regional coastline layers are static SVG files loaded on first use; there is still no map engine.
+- **Pictures.** A technology picture is one of: photograph (fills the stage), product (transparent or product-style, shown whole on the stage), portrait (narrow file, shown whole and centred), or a drawing (own drawing, else by name keywords, else by category, else the brand mark), always labelled "Illustration".
+- **Modal surfaces** use `<dialog>.showModal()`.
+- **Layout stability.** Content that changes by itself (scroll-driven stages, rotating items) must occupy a constant box.
+
 ## Integration boundary with Enginious OS (documented only; nothing is built)
 The website stays the publishing system; Marketing & Growth (campaigns, leads pipeline, attribution reporting, social scheduling, competitor monitoring, ROI) lives in Enginious OS. Neither system reads the other's database.
 

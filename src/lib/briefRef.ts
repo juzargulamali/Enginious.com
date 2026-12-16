@@ -25,3 +25,26 @@ export const clearRef = () => write("");
 export const subscribeRef = (cb: () => void) => { window.addEventListener(EVENT, cb); return () => window.removeEventListener(EVENT, cb); };
 /** The Contact address that carries a reference project. */
 export const refHref = (r: BriefRef | null, hash = "") => (r ? `/contact?project=${encodeURIComponent(r.slug)}${r.id ? `&pid=${encodeURIComponent(r.id)}` : ""}${hash}` : `/contact${hash}`);
+
+// ---- Technologies suggested by a reference project that the visitor left out. Kept for the browser session, per project (record id, or the
+// address for an old link), so a refresh, the header brief, the catalogue and Contact all see the same choice and a removed suggestion is
+// never put back. (The visitor's own selection lives in BriefProvider.)
+const DISMISS_KEY = (key: string) => `enginious.ref.dismissed.${key}`;
+const dismissListeners = new Set<() => void>();
+const dismissMemory = new Map<string, string>();
+export const readDismissed = (key: string): string => {
+  try { return sessionStorage.getItem(DISMISS_KEY(key)) ?? dismissMemory.get(key) ?? "[]"; } catch { return dismissMemory.get(key) ?? "[]"; }
+};
+export const writeDismissed = (key: string, list: string[]) => {
+  const v = JSON.stringify([...new Set(list)]);
+  dismissMemory.set(key, v);
+  try { sessionStorage.setItem(DISMISS_KEY(key), v); } catch { /* storage unavailable: remembered for this page only */ }
+  dismissListeners.forEach((l) => l());
+};
+export const clearDismissed = (key: string) => {
+  dismissMemory.delete(key);
+  try { sessionStorage.removeItem(DISMISS_KEY(key)); } catch { /* nothing stored */ }
+  dismissListeners.forEach((l) => l());
+};
+export const subscribeDismissed = (cb: () => void) => { dismissListeners.add(cb); return () => { dismissListeners.delete(cb); }; };
+export const parseList = (raw: string): string[] => { try { const v = JSON.parse(raw); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } };

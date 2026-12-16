@@ -214,8 +214,16 @@ For each published project (26 in the starter content): a cover, three or more g
 - [ ] Hero photograph for each of UAE, Saudi Arabia and Europe (P2; needs owner verification whether already supplied).
 - [ ] Showreel poster and file or YouTube id confirmed (needs owner verification).
 
+### Added by the final correction pass (same checklist; nothing here was changed on the hosted CMS)
+- [ ] **Narrow portrait photographs** (seen on the hosted catalogue's first row): they are now shown whole and centred instead of cropped, but a landscape 3:2 photograph still fills a card best. Replace when a landscape picture exists (Technology > Media, first public picture).
+- [ ] **Technologies with no picture** now show a drawing chosen from the name and category. Check the catalogue once on the preview: if a drawing does not suit a technology, the fix is a real photograph or cut-out, not a different drawing.
+- [ ] **Transparent cut-outs:** PNG or WebP with real transparency, product filling most of the frame, at least 1600 px on the long side (Technology > Showroom > Showroom image). A cut-out on a white or black rectangle is treated as a photograph.
+- [ ] **Animated pictures** (animated WebP) play in cards as uploaded; keep them short and under the upload limit, or use the video preview fields instead.
+- [ ] **Map:** a city shows "published projects" only when individual project records exist for it. If a delivery location should show its work, publish those projects with the correct location and country; nothing is inferred.
+- [ ] **Regional pages:** the offices strip uses each region record's card title and role. Confirm the three roles read correctly (Global Headquarters; Saudi Arabia Branch; European Branch).
+
 ### Owner decisions
 - [ ] Review the three conceptual demonstrations (Tri-Helix, Sliding Screen, Kinetic Wall & Ceiling) on the preview and decide whether each stays switched on (Technology > Interactive demonstration > Hide the interactive demonstration).
 - [ ] Decide whether any other technology should show one of the existing demonstrations.
-- [ ] Confirm the homepage order (what we deliver, how we engineer, technologies, selected work, global presence, clients and testimonials, people, start a project).
+- [ ] Confirm the homepage order (what we deliver, how we engineer, technologies, selected work, global presence, clients and testimonials, people, start a project). The correction pass kept this order; decide whether "Selected work" should move up to follow the opening (one small change, not built).
 - [ ] Still open from Phase 3 and unchanged: the four items under "Mandatory before launch" in `docs/BACKLOG.md`, client permissions, industry mappings.

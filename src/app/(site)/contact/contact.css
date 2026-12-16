@@ -94,3 +94,6 @@
 .ct-dest .select { width: 100%; }
 .ct-dest-s { margin: 0; font-size: 0.85rem; }
 @media (max-width: 560px) { .ct-ref { flex-wrap: wrap; } .ct-ref-ph { width: 72px; } .ct-ref-x { margin-left: auto; } }
+/* What will be sent, stated once above the two groups (the same figures as the header brief). */
+.ct-total { margin: 8px 0 0; font-size: 0.92rem; color: #cfe3e7; overflow-wrap: anywhere; }
+.ct-total b { color: #fff; }

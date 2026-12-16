@@ -10,6 +10,10 @@
 .rg-media .photo, .rg-media .vp { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border: 0; border-radius: 0; }
 .rg-media .photo { object-fit: cover; opacity: 0; transition: opacity 0.6s; }
 .rg-media[data-media="loaded"] .photo { opacity: 1; }
+/* While the photograph loads the frame shows a quiet blueprint grid with a slow sheen, never an empty panel; it fades out under the picture. */
+.rg-media[data-media]::before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(125, 243, 250, 0.1) 50%, transparent 70%) 0 0 / 250% 100% no-repeat, repeating-linear-gradient(0deg, rgba(39, 205, 216, 0.07) 0 1px, transparent 1px 44px), repeating-linear-gradient(90deg, rgba(39, 205, 216, 0.07) 0 1px, transparent 1px 44px), radial-gradient(70% 90% at 50% 100%, rgba(39, 205, 216, 0.2), transparent 70%); animation: rg-sheen 2.2s linear infinite; transition: opacity 0.6s; }
+.rg-media[data-media="loaded"]::before { opacity: 0; animation: none; }
+@keyframes rg-sheen { from { background-position: 120% 0, 0 0, 0 0, 0 0; } to { background-position: -60% 0, 0 0, 0 0, 0 0; } }
 .rg-media[data-media="failed"] { display: none; }
 .rg-media .vp { aspect-ratio: auto; }
 .rg-media::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, rgba(1, 5, 10, 0.4), transparent 38%); }
@@ -61,7 +65,7 @@
   .rg-contact { grid-template-columns: 1fr; }
   .rg-glance li { border-left: 0; border-top: 1px solid var(--line); } .rg-glance li:first-child { border-top: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .rg-media .photo { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .rg-media[data-media]::before { animation: none; } .rg-media .photo { transition: none; } }
 
 /* regional scenes: tighter rhythm than the home page (more content per screen) */
 .scenes .scene { padding-block: clamp(36px, 5.5vw, 76px); }
@@ -79,3 +83,17 @@
 .rg-faqs details { border: 1px solid var(--line); border-radius: 12px; padding: 0 16px; }
 .rg-faqs summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
 .rg-faqs details > div { padding-bottom: 14px; color: #c4d7db; }
+
+/* The three offices as one line: the current page is lit, the other two are links. */
+.rg-net { margin-top: 18px; }
+.rg-net ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); position: relative; }
+.rg-net ol::before { content: ""; position: absolute; left: 7px; right: 33.33%; top: 7px; height: 1px; background: linear-gradient(90deg, rgba(39, 205, 216, 0.6), rgba(39, 205, 216, 0.18)); }
+.rg-net li { position: relative; padding: 24px 16px 0 0; min-width: 0; }
+.rg-net li::before { content: ""; position: absolute; left: 0; top: 0; width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--brand); background: #02070b; }
+.rg-net li[data-on]::before { background: var(--brand); box-shadow: 0 0 0 4px rgba(39, 205, 216, 0.18); }
+.rg-net a, .rg-net span[aria-current] { display: grid; gap: 2px; color: inherit; text-decoration: none; min-height: 44px; }
+.rg-net b { font-family: var(--font-display), sans-serif; color: #fff; font-size: 1rem; }
+.rg-net small { color: var(--muted); font-size: 0.8rem; }
+.rg-net a:hover b, .rg-net a:focus-visible b { color: var(--brand); }
+.rg-net li[data-on] small { color: var(--brand); }
+@media (max-width: 640px) { .rg-net ol { grid-template-columns: 1fr; gap: 4px; } .rg-net ol::before { left: 6px; right: auto; top: 7px; bottom: 30px; width: 1px; height: auto; background: rgba(39, 205, 216, 0.35); } .rg-net li { padding: 0 0 8px 26px; } }

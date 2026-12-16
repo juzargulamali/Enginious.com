@@ -5,7 +5,7 @@ import { demoDef } from "@/lib/demos";
 import "./demos.css";
 
 /** What every demonstration receives. `images` are approved CMS pictures (may be empty: each demonstration has built-in abstract graphics). */
-export interface DemoProps { images: string[]; reduced: boolean; active: boolean }
+export interface DemoProps { images: string[]; reduced: boolean; active: boolean; /** true once the visitor has operated the demonstration */ touched: boolean }
 
 // One loader per demonstration: the code of a demonstration is downloaded only when its frame comes near the screen.
 const LOADERS: Record<string, () => Promise<{ default: ComponentType<DemoProps> }>> = {
@@ -28,6 +28,7 @@ export function DemoFrame({ type, name, images = [] }: { type: string; name: str
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState(false);
   const [run, setRun] = useState(0);
+  const [touched, setTouched] = useState(false); // the on-stage cue is shown until the visitor first operates the demonstration
   const reduced = useSyncExternalStore(subscribe, () => window.matchMedia(mq).matches, () => false);
 
   useEffect(() => {
@@ -48,17 +49,19 @@ export function DemoFrame({ type, name, images = [] }: { type: string; name: str
   }, [type]);
 
   if (!def || !LOADERS[type]) return null;
+  const touch = () => { if (!touched) setTouched(true); };
   return (
-    <div ref={root} className="demo" data-demo={type} data-demo-state={Comp ? "ready" : failed ? "failed" : "waiting"} data-demo-reduced={reduced || undefined}>
+    <div ref={root} className="demo" data-demo={type} data-demo-state={Comp ? "ready" : failed ? "failed" : "waiting"} data-demo-reduced={reduced || undefined} data-demo-active={active || undefined}>
       <div className="demo-top">
-        <p className="eyebrow">Interactive demonstration</p>
-        <button type="button" className="demo-reset" data-demo-reset onClick={() => setRun((n) => n + 1)} disabled={!Comp}>Reset</button>
-      </div>
-      <div className="demo-stage">
-        {Comp ? <Comp key={run} images={images} reduced={reduced} active={active} />
-          : <p className="demo-wait muted">{failed ? `The ${name} demonstration could not be loaded. The rest of the page is unaffected.` : "Loading the demonstration…"}</p>}
+        <p className="eyebrow">Interactive demonstration <span className="demo-tag">Conceptual</span></p>
+        <button type="button" className="demo-reset" data-demo-reset onClick={() => { setRun((n) => n + 1); setTouched(false); }} disabled={!Comp}>Reset</button>
       </div>
       <p className="demo-hint" data-demo-hint>{def.hint}</p>
+      <div className="demo-stage" onPointerDownCapture={touch} onKeyDownCapture={touch}>
+        {Comp ? <Comp key={run} images={images} reduced={reduced} active={active} touched={touched} />
+          : <p className="demo-wait muted">{failed ? `The ${name} demonstration could not be loaded. The rest of the page is unaffected.` : "Loading the demonstration…"}</p>}
+        {Comp && !touched && <span className="demo-cue" data-demo-cue aria-hidden="true"><i />{def.cue}</span>}
+      </div>
       <p className="demo-note">Conceptual demonstration · not to scale · it illustrates the idea, not the exact product, movement range or content</p>
     </div>
   );

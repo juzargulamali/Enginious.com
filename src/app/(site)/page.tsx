@@ -68,7 +68,7 @@ export default async function Home() {
         <Spine />
 
         {/* ---- 1. what we deliver ---- */}
-        <section id="capabilities" className="scene home-sec" aria-labelledby="cap-h">
+        <section id="capabilities" className="scene home-sec home-band" aria-labelledby="cap-h">
           <div className="container">
             <SceneHead eyebrow="What we deliver" title="Everything an experience needs." id="cap-h">
               <p className="lede" style={{ marginTop: "1.1rem" }}>
@@ -160,7 +160,7 @@ export default async function Home() {
 
         {/* ---- 6. clients ---- */}
         {c.clients.length > 0 && (
-        <section id="clients" className="scene home-sec" aria-labelledby="cl-h">
+        <section id="clients" className="scene home-sec home-band" aria-labelledby="cl-h">
           <div className="container">
             <SceneHead eyebrow="Clients" title="Connected through experience." id="cl-h">
               {c.clients.some((x) => x.projects.length > 0) && <p className="lede" style={{ marginTop: "1.1rem" }}>Select a highlighted name to see the work we delivered together.</p>}

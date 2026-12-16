@@ -127,7 +127,7 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
   const faqs = faqsFor(c.faqs, "technologies", t.slug);
   const catLabel = (key: string) => c.techCategories.find((x) => x.key === key)?.label ?? "Technology";
   // The picture fields only (what TechPicture needs), so nothing else of a record is sent to the browser.
-  const pic = (x: typeof t) => ({ slug: x.slug, name: x.name, cover: x.cover, media: x.media, showcaseImage: x.showcaseImage, cardStyle: x.cardStyle });
+  const pic = (x: typeof t) => ({ slug: x.slug, name: x.name, category: x.category, cover: x.cover, media: x.media, showcaseImage: x.showcaseImage, cardStyle: x.cardStyle });
   const techCards = (list: typeof related) => (
     <ul className="tech-grid td-cards">
       {list.map((x) => (

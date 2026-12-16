@@ -1,28 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { clearRef, parseRef, readRefRaw, refHref, subscribeRef } from "@/lib/briefRef";
-import { resolveReference } from "@/lib/enquiry";
+import { useEffect, useRef, useState } from "react";
+import { clearRef, refHref } from "@/lib/briefRef";
+import { badgeText, scopeSentence, techCount } from "@/lib/briefScope";
 import { useContent } from "./ContentProvider";
-import { useBrief } from "./BriefProvider";
 import { TechPicture } from "./TechPicture";
+import { useEnquiryScope, useStoredReference } from "./useEnquiryScope";
+
+const PROJECT_FOLD = 6; // project technologies listed before "View all"
 
 /**
- * "Your project brief": the visitor's shortlist as a visual brief. Each technology is shown with its picture and category and can be
- * removed; the count against the limit is always stated; a reference project chosen with "Start a similar project" is summarised and
- * travels on to Contact. The list is stored in this browser and carried into the enquiry form, so nothing is lost on the way.
- * This is the same shortlist as before (BriefProvider), not a second selection system.
+ * "Your project brief": what the enquiry will contain, as a visual brief. It shows the same deduplicated list Contact submits
+ * (useEnquiryScope): the visitor's own technologies, the reference project chosen with "Start a similar project", and the technologies
+ * taken from that project. The badge is the number that will be sent; each group states its own count; anything can be removed here and
+ * the removal holds on Contact and in the catalogue. The selection is stored in this browser only.
  */
 export function BriefMenu() {
-  const { items, remove, clear, limit, full } = useBrief();
-  const { techBySlug, techCategories, projects, projectAliases } = useContent();
+  const { techBySlug, techCategories } = useContent();
+  const refProject = useStoredReference();
+  const sc = useEnquiryScope(refProject);
   const [open, setOpen] = useState(false);
+  const [allProject, setAllProject] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
-  const refRaw = useSyncExternalStore(subscribeRef, readRefRaw, () => "");
-  const stored = parseRef(refRaw);
-  const refProject = stored ? resolveReference(projects, projectAliases, stored.slug, stored.id ?? null) : undefined;
   const ref = refProject ? { slug: refProject.slug, id: refProject.id } : null;
 
   useEffect(() => {
@@ -35,56 +36,84 @@ export function BriefMenu() {
   }, [open]);
 
   const cat = (key: string) => techCategories.find((c) => c.key === key)?.label;
+  const name = (s: string) => techBySlug(s)?.name ?? s;
   const close = () => setOpen(false);
-  const empty = items.length === 0 && !refProject;
+  const empty = sc.total === 0 && !refProject;
+  const sentence = scopeSentence(sc, refProject?.title);
+  const shownProject = allProject ? sc.chosen : sc.chosen.slice(0, PROJECT_FOLD);
 
   return (
     <div ref={root} className="bm">
       <button ref={btn} type="button" className="bm-btn" aria-expanded={open} aria-controls="bm-panel" onClick={() => setOpen((o) => !o)}>
         <span className="bm-ico" aria-hidden="true" />
         <span className="bm-lbl">Project brief</span>
-        <span className="bm-n" data-zero={items.length === 0 || undefined} aria-label={`${items.length} selected`}>{items.length}</span>
+        <span className="bm-n" data-brief-badge data-zero={empty || undefined} data-ref={(sc.total === 0 && !!refProject) || undefined} aria-label={sentence}>{badgeText(sc.total, !!refProject)}</span>
       </button>
       {open && (
         <div id="bm-panel" className="bm-panel" role="region" aria-label="Your project brief" data-brief-panel>
           <div className="bm-head">
             <p className="bm-title">Your project brief</p>
-            <p className="bm-count" data-brief-count>{items.length} of {limit} technologies</p>
+            <p className="bm-count" data-brief-count>{techCount(sc.total)}</p>
           </div>
+          {refProject && (
+            <ul className="bm-split" data-brief-breakdown aria-label="What this enquiry contains">
+              <li><b>{sc.own.length}</b> personally selected</li>
+              <li><b>{sc.chosen.length}</b> from {refProject.title}</li>
+              {sc.leftOut.length > 0 && <li className="bm-out"><b>{sc.leftOut.length}</b> left out</li>}
+            </ul>
+          )}
           {refProject && (
             <div className="bm-ref" data-brief-ref={refProject.slug}>
               <p className="eyebrow">Reference project</p>
               <p className="bm-ref-t"><Link href={`/work/${refProject.slug}`} onClick={close}>{refProject.title}</Link></p>
               <p className="muted">{[refProject.location, refProject.year || ""].filter(Boolean).join(" · ")}</p>
-              <button type="button" className="bm-clear" data-brief-ref-remove onClick={clearRef}>Remove reference</button>
+              <p className="muted">Sent with your enquiry, with or without technologies.</p>
+              <button type="button" className="bm-clear" data-brief-ref-remove onClick={clearRef}>Remove reference{sc.chosen.length > 0 ? ` and its ${techCount(sc.chosen.length)}` : ""}</button>
             </div>
           )}
-          {items.length === 0 ? (
-            <p className="muted bm-empty">{refProject ? "No technologies selected yet. The ones used on the reference project are suggested on the enquiry form." : "Nothing selected yet. Add technologies from the showroom or the catalogue and they will be carried into your enquiry."}</p>
-          ) : (
-            <ul className="bm-list">
-              {items.map((s) => {
-                const t = techBySlug(s), name = t?.name ?? s;
-                return (
-                  <li key={s} data-brief-item={s}>
-                    <span className="bm-thumb">{t ? <TechPicture tech={t} sizes="72px" tag={false} /> : null}</span>
-                    <span className="bm-item">
-                      {t ? <Link href={`/technologies/${s}`} onClick={close}>{name}</Link> : <span>{name}</span>}
-                      {t && cat(t.category) && <small>{cat(t.category)}</small>}
-                    </span>
-                    <button type="button" onClick={() => remove(s)} aria-label={`Remove ${name}`}>✕</button>
-                  </li>
-                );
-              })}
-            </ul>
+          {empty && <p className="muted bm-empty">Nothing selected yet. Add technologies from the showroom or the catalogue and they will be carried into your enquiry.</p>}
+          {sc.own.length > 0 && (
+            <div className="bm-group" data-brief-own>
+              <p className="bm-glabel">Personally selected · {sc.own.length} of {sc.ownLimit}</p>
+              <ul className="bm-list">
+                {sc.own.map((s) => {
+                  const t = techBySlug(s);
+                  return (
+                    <li key={s} data-brief-item={s}>
+                      <span className="bm-thumb">{t ? <TechPicture tech={t} sizes="72px" tag={false} /> : null}</span>
+                      <span className="bm-item">
+                        {t ? <Link href={`/technologies/${s}`} onClick={close}>{name(s)}</Link> : <span>{name(s)}</span>}
+                        {t && cat(t.category) && <small>{cat(t.category)}</small>}
+                      </span>
+                      <button type="button" onClick={() => sc.removeOwn(s)} aria-label={`Remove ${name(s)}`}>✕</button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
-          {full && <p className="bm-full" role="status" data-brief-limit>Your brief is full ({limit}). Remove one to add another, or tell us the rest in your message.</p>}
+          {refProject && sc.suggestions.length > 0 && (
+            <div className="bm-group" data-brief-project>
+              <p className="bm-glabel">From {refProject.title} · {sc.chosen.length} of {sc.suggestions.length}</p>
+              {sc.chosen.length > 0 ? (
+                <ul className="bm-chips" id="bm-project-list">
+                  {shownProject.map((s) => <li key={s} data-brief-project-item={s}><span>{name(s)}</span><button type="button" onClick={() => sc.toggleSuggested(s)} aria-label={`Leave out ${name(s)}`}>✕</button></li>)}
+                </ul>
+              ) : <p className="muted bm-empty">None of this project&apos;s technologies are included.</p>}
+              <div className="bm-row">
+                {sc.chosen.length > PROJECT_FOLD && <button type="button" className="bm-clear" aria-expanded={allProject} aria-controls="bm-project-list" data-brief-project-more onClick={() => setAllProject((v) => !v)}>{allProject ? "Show fewer" : `View all ${sc.chosen.length}`}</button>}
+                {sc.leftOut.length > 0 && <button type="button" className="bm-clear" data-brief-project-restore onClick={() => sc.setDismissed(sc.dismissed.filter((x) => !sc.suggestions.includes(x)))}>Include all {sc.suggestions.length} again</button>}
+              </div>
+            </div>
+          )}
+          {sc.ownFull && <p className="bm-full" role="status" data-brief-limit>Your own selection is full ({sc.ownLimit}). Remove one to add another, or tell us the rest in your message.</p>}
+          {sc.over > 0 && <p className="bm-full" role="status" data-brief-over>An enquiry can list up to {sc.total - sc.over} technologies. Please leave out {sc.over} before sending.</p>}
           <div className="bm-actions">
             <Link href="/technologies#browse" className="btn" data-brief-explore onClick={close}>Continue exploring</Link>
             {!empty && <Link href={refHref(ref, "#brief")} className="btn" data-brief-review onClick={close}>Review my brief</Link>}
             <Link href={refHref(ref)} className="btn btn-primary" data-brief-enquire onClick={close}>Start an enquiry →</Link>
           </div>
-          {items.length > 0 && <button type="button" className="bm-clear" data-brief-clear onClick={clear}>Clear selection</button>}
+          {sc.own.length > 0 && <button type="button" className="bm-clear" data-brief-clear onClick={sc.clearOwn}>Clear my own selection</button>}
         </div>
       )}
     </div>

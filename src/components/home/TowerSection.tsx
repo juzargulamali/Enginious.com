@@ -142,23 +142,36 @@ export function TowerSection() {
   return (
     <div ref={root} className="tw" data-stage={stage}>
       <div className="tw-bg" aria-hidden="true"><span className="glow g0" /><span className="glow g1" /><span className="glow g2" /><span className="beam b1" /><span className="beam b2" /></div>
+      {/* Three fixed steps and one detail panel. Nothing changes place when the tower moves to another stage (it does so by itself while
+          the page scrolls): the steps stay where they are and the detail panel is always as tall as the longest stage, because the other
+          stages' text is stacked invisibly in the same cell. An accordion here moved the panels and everything below them. */}
       <div className="tw-panels" role="group" aria-label="From idea to experience">
-        {STAGES.map((s, i) => (
-          <div key={s.key} className="tw-panel" data-on={i === stage} data-trace-scope>
-            {i === stage && <Edge variant={s.edge} duration={8} />}
-            <button type="button" className="tw-head" aria-expanded={i === stage} aria-controls={`tw-body-${s.key}`} onClick={() => userGo(i)}>
+        <div className="tw-steps">
+          {STAGES.map((s, i) => (
+            <button key={s.key} type="button" className="tw-head" data-on={i === stage} aria-pressed={i === stage} aria-controls="tw-detail" onClick={() => userGo(i)}>
               <span className="n">{s.n}</span>
               <span className="l">{s.label}</span>
-              <span className="chev" aria-hidden="true">{i === stage ? "−" : "+"}</span>
             </button>
-            <div id={`tw-body-${s.key}`} className="tw-body" hidden={i !== stage}>
+          ))}
+        </div>
+        <div id="tw-detail" className="tw-panel tw-body" data-on="true" data-trace-scope>
+          <Edge key={cur.key} variant={cur.edge} duration={8} />
+          {STAGES.map((s, i) => i === stage ? (
+            <div key={s.key} className="tw-copy" data-stage-copy={s.key} aria-live="polite">
               <p className="tw-title">{s.title}</p>
               <p className="tw-text">{s.body}</p>
               <ul>{s.list.map((l) => <li key={l}>{l}</li>)}</ul>
               <Link href={s.href} className="tw-link">{s.cta} →</Link>
             </div>
-          </div>
-        ))}
+          ) : (
+            <div key={s.key} className="tw-copy tw-size" aria-hidden="true">
+              <p className="tw-title">{s.title}</p>
+              <p className="tw-text">{s.body}</p>
+              <ul>{s.list.map((l) => <li key={l}>{l}</li>)}</ul>
+              <span className="tw-link">{s.cta} →</span>
+            </div>
+          ))}
+        </div>
       </div>
 
       <div

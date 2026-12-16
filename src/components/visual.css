@@ -8,8 +8,16 @@
 .tpic[data-style="photo"] .tpic-img { object-fit: cover; }
 .tpic[data-style="photo"]::after { content: ""; position: absolute; inset: 0; z-index: 3; background: linear-gradient(180deg, rgba(2, 7, 11, 0) 55%, rgba(2, 7, 11, 0.5)); pointer-events: none; }
 .tpic[data-style="product"] .tpic-img { inset: 7% 9% 9%; width: 82%; height: 84%; object-fit: contain; object-position: 50% 100%; }
-/* the drawing is the fallback: hidden while a picture is assigned, back only if that picture fails */
-.tpic[data-media="pending"] .tpic-art, .tpic[data-media="loaded"] .tpic-art { visibility: hidden; }
+/* a tall photograph is shown whole, as a framed print on the stage, instead of being cut to a strip */
+.tpic[data-style="portrait"] .tpic-img { inset: 6% auto 6% 50%; width: auto; height: 88%; max-width: 78%; object-fit: contain; transform: translateX(-50%); border-radius: 8px; box-shadow: 0 0 0 1px rgba(39, 205, 216, 0.28), 0 14px 30px -10px rgba(0, 0, 0, 0.8); }
+/* the drawing is the fallback: faint while a picture loads (never an empty frame), gone once it has loaded, back if it fails */
+.tpic[data-media="pending"] .tpic-art { opacity: 0.22; }
+.tpic[data-media="loaded"] .tpic-art { visibility: hidden; }
+.tpic .tpic-img { opacity: 0; transition: opacity 0.35s; }
+.tpic[data-media="loaded"] .tpic-img, .tpic:not([data-media]) .tpic-img { opacity: 1; }
+/* The picture at the top of a page is painted the moment it arrives: a fade there only delays the largest paint. */
+.tpic[data-priority]:not([data-media="failed"]) .tpic-img { opacity: 1; transition: none; }
+@media (prefers-reduced-motion: reduce) { .tpic .tpic-img { transition: none; } }
 .tpic[data-media="failed"] .tpic-img { display: none; }
 .tpic-tag { position: absolute; right: 10px; top: 10px; z-index: 4; display: none; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(39, 205, 216, 0.3); background: rgba(2, 7, 11, 0.6); color: #9fc3c9; font-family: var(--font-code), ui-monospace, monospace; font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; }
 .tpic[data-style="art"] .tpic-tag, .tpic[data-media="failed"] .tpic-tag { display: block; }
@@ -53,3 +61,16 @@
 /* The panel is a one-column grid: its rows must be allowed to shrink, or a long row pushes the count and the remove buttons out of sight. */
 .bm-panel { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
 .bm-panel > * { min-width: 0; }
+/* The brief states what will be sent: a breakdown line, then one group per source. */
+.bm-n[data-ref] { min-width: 34px; padding: 0 6px; font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.bm-split { list-style: none; margin: 0; padding: 0; display: flex !important; flex-wrap: wrap; gap: 4px 14px; max-height: none !important; overflow: visible !important; font-size: 0.84rem; color: #cfe3e7; }
+.bm-split li { display: block; padding: 0; background: none; border-radius: 0; font-size: inherit; overflow-wrap: anywhere; }
+.bm-split b { color: #fff; font-variant-numeric: tabular-nums; }
+.bm-split .bm-out { color: var(--muted); }
+.bm-group { display: grid; gap: 8px; min-width: 0; }
+.bm-glabel { font-family: var(--font-code), ui-monospace, monospace; font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brand); overflow-wrap: anywhere; }
+.bm-panel .bm-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: none; overflow: visible; }
+.bm-panel .bm-chips li { padding: 0 2px 0 10px; gap: 2px; border-radius: 999px; font-size: 0.82rem; min-width: 0; }
+.bm-panel .bm-chips li span { overflow-wrap: anywhere; }
+.bm-panel .bm-chips li button { min-width: 32px; min-height: 32px; }
+.bm-row { display: flex; flex-wrap: wrap; gap: 4px 16px; }

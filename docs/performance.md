@@ -170,3 +170,31 @@ Rules kept: transform and opacity only; no canvas, WebGL, `filter` or `backdrop-
 | contact (phone 390, CPU ×4) | 235 → 233 | 40 → 44 | 1284 → 1392 | 0 → 0 | 184 → 208 |
 
 What the numbers say: no dependency was added and the JavaScript sent per page is unchanged within a few kilobytes (demonstration code is loaded only on a technology page that has one, when it nears the viewport; the phone technology page transfers less than before because the old Tri-Helix demonstration was part of the page bundle). CSS grew by 4 to 8 kB compressed. LCP is within noise of the baseline on this machine. CLS is 0 everywhere except two cases. Contact on desktop had a layout shift before Phase 4 (the footer was drawn, then pushed down when the form appeared: 0.275); it is removed by reserving the form's height. **Known and not fixed:** on a phone the homepage records a layout shift while scrolling through the tower section, because scrolling opens the next stage panel and the panels below move. It existed before Phase 4 (0.262), depends on scroll timing (two Phase 4 runs measured 0.266 and 0.09) and is recorded in `docs/BACKLOG.md` as a follow-up. The interaction column is noisy under the ×4 CPU slowdown (the phone homepage read 256 ms in one Phase 4 run and 416 ms in another; the baseline read 264 ms), so it shows no regression and no proven improvement on phones; on desktop every page is at or under about 110 ms. Targets (LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1) must be confirmed with field data on the hosted site with real photographs; that could not be measured from the build session.
+
+## Phase 4 correction pass: controlled comparison (16 December 2026)
+**These are local lab measurements, not real-world Core Web Vitals.** Field data can only come from real visitors on the hosted site.
+
+**Method (identical for both builds):** production builds of `3e234b9` (before) and the correction-pass code (after) on the same machine; the same local database content, seeded by the same scripts: 62 technologies (20 starter records plus 42 labelled test records) with fixture pictures in portrait, landscape, transparent and animated formats; headless Chromium; a fresh browser context per run; five runs, median reported; phone = 390 x 844 with touch and CPU throttled x4, desktop = 1440 x 900 unthrottled; each run loads the page, scrolls the whole page in 500 px steps, then performs the listed interactions. CLS is the sum of all unexpected shifts in the run. "Interaction" is the longest event duration reported for that single tap or click. The earlier report compared different datasets (0.262 → 0.090 CLS, 264 → 416 ms); those figures are superseded by this table.
+
+| Page | CLS before (range) | CLS after | LCP before → after (ms) | Interactions, median before → after (ms) |
+|---|---|---|---|---|
+| Home, phone | 0.488 (0.428 to 0.543) | 0 | 372 → 316 | brief button 104 → 112; map view 104 → 136; map list item 24 → 32 |
+| Technologies, phone | 0 | 0 | 332 → 352 | add to brief 112 → 144 |
+| Technology page (Tri-Helix), phone | 0 | 0 | 292 → 220 | configuration 64 → 72 |
+| Technology page (Kinetic), phone | 0 | 0 | 252 → 268 | pattern 216 → 168 |
+| Contact, phone | 0 | 0 | 1264 → 1100 | project type 24 → 24 |
+| UAE, phone | 0 | 0 | 1504 → 1304 | none measured |
+| Home, desktop | 0.045 | 0 | 196 → 196 | brief button 136 → 120; map view 56 → 72; map list item 16 → 16 |
+| Technologies, desktop | 0 | 0 | 208 → 188 | category 72 → 56; add to brief 16 → 32 |
+| Technology page (Tri-Helix), desktop | 0 | 0 | 188 → 152 | configuration 24 → 128 |
+| Technology page (Kinetic), desktop | 0 | 0 | 168 → 148 | pattern 48 → 48 |
+| Contact, desktop | 0 | 0 | 168 → 132 | project type 0 → 0 |
+| UAE, desktop | 0 | 0 | 872 → 964 | none measured |
+
+**Confirmed causes and what was done.**
+- *Homepage layout shift on phones (confirmed, fixed).* Every shift came from the tower's accordion: scrolling changes the stage, a different panel opened, and the panels and the next section moved. At catalogue scale it measured 0.43 to 0.54, well above the 0.1 target. The text is now three fixed steps and one constant-height panel: 0 in every run, phone and desktop.
+- *Kinetic pattern change on phones (confirmed, improved).* Changing pattern rewrote a style value on 96 tiles from script. Each tile now carries its phase for every pattern and the pattern attribute selects one: 216 → 168 ms.
+- *Found and fixed during this pass.* A new fade-in on the picture at the top of technology pages delayed the largest paint (about 0.3 s → 1.0 s in the lab phone run); page-top pictures no longer fade.
+- *Slower, and left as is.* Tri-Helix configuration on desktop 24 → 128 ms: configurations now turn the sections one after another with shading on every face. Map view change on phones 104 → 136 ms: the labels are re-placed for the new view. Both stay under 200 ms in this lab run; the differences of a few tens of milliseconds elsewhere are within run-to-run variation (see the ranges in the raw results).
+- *Checked, no problem found.* Catalogue image loading with 62 technologies (lazy, sized, no shift); demonstrations and the map stop animating off screen and under reduced motion (asserted in `phase4-fix-e2e`).
+- *Not measurable here.* YouTube posters and players are blocked in the build session, so the showreel's real cost and the real LCP of the homepage are unknown; real phones were not used.

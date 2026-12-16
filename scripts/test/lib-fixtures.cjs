@@ -62,4 +62,35 @@ async function seedVisualFixtures(p, BASE) {
   void gal;
   return id;
 }
-module.exports = { seedVisualFixtures, sql };
+
+// ---- Catalogue at real scale (Phase 4 correction pass). The hosted catalogue has about 62 technologies with mixed pictures: narrow portrait
+// photographs, landscape photographs, transparent product pictures, an animated picture and many with none. This adds local-only records so
+// the catalogue, the filters and the performance checks are judged on a list of that size and mix. Names and summaries are test text.
+const portrait = (label, c1, c2) => sharp(Buffer.from(`<svg width="900" height="1500" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="900" height="1500" fill="url(#g)"/><rect x="300" y="260" width="300" height="900" rx="24" fill="#02070b" opacity="0.75"/><rect x="330" y="300" width="240" height="520" rx="10" fill="#27cdd8" opacity="0.8"/><circle cx="450" cy="1010" r="46" fill="#9fe9ee"/><rect x="220" y="1160" width="460" height="40" rx="10" fill="#02070b"/><text x="450" y="1400" text-anchor="middle" font-family="sans-serif" font-size="52" font-weight="700" fill="#ffffff">FIXTURE · ${label}</text></svg>`)).jpeg({ quality: 78 }).toBuffer();
+const transparentWebp = (label, body) => sharp(Buffer.from(`<svg width="1000" height="1000" xmlns="http://www.w3.org/2000/svg">${body}<text x="500" y="960" text-anchor="middle" font-family="sans-serif" font-size="40" font-weight="700" fill="#ffffff">FIXTURE · ${label}</text></svg>`)).webp({ quality: 82 }).toBuffer();
+const animated = async (label) => {
+  const frame = (i) => sharp(Buffer.from(`<svg width="640" height="480" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="480" fill="#06202a"/><circle cx="${140 + i * 120}" cy="220" r="80" fill="#27cdd8"/><text x="320" y="430" text-anchor="middle" font-family="sans-serif" font-size="34" font-weight="700" fill="#ffffff">FIXTURE · ${label}</text></svg>`)).png().toBuffer();
+  return sharp(await Promise.all([0, 1, 2, 3].map(frame)), { join: { animated: true } }).webp({ loop: 0, delay: [300, 300, 300, 300] }).toBuffer();
+};
+const SCALE_NAMES = ["360 Photobooth", "AI Caricature Artist", "AI Music Mixer", "Air Hockey Wall", "Balance Board Game", "Bubble Wall", "Colouring Wall", "Digital Graffiti", "Drone Light Frame", "Emotion Mirror", "Flip-Disc Wall", "Gesture Table", "Hologram Pyramid", "Infinity Tunnel Display", "Interactive Floor", "Kinetic Rings", "Laser Harp", "LED Cube", "Magic Mirror", "Mosaic Photo Wall", "Motion Racing Seat", "Object Recognition Table", "Pepper's Ghost Stage", "Projection Mapping", "Reaction Wall", "Rotating Totem", "Sand Table", "Scent Station", "Sketch Robot", "Slider Timeline", "Smart Podium", "Sound Shower", "Spin Wheel", "Transparent LED Film", "Vending Experience", "Video Booth", "Virtual Try-On", "Voice Wall", "Water Screen", "Wind Tunnel Game", "Word Cloud Wall", "Zoetrope Display"];
+const SCALE_CATS = ["interactive", "ai", "ai", "interactive", "interactive", "kinetic", "interactive", "interactive", "kinetic", "ai", "kinetic", "interactive", "immersive", "immersive", "interactive", "kinetic", "interactive", "immersive", "ai", "interactive", "immersive", "interactive", "immersive", "immersive", "interactive", "kinetic", "interactive", "immersive", "robotics", "kinetic", "interactive", "immersive", "interactive", "immersive", "robotics", "ai", "ai", "ai", "immersive", "interactive", "interactive", "kinetic"];
+
+/** Adds the 42 local-only technologies and the mixed pictures. Call after seedVisualFixtures (it reuses its landscape pictures). */
+async function seedCatalogueScale(p, BASE, id) {
+  id.p1 = await upload(p, BASE, "fixture-p1.jpg", "image/jpeg", await portrait("portrait photograph", "#0c3a45", "#02070b"), "Fixture picture: narrow portrait photograph");
+  id.p2 = await upload(p, BASE, "fixture-p2.jpg", "image/jpeg", await portrait("portrait photograph 2", "#26144a", "#06202a"), "Fixture picture: second narrow portrait photograph");
+  id.t1 = await upload(p, BASE, "fixture-t1.webp", "image/webp", await transparentWebp("transparent product", `<rect x="380" y="120" width="240" height="640" rx="26" fill="#27cdd8" opacity="0.9"/><rect x="300" y="760" width="400" height="60" rx="14" fill="#26798d"/>`), "Fixture cut-out: transparent product picture");
+  id.t2 = await upload(p, BASE, "fixture-t2.webp", "image/webp", await transparentWebp("wide transparent product", `<rect x="80" y="420" width="840" height="300" rx="20" fill="#9fe9ee" opacity="0.85"/><rect x="140" y="720" width="60" height="120" fill="#26798d"/><rect x="800" y="720" width="60" height="120" fill="#26798d"/>`), "Fixture cut-out: wide transparent product picture");
+  id.a1 = await upload(p, BASE, "fixture-a1.webp", "image/webp", await animated("animated picture"), "Fixture picture: animated picture");
+  sql("update media_assets set published = true, visibility = 'public'");
+  // which picture each new record gets, in a fixed cycle; "" = none (most of a real catalogue's fallbacks)
+  const mix = [{ media: [id.p1] }, { media: [id.p2] }, {}, { media: [id.s4] }, {}, { showcase_image: id.t1 }, { media: [id.s3] }, {}, { media: [id.a1] }, { media: [id.p1] }, { showcase_image: id.t2 }, {}, { media: [id.s5] }, {}];
+  SCALE_NAMES.forEach((name, i) => {
+    const slug = "fx-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const data = JSON.stringify({ summary: `Test record for the local catalogue (${name}). Not Enginious content.`, category: SCALE_CATS[i], projects: [], ...mix[i % mix.length] }).replace(/'/g, "''");
+    const title = name.replace(/'/g, "''");
+    sql(`with n as (insert into content_items (type, slug, title, status, draft, sort_order, version, published_version, published_at) values ('technology', '${slug}', '${title}', 'published', '${data}'::jsonb, ${200 + i}, 1, 1, now()) returning id) insert into content_published (item_id, type, locale, slug, title, data, sort_order, version) select id, 'technology', 'en', '${slug}', '${title}', '${data}'::jsonb, ${200 + i}, 1 from n`);
+  });
+  return id;
+}
+module.exports = { seedVisualFixtures, seedCatalogueScale, sql };

@@ -69,7 +69,7 @@ const SHOW = "*{content-visibility:visible!important}";
   await sleep(300);
   ok("the brief holds twelve and says so", (await w.locator(`[data-tech-card='${slugs[12]}'] .tcard-brief`).isDisabled()) && JSON.parse(await w.evaluate(() => localStorage.getItem("enginious.brief.v1")) || "[]").length === 12);
   await w.locator(".bm-btn").click(); await w.waitForSelector("[data-brief-panel]");
-  ok("the brief panel shows the count, a thumbnail per technology and the limit notice", /12 of 12/.test(await w.locator("[data-brief-count]").innerText()) && (await w.locator("[data-brief-item]").count()) === 12 && (await w.locator("[data-brief-item] [data-tech-picture]").count()) === 12 && (await w.locator("[data-brief-limit]").count()) === 1);
+  ok("the brief panel shows the count, a thumbnail per technology and the limit notice", /^12 technologies/i.test(await w.locator("[data-brief-count]").innerText()) && /12 of 12/i.test(await w.locator("[data-brief-own]").innerText()) && (await w.locator("[data-brief-item]").count()) === 12 && (await w.locator("[data-brief-item] [data-tech-picture]").count()) === 12 && (await w.locator("[data-brief-limit]").count()) === 1);
   ok("the panel offers continue exploring, review and start an enquiry", (await w.locator("[data-brief-explore]").count()) === 1 && /\/contact/.test(await w.locator("[data-brief-review]").getAttribute("href")) && /\/contact/.test(await w.locator("[data-brief-enquire]").getAttribute("href")));
   ok("the count and every remove button sit inside the panel (nothing pushed out of sight)", await w.locator("[data-brief-panel]").evaluate((el) => { const r = el.getBoundingClientRect(); return [el.querySelector("[data-brief-count]"), ...el.querySelectorAll("[data-brief-item] button")].every((x) => { const b = x.getBoundingClientRect(); return b.right <= r.right + 1 && b.left >= r.left - 1; }); }));
   await shot(w, "brief-panel-desktop");
@@ -194,7 +194,7 @@ const SHOW = "*{content-visibility:visible!important}";
     if (vw === 390) {
       await m.goto(BASE + "/technologies", { waitUntil: "load" }); await sleep(500);
       await m.locator(".tc-toggle").scrollIntoViewIfNeeded(); await m.locator(".tc-toggle").tap(); await sleep(400);
-      ok("phone: the filters open as a sheet with a Done button", (await m.locator("#tech-filters[data-open='true']").count()) === 1 && (await m.locator("[data-tech-sheet-done]").isVisible()));
+      ok("phone: the filters open as a sheet with a Done button", (await m.locator("dialog[data-tech-filters='sheet'][open]").count()) === 1 && (await m.locator("[data-tech-sheet-done]").isVisible()));
       await shot(m, "catalogue-filter-sheet-mobile");
       await m.locator("[data-tech-cat='kinetic']").tap(); await sleep(300); await m.locator("[data-tech-sheet-done]").tap(); await sleep(400);
       ok("phone: choosing a filter and Done returns to the filtered list", (await m.locator("#tech-filters[data-open='true']").count()) === 0 && /category=kinetic/.test(m.url()));

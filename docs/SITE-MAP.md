@@ -38,6 +38,20 @@ An engineering navigation index: route or feature, where it starts, what it lean
 
 ## Cross-cutting
 
+**Phase 4 correction pass (where the corrected pieces live).**
+| Area | Files | Notes |
+|---|---|---|
+| What an enquiry will contain | `lib/briefScope.ts` (pure, tested), `components/useEnquiryScope.ts`, `lib/briefRef.ts` (reference + left-out stores) | Read by `BriefMenu.tsx` (badge, panel, breakdown), `AddToBrief.tsx`, `TechCatalogue.tsx` (`data-brief-state` own / project / none) and `EnquiryForm.tsx` (`data-enquiry-total`). Limits unchanged: 12 personal, 40 in total; server validation unchanged. |
+| After a sent enquiry | `EnquiryForm.tsx` (`forgetEnquiry`, address cleaned with `replaceState`) | Office kept; failure keeps everything. |
+| Map | `components/PlacesMap.tsx`, `content/mapLabels.ts` (label placement and click-target sizes, tested), `scripts/build-map.mjs` → `public/art/map-land.svg`, `map-gulf.svg`, `map-europe.svg`, `content/map.ts` | `data-map-totals` + `data-map-scope`; markers `data-kind` office / published / delivery; `data-map-techs-more`; legend `.pm-legend`. Styles in `app/(site)/home.css`. |
+| Technology pictures | `components/TechPicture.tsx`, `lib/demos.ts` (`techVisual`: photo / product / portrait; `fallbackArt`), `components/TechForm.tsx` (drawings) | `data-style`, `data-art`; `data-priority` on the page-top picture (no fade). |
+| Catalogue filters | `components/TechCatalogue.tsx` + `.css` | Inline bar on desktop; native `<dialog data-tech-filters="sheet">` on phones; `data-tech-count`, `data-tech-clear`, `data-tech-back`. |
+| Demonstrations | `components/demos/DemoFrame.tsx` (cue, conceptual tag, reset, on-screen flag), `TriHelix.tsx`, `SlidingScreen.tsx`, `KineticWall.tsx`, `demos.css`; wording in `lib/demos.ts` | Kinetic: each tile carries its phase for every pattern; the pattern attribute selects one. |
+| Homepage tower text | `components/home/TowerSection.tsx` (`.tw-steps`, `#tw-detail`, `.tw-size` sizing copies) | Fixed positions and height at every stage. |
+| Regional pages | `components/RegionPage.tsx` (`data-region-net` offices strip), `regions.css` (hero loading state) | CMS names and roles only. |
+| Tests | `scripts/test/phase4-fix-e2e.cjs`; fixtures `scripts/test/lib-fixtures.cjs` (`seedCatalogueScale`: 42 labelled test technologies and mixed pictures) | Local stand-ins only. |
+
+
 | Feature | Entry file | Important helper | Notes | Targeted check |
 |---|---|---|---|---|
 | Media (public) | `components/Photo.tsx` | `lib/media.ts`, `content/images.ts`; `data-media` hand-over (pending/loaded/failed) | public bucket derivatives only; private media never reaches `images` (`assemble.ts`) | `media-e2e` |
