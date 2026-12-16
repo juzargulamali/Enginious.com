@@ -84,7 +84,8 @@ export function EnquiryForm() {
   // each one on or off. Nothing is cut and nothing is added when one is switched off: what is off stays off for this browser session.
   // The visitor's own selection (the brief) is separate and is never changed by the reference project.
   const projectParam = params.get("project");
-  const refProject = resolveReference(PROJECTS, projectAliases, projectParam, params.get("pid"));
+  const pidParam = params.get("pid");
+  const refProject = resolveReference(PROJECTS, projectAliases, projectParam, pidParam);
   // The selection itself is the shared state behind the header brief and the catalogue (useEnquiryScope): what is listed here is exactly
   // what the header counts and exactly what is submitted.
   const sc = useEnquiryScope(refProject);
@@ -97,7 +98,10 @@ export function EnquiryForm() {
   };
   // The header's visual brief shows the same reference project: remember it while it is valid, and follow a removal made there.
   const refSlug = refProject?.slug, refId = refProject?.id;
-  useEffect(() => { if (refSlug) writeRef({ slug: refSlug, id: refId }); }, [refSlug, refId]);
+  // An address that names a project which is not a published one (unknown, unpublished, deleted, or an id that matches nothing) is an
+  // explicit reference that failed: the project remembered from earlier is dropped too, so the header can never show a different
+  // project from the one this page was asked for. The visitor's own selection and the chosen office are not touched.
+  useEffect(() => { if (refSlug) writeRef({ slug: refSlug, id: refId }); else if (projectParam || pidParam) clearRef(); }, [refSlug, refId, projectParam, pidParam]);
   useEffect(() => subscribeRef(() => { if (!readRefRaw() && new URL(window.location.href).searchParams.has("project")) removeReference(); }), []);
   // Contact opened without a project in the address (the menu link, a typed address) while a reference project is still part of this
   // enquiry: put it back into the address, so this page, the header brief and what is submitted agree. A removed or completed reference

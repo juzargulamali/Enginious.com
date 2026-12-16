@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { clearDismissed, clearRef, parseList, parseRef, readDismissed, readRefRaw, subscribeDismissed, subscribeRef, writeDismissed } from "@/lib/briefRef";
+import { clearAllDismissed, clearRef, parseList, parseRef, readDismissed, readRefRaw, subscribeDismissed, subscribeRef, writeDismissed } from "@/lib/briefRef";
 import { enquiryScope } from "@/lib/briefScope";
 import { resolveReference } from "@/lib/enquiry";
 import { useBrief } from "./BriefProvider";
@@ -44,8 +44,9 @@ export function useEnquiryScope(refProject: Ref | undefined) {
   const toggle = (s: string) => { const st = stateOf(s); if (st === "own") removeOwn(s); else if (st === "project") toggleSuggested(s); else brief.toggle(s); };
   /** Empty the visitor's own selection. Those the project also uses are recorded as left out, so they do not come back as suggestions. */
   const clearOwn = () => { setDismissed([...dismissed, ...scope.own.filter((x) => projectTech.includes(x))]); brief.clear(); };
-  /** After an enquiry was stored: forget the selection, the reference project and what was left out, so nothing of it comes back. */
-  const forgetEnquiry = () => { brief.clear(); if (key) clearDismissed(key); clearRef(); };
+  /** After an enquiry was stored: forget the selection, the reference project and what was left out (for every project looked at during
+   *  the enquiry, including one the visitor switched away from), so nothing of it comes back in the next enquiry. */
+  const forgetEnquiry = () => { brief.clear(); clearAllDismissed(); clearRef(); };
 
   return { ...scope, projectTech, dismissed, setDismissed, toggleSuggested, removeOwn, stateOf, toggle, clearOwn, forgetEnquiry, ownFull: brief.full, ownLimit: brief.limit };
 }

@@ -225,5 +225,5 @@ For each published project (26 in the starter content): a cover, three or more g
 ### Owner decisions
 - [ ] Review the three conceptual demonstrations (Tri-Helix, Sliding Screen, Kinetic Wall & Ceiling) on the preview and decide whether each stays switched on (Technology > Interactive demonstration > Hide the interactive demonstration).
 - [ ] Decide whether any other technology should show one of the existing demonstrations.
-- [ ] Confirm the homepage order (what we deliver, how we engineer, technologies, selected work, global presence, clients and testimonials, people, start a project). The correction pass kept this order; decide whether "Selected work" should move up to follow the opening (one small change, not built).
+- [ ] Confirm the homepage order (what we deliver, how we engineer, technologies, selected work, global presence, clients and testimonials, people, start a project). **Approved by the owner at Phase 4 sign-off verification: the order stays as it is.**
 - [ ] Still open from Phase 3 and unchanged: the four items under "Mandatory before launch" in `docs/BACKLOG.md`, client permissions, industry mappings.

@@ -46,5 +46,11 @@ export const clearDismissed = (key: string) => {
   try { sessionStorage.removeItem(DISMISS_KEY(key)); } catch { /* nothing stored */ }
   dismissListeners.forEach((l) => l());
 };
+/** After an enquiry was stored: forget what was left out for EVERY project touched during it, not only the one it was sent with. */
+export const clearAllDismissed = () => {
+  dismissMemory.clear();
+  try { for (const k of Object.keys(sessionStorage)) if (k.startsWith(DISMISS_KEY(""))) sessionStorage.removeItem(k); } catch { /* nothing stored */ }
+  dismissListeners.forEach((l) => l());
+};
 export const subscribeDismissed = (cb: () => void) => { dismissListeners.add(cb); return () => { dismissListeners.delete(cb); }; };
 export const parseList = (raw: string): string[] => { try { const v = JSON.parse(raw); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } };

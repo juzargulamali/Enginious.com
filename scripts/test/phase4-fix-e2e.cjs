@@ -246,6 +246,60 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   }
   await shot(dw, "region-europe");
 
+  // ===== 8. Sign-off: an explicit reference that is not valid never falls back to an earlier project; a completed enquiry leaves nothing
+  {
+    const WHX = "whx", whxId = sql("select id from content_items where type='project' and slug='whx'");
+    const s8 = await fresh();
+    const state = async () => { await s8.waitForSelector("[data-tech-total]"); await sleep(900); return s8.evaluate(() => ({ contact: document.querySelector("[data-ref-project]")?.getAttribute("data-ref-project") ?? null, stored: (() => { try { return JSON.parse(sessionStorage.getItem("enginious.enquiry.ref") || "null")?.slug ?? null; } catch { return "?"; } })(), badge: document.querySelector("[data-brief-badge]").textContent.trim(), total: document.querySelector("[data-tech-total]").getAttribute("data-tech-total"), own: JSON.parse(localStorage.getItem("enginious.brief.v1") || "[]").length, url: location.search })); };
+    const header = async () => { await s8.locator(".bm-btn").click(); await s8.waitForSelector("[data-brief-panel]"); const r = await s8.locator("[data-brief-ref]").count() ? await s8.locator("[data-brief-ref]").getAttribute("data-brief-ref") : null; await s8.keyboard.press("Escape"); await s8.locator(".bm-btn").click().catch(() => {}); if (await s8.locator("[data-brief-panel]").count()) await s8.locator(".bm-btn").click(); return r; };
+    const selectA = async () => { await startSimilar(s8, ["tri-helix", "dna-xs"]); await s8.locator("input[name='region'][value='ksa']").check({ force: true }); await sleep(300); };
+    await selectA();
+    let a = await state();
+    ok("reference A: header, brief and Contact agree", a.contact === GHE && a.stored === GHE && (await header()) === GHE && a.badge === "13" && a.total === "13", JSON.stringify(a));
+    const cases = [["an unknown project", `project=no-such-project-xyz`], ["an unknown record id", `project=${GHE}&pid=00000000-0000-4000-8000-000000000000`], ["a malformed record id", `project=${GHE}&pid=not-an-id`], ["an unknown address with an unknown id", `project=no-such-project-xyz&pid=11111111-1111-4111-8111-111111111111`]];
+    for (const [label, q] of cases) {
+      await selectA();
+      await s8.goto(`${BASE}/contact?${q}`, { waitUntil: "load" }); const x = await state(); const h = await header();
+      ok(`explicit reference to ${label}: project A is not reused anywhere; own selection and office are kept`, x.contact === null && h === null && x.stored === null && x.badge === "2" && x.total === "2" && x.own === 2 && /region=ksa/.test(x.url), JSON.stringify({ ...x, header: h }));
+      await s8.goto(BASE + "/contact", { waitUntil: "load" }); const y = await state();
+      ok(`...and A does not come back on the next plain visit to Contact (${label})`, y.contact === null && !/project=/.test(y.url) && y.total === "2", JSON.stringify(y));
+    }
+    await selectA();
+    await s8.goto(`${BASE}/contact?project=${WHX}&pid=${gheId}`, { waitUntil: "load" }); a = await state();
+    ok("conflicting address and id: the stable id decides, and header and Contact show the same project", a.contact === GHE && (await header()) === GHE, JSON.stringify(a));
+    await s8.goto(`${BASE}/contact?project=${WHX}&pid=${whxId}`, { waitUntil: "load" }); a = await state();
+    ok("an explicit valid reference to B replaces A everywhere", a.contact === WHX && a.stored === WHX && (await header()) === WHX, JSON.stringify(a));
+    await s8.goto(BASE + "/contact", { waitUntil: "load" }); a = await state();
+    ok("opening Contact with no reference in the address still restores the current one (B)", a.contact === WHX && /project=whx/.test(a.url) && /region=ksa/.test(a.url), JSON.stringify(a));
+    await s8.context().close();
+
+    // A with exclusions -> switch to B -> failed send keeps them -> sent -> a new enquiry about A starts with nothing left out
+    const s9 = await fresh();
+    const sugOff = () => s9.$$eval("[data-tech-suggested] [data-ref-tech][data-selected='0']", (x) => x.length);
+    await startSimilar(s9, []);
+    if (await s9.locator("[data-suggest-more]").count()) await s9.locator("[data-suggest-more]").click();
+    for (const t of others.slice(0, 3)) await s9.locator(`[data-tech-suggested] [data-ref-tech='${t}']`).click();
+    await sleep(200);
+    ok("A: three suggestions left out", (await total(s9)) === "10" && (await sugOff()) === 3, await total(s9));
+    await s9.goto(`${BASE}/contact?project=${WHX}&pid=${whxId}`, { waitUntil: "load" }); await s9.waitForSelector("[data-ref-project='whx']"); await sleep(700);
+    await s9.goto(`${BASE}/contact?project=${GHE}&pid=${gheId}`, { waitUntil: "load" }); await s9.waitForSelector("[data-tech-total]"); await sleep(700);
+    if (await s9.locator("[data-suggest-more]").count()) await s9.locator("[data-suggest-more]").click();
+    ok("during the same enquiry, going to B and back to A keeps A's exclusions", (await total(s9)) === "10" && (await sugOff()) === 3, await total(s9));
+    await s9.goto(`${BASE}/contact?project=${WHX}&pid=${whxId}`, { waitUntil: "load" }); await s9.waitForSelector("[data-ref-project='whx']"); await sleep(700);
+    await s9.route("**/api/enquiries", (r) => r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Fixture failure" }) }));
+    await fill(s9, "switch-fail@client.test"); await s9.getByRole("button", { name: /Send enquiry/ }).click(); await sleep(1500);
+    const kept = await s9.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith("enginious.ref.dismissed.")).length);
+    ok("a failed send keeps the exclusions and the reference", kept >= 1 && /project=whx/.test(s9.url()), kept);
+    await s9.unroute("**/api/enquiries");
+    await s9.getByRole("button", { name: /Send enquiry/ }).click(); await s9.waitForFunction(() => /Enquiry received/i.test(document.body.innerText), null, { timeout: 20000 }); await sleep(400);
+    const left = await s9.evaluate(() => Object.keys(sessionStorage).filter((k) => /^enginious\.(ref\.dismissed\.|enquiry\.ref$)/.test(k)));
+    ok("sent (about B): no exclusion of any project and no reference is left in the session", left.length === 0, left.join(","));
+    await s9.goto(`${BASE}/work/${GHE}`, { waitUntil: "load" }); await s9.locator("a[data-project-cta]").first().click(); await s9.waitForURL(/\/contact/); await s9.waitForSelector("[data-tech-total]"); await sleep(800);
+    if (await s9.locator("[data-suggest-more]").count()) await s9.locator("[data-suggest-more]").click();
+    ok("a new enquiry about A offers all 13 technologies, none left out from the completed one", (await total(s9)) === "13" && (await sugOff()) === 0 && (await badge(s9)).trim() === "13", `${await total(s9)} off ${await sugOff()}`);
+    await s9.context().close();
+  }
+
   if (VIDEO) {
     const rec = async (name, fn, vp = { width: 1280, height: 800 }) => { const vc = await b.newContext({ viewport: vp, recordVideo: { dir: VIDEO, size: vp } }); const v = await vc.newPage(); await fn(v); const path = await v.video().path(); await vc.close(); require("fs").renameSync(path, `${VIDEO}/${name}.webm`); };
     const open = async (v, slug) => { await v.goto(`${BASE}/technologies/${slug}`, { waitUntil: "load" }); const x = v.locator("[data-demo]"); await x.scrollIntoViewIfNeeded(); await v.waitForSelector("[data-demo-state='ready']"); await v.evaluate(() => { const r = document.querySelector("[data-demo]").getBoundingClientRect(); scrollBy(0, r.top - 40); }); return x; };
