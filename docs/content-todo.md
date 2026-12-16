@@ -124,7 +124,7 @@ Nothing on the hosted CMS was edited, repaired, published or migrated by the Pha
 ## Phase 3 (December): owner and website-team actions
 Nothing on the hosted CMS was edited, published or migrated by the Phase 3 work. How to enter each item: `docs/content-entry-guide.md`.
 - **Carried over (owner-reported as still open):** four projects without a cover; one project whose year disagrees with its title; client publishing and attribution approval (draft clients stay drafts until published one by one).
-- **Decide on the optional migration** `20261218000000_phase3_link_fields.sql` (`docs/cms-setup.md` section 14).
+- **Done (owner-reported, 16 December 2026):** migration `20261218000000_phase3_link_fields.sql` applied and verified (`docs/cms-setup.md` section 14).
 - **Tags.** Create the tag list on *Technology tags*, assign tags (bulk or per record), then publish Site settings. No tag was created for you.
 - **Technology pages.** Add, where confirmed: how visitors interact, how it works, ideal applications, suitable for, customisation, specifications (each ticked Confirmed), requirements, markets. Nothing was written or estimated for you.
 - **Projects.** Set Project type and check Region and Location ("City, Country") so the Work filters are right; add chapters, galleries and verified figures (with the internal evidence note) to flagship projects.
@@ -156,6 +156,6 @@ The code is live on `main`. Nothing on the hosted CMS was edited, published or m
 - [ ] Projects: Technologies lists accurate (they drive the Contact suggestions), Countries chosen where Content health asks, project type, industry and year set.
 - [ ] Case-study chapters, galleries with captions, verified figures only with a source.
 - [ ] Regional pages and the split of the experience-centres / permanent-installations record.
-- [ ] Owner decision on the optional Phase 3 migration (`docs/cms-setup.md` section 14.1).
+- [x] Phase 3 migration applied and verified by the owner (owner-reported, 16 December 2026).
 - [ ] Before launch (owner with the developer): the four items in `docs/BACKLOG.md`, "Mandatory before launch".
 
