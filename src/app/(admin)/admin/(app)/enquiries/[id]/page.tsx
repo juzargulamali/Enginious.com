@@ -6,7 +6,7 @@ import { supabaseUser } from "@/lib/supabase/server";
 import { dateTime } from "@/lib/cms/format";
 import { EnquiryPanel } from "@/components/admin/EnquiryPanel";
 import { notificationStatus } from "@/lib/notify";
-import { parseReferencePath } from "@/lib/enquiry";
+import { enquiryTechnologies, parseReferencePath } from "@/lib/enquiry";
 
 export const metadata: Metadata = { title: "Enquiry" };
 
@@ -20,6 +20,9 @@ export default async function EnquiryDetail({ params }: { params: Promise<{ id: 
   const { data: e } = await sb.from("enquiries").select("*").eq("id", id).maybeSingle();
   if (!e) notFound();
   const ref = parseReferencePath(e.source_path);
+  const chosen = enquiryTechnologies(e.technologies, e.source_path);
+  // The project as it is now, found by its stable id (older enquiries: by the slug they stored). The title at submission is kept as recorded.
+  const { data: refNow } = ref ? await (ref.id ? sb.from("content_items").select("id,slug,title,status").eq("id", ref.id) : sb.from("content_items").select("id,slug,title,status").eq("type", "project").eq("slug", ref.slug)).maybeSingle() : { data: null };
   const [{ data: notes }, { data: atts }] = await Promise.all([
     sb.from("enquiry_notes").select("id,body,author_email,created_at").eq("enquiry_id", id).order("created_at", { ascending: true }),
     sb.from("enquiry_attachments").select("id,original_name,mime,bytes,created_at").eq("enquiry_id", id).order("created_at", { ascending: true }),
@@ -50,8 +53,12 @@ export default async function EnquiryDetail({ params }: { params: Promise<{ id: 
               {e.project_type && <><dt>Type</dt><dd>{LABEL[e.project_type] ?? e.project_type}</dd></>}
               {e.event_date && <><dt>Event date</dt><dd>{e.event_date}</dd></>}
               {e.budget && <><dt>Budget</dt><dd>{e.budget}</dd></>}
-              {ref && <><dt>Reference project</dt><dd data-enquiry-ref={ref.slug}><a href={`/work/${ref.slug}`} target="_blank" rel="noopener">{ref.title}</a> <span className="adm-muted">(the case study the visitor started from; the link follows a later rename and shows nothing if the project is no longer public)</span></dd></>}
-              <dt>Selected experiences</dt><dd>{e.technologies?.length ? e.technologies.join(", ") : "None"}</dd>
+              {ref && <><dt>Reference project</dt><dd data-enquiry-ref={ref.slug}>
+                <b>{ref.title}</b> <span className="adm-muted">(title when the enquiry was sent)</span><br />
+                {refNow ? <span data-enquiry-ref-now={refNow.status}>{refNow.status === "published" ? <a href={`/work/${refNow.slug}`} target="_blank" rel="noopener">Open the case study</a> : <>Not public now ({refNow.status})</>} · <Link href={`/admin/content/project/${refNow.id}`}>Open in the CMS</Link>{refNow.title !== ref.title ? <> · now titled &quot;{refNow.title}&quot;</> : null}</span>
+                  : <span className="adm-muted" data-enquiry-ref-now="missing">This project is no longer in the CMS{ref.id ? "" : " under that address"}.</span>}
+              </dd></>}
+              <dt>Selected experiences{chosen.length ? ` (${chosen.length})` : ""}</dt><dd data-enquiry-tech>{chosen.length ? chosen.join(", ") : "None"}</dd>
               {e.source_path && <><dt>Sent from</dt><dd className="adm-mono">{e.source_path}</dd></>}
             </dl>
           </section>

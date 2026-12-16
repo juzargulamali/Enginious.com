@@ -5,6 +5,8 @@
 export type Region3 = "uae" | "ksa" | "europe" | "international";
 
 export interface Project {
+  /** Stable CMS id (absent for built-in starter content). Used where a link must survive a rename, such as the enquiry reference. */
+  id?: string;
   slug: string;
   title: string;
   /** Client / agency relationship exactly as stated in the profile. Empty = not stated; confirm before launch. */

@@ -10,7 +10,7 @@ import { publicUrl } from "@/lib/media";
 import type { Project } from "@/content/projects";
 import { coverIdOf, toVideoSpec } from "@/lib/video";
 import { effectiveTechCategories, publicTechTags } from "@/content/technologies";
-import { publicResolver } from "@/lib/cms/refs";
+import { followRedirect, publicResolver, redirectIndex } from "@/lib/cms/refs";
 import type { Technology } from "@/content/technologies";
 import type { Person } from "@/content/team";
 import type { LeaderInfo } from "@/content/leaders";
@@ -75,6 +75,19 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   // Links between records resolve by stable id first, then by exact slug, then through a redirect; only to what is public (lib/cms/refs.ts).
   const rel = publicResolver((t) => byType[t], redirects);
 
+  // Old project addresses, for slug-only links kept by visitors: old slug -> current slug of a published project, or "" when the old
+  // slug cannot be trusted (a published project holds it now while a redirect says the earlier owner moved elsewhere).
+  const projectAliases: Record<string, string> = {};
+  {
+    const index = redirectIndex(redirects), live = new Set(byType.project.map((p) => p.slug));
+    for (const source of index.keys()) {
+      const m = /^\/work\/([a-z0-9-]{1,60})$/.exec(source);
+      if (!m) continue;
+      const f = followRedirect(index, "project", m[1]);
+      const to = f.kind === "ok" && live.has(f.slug) ? f.slug : "";
+      if (live.has(m[1])) { if (to !== m[1]) projectAliases[m[1]] = ""; } else projectAliases[m[1]] = to;
+    }
+  }
   const sRow = byType.setting.find((x) => x.slug === "site");
   const sd: D = sRow?.data ?? {};
   // Industries: a project keeps its stored text; the public name is the list's name when the text matches by name or other spelling.
@@ -82,7 +95,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   const sectorOf = (v: unknown) => { const s = str(v) ?? ""; return industryOf(s, industries)?.label ?? s; };
 
   const projects: Project[] = byType.project.map((r) => ({
-    slug: r.slug, title: r.title, client: str(r.data.client) ?? "", event: str(r.data.event) ?? "", location: str(r.data.location) ?? "",
+    id: /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(r.item_id) ? r.item_id : undefined, slug: r.slug, title: r.title, client: str(r.data.client) ?? "", event: str(r.data.event) ?? "", location: str(r.data.location) ?? "",
     region: (str(r.data.region) as Project["region"]) ?? "international", year: num(r.data.year) ?? 0, sector: sectorOf(r.data.sector), countries: projectCountries(r.data.countries, str(r.data.location)),
     summary: str(r.data.summary) ?? "", technologies: rel.list(r.data, "technologies", "technology"), caseStudy: r.data.case_study === true,
     clientAttribution: str(r.data.client_attribution), challenge: str(r.data.challenge), experience: str(r.data.experience),
@@ -208,5 +221,5 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   const images: Record<string, ImageAsset> = { ...IMAGES };
   for (const m of media) { if (m.visibility !== "public") continue; const a = toImageAsset(m); if (a) images[m.id] = a; }
 
-  return { sources, projects, technologies, techCategories, techTags, industries, mapPlaces, people, leaders, clients, testimonials, regions, settings, faqs, solutions, articles, roles, company, pageSeo, shortAnswers, videoDates, images, slots };
+  return { sources, projects, technologies, techCategories, techTags, industries, projectAliases, mapPlaces, people, leaders, clients, testimonials, regions, settings, faqs, solutions, articles, roles, company, pageSeo, shortAnswers, videoDates, images, slots };
 }

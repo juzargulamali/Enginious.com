@@ -81,6 +81,13 @@ Write the question and answer once. Under **Where it appears**, choose the solut
 
 Optional additions on each region record: highlighted technologies, industries served, photographs, local team (people records), and FAQs (set on the FAQ). Featured projects are picked on the region; otherwise projects whose **Region** is that region are shown. Offices are Dubai, Riyadh and Poznań only: do not add addresses, staff or contact details that are not confirmed.
 
+### Enquiries that start from a case study
+
+- The **Discuss a similar project** button carries the project itself, not a technology. On Contact the visitor sees the project, their own selection, and every technology listed on that project as ticked suggestions they can leave out one by one. So the **Technologies** field of a project decides what is suggested: keep it accurate and complete.
+- In CMS > Enquiries the enquiry shows *Selected experiences (n)* exactly as the visitor sent them, and *Reference project* with the title at the time of sending. If the project was renamed since, it says "now titled"; if it was unpublished or removed, it says so. An enquiry can carry the reference project with no technologies at all (the visitor cleared the suggestions).
+- Renaming a project or changing its slug does not break links or past enquiries. Do not reuse an old slug for a different project if you can avoid it.
+- Contact opens on the office the visitor last chose, otherwise the default office. For a project in one country it only suggests that country's office. Check the *Region* shown on the enquiry rather than assuming it matches the project's location.
+
 ## 8. Before publishing: the editor helps
 
 - **Needed to publish / Recommended** at the top of the form lists what is missing; "recommended" never blocks.

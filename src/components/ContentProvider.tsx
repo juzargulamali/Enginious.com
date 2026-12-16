@@ -22,6 +22,7 @@ export interface ClientContent {
   techCategories: TechCategoryDef[];
   techTags: import("@/content/technologies").TechTagDef[];
   industries: import("@/lib/cms/dictionary").IndustryDef[];
+  projectAliases: Record<string, string>;
   mapPlaces: MapPlaceInput[];
   people: Person[];
   leaders: Record<string, LeaderInfo>;

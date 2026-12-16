@@ -61,14 +61,43 @@ test("reference project: shape-checked, optional, and kept out when malformed", 
   }
 });
 
-test("reference project is stored as the source address and read back, whatever the title holds", async () => {
-  const { referencePath, parseReferencePath } = await import("./enquiry.ts");
+test("reference project: stored with its stable id and title, read back; a long technology list is kept whole", async () => {
+  const { referencePath, parseReferencePath, enquiryTechnologies, overflowPath, parseEnquiry, MAX_ENQUIRY_TECH } = await import("./enquiry.ts");
+  const id = "3f0c2a8e-1b7d-4c55-9e21-0a1b2c3d4e5f";
   for (const title of ["World Health Expo (WHX)", "Tom & Jerry = 100% #1?", "Poznań: wystawa „Światło”", "  spaced   out  "]) {
-    const path = referencePath("whx-2026", title);
-    assert.ok(path.startsWith("/contact?project=whx-2026&title=") && path.length <= 200 + 400);
-    assert.deepEqual(parseReferencePath(path), { slug: "whx-2026", title: title.replace(/\s+/g, " ").trim() });
+    const path = referencePath("whx-2026", title, { id });
+    assert.deepEqual(parseReferencePath(path), { slug: "whx-2026", title: title.replace(/\s+/g, " ").trim(), id });
   }
-  assert.equal(referencePath("a", "x".repeat(500)).length < 200, true); // fits the stored column limit used by the route
   for (const other of [null, undefined, "", "/contact", "/work/whx", "/contact?region=ksa", "/contact?project=Bad Slug", "https://x.test/contact?project=whx"]) assert.equal(parseReferencePath(other), null);
-  assert.deepEqual(parseReferencePath("/contact?project=whx"), { slug: "whx", title: "whx" });
+  assert.deepEqual(parseReferencePath("/contact?project=whx"), { slug: "whx", title: "whx" }, "older enquiries without an id still read");
+  assert.deepEqual(parseReferencePath("/contact?project=whx&title=WHX&id=not-an-id"), { slug: "whx", title: "WHX" });
+  // The column holds twelve; the rest travels with the reference (or alone) and the full list is read back in order, without duplicates.
+  const all = Array.from({ length: 15 }, (_, i) => `tech-${i + 1}`);
+  assert.deepEqual(enquiryTechnologies(all.slice(0, 12), referencePath("ghe", "GHE", { id, also: all.slice(12) })), all);
+  assert.deepEqual(enquiryTechnologies(all.slice(0, 12), overflowPath(all.slice(12))), all);
+  assert.deepEqual(enquiryTechnologies(["a"], "/contact?also=a,Bad Slug,b"), ["a", "b"]);
+  assert.deepEqual(enquiryTechnologies(["a"], "/contact"), ["a"]);
+  assert.deepEqual(enquiryTechnologies(null, null), []);
+  // Limits are stated, not applied silently.
+  const base = { submissionId: "3f0c2a8e-1b7d-4c55-9e21-0a1b2c3d4e5f", region: "uae", name: "N", email: "n@client.test", message: "A long enough message." };
+  const ok = parseEnquiry({ ...base, technologies: Array.from({ length: 13 }, (_, i) => `t-${i}`), referenceProject: "ghe", referenceProjectId: id.toUpperCase() });
+  assert.ok(ok.ok && !ok.honeypot && ok.value.technologies.length === 13 && ok.value.referenceProjectId === id, "thirteen technologies are accepted");
+  const many = parseEnquiry({ ...base, technologies: Array.from({ length: MAX_ENQUIRY_TECH + 2 }, (_, i) => `t-${i}`) });
+  assert.ok(!many.ok && /up to 40 technologies.*deselect 2/.test(many.errors.technologies ?? ""));
+  const bad = parseEnquiry({ ...base, referenceProjectId: "nope" });
+  assert.ok(!bad.ok && bad.errors.referenceProject);
+});
+
+test("reference identity: the id decides; a slug alone is trusted only on evidence", async () => {
+  const { resolveReference } = await import("./enquiry.ts");
+  const A = { id: "11111111-1111-4111-8111-111111111111", slug: "whx-2026" }, B = { id: "22222222-2222-4222-8222-222222222222", slug: "whx" }, S = { slug: "starter" };
+  const projects = [A, B, S];
+  assert.equal(resolveReference(projects, {}, "whx", A.id), A, "renamed project: found by id although the link still says the old slug, which B now holds");
+  assert.equal(resolveReference(projects, {}, "whx", "33333333-3333-4333-8333-333333333333"), undefined, "unknown or unpublished id: nothing, never the slug's present holder");
+  assert.equal(resolveReference(projects, {}, "whx", "nope"), undefined);
+  assert.equal(resolveReference(projects, {}, "starter", null), S, "older link: exact slug of a published project");
+  assert.equal(resolveReference(projects, { "old-whx": "whx-2026" }, "old-whx", null), A, "older link: old slug followed through its redirect");
+  assert.equal(resolveReference(projects, { whx: "" }, "whx", null), undefined, "older link to a reused slug with conflicting evidence: not trusted");
+  assert.equal(resolveReference(projects, { gone: "" }, "gone", null), undefined);
+  for (const s of ["missing", "", null, undefined, "Bad Slug", "constructor", "__proto__"]) assert.equal(resolveReference(projects, {}, s, null), undefined);
 });

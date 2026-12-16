@@ -1,6 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { makeReference, parseEnquiry, referencePath } from "@/lib/enquiry";
+import { TECH_COLUMN_MAX, makeReference, overflowPath, parseEnquiry, referencePath, resolveReference } from "@/lib/enquiry";
 import { getContent } from "@/lib/content/load";
 import { checkLimits, clientIp } from "@/lib/rate-limit";
 import { notifyEnquiry } from "@/lib/enquiry-notify";
@@ -56,14 +56,21 @@ export async function POST(request: Request) {
   // dropped without an error, and technologies that are not public are left out; the enquiry itself is never refused for this.
   // If the content cannot be read, the technologies are kept as sent (shape-checked) and no reference project is recorded.
   let technologies = v.technologies;
+  let ref: { slug: string; title: string; id?: string } | undefined;
   try {
     const content = await getContent();
     if (content.technologies.length) technologies = technologies.filter((s) => content.technologies.some((t) => t.slug === s));
-    const ref = v.referenceProject ? content.projects.find((p) => p.slug === v.referenceProject) : undefined;
-    if (ref) sourcePath = referencePath(ref.slug, ref.title);
+    // The stable id decides when the link carried one (a renamed project is still found; a slug reused by another project is not trusted).
+    ref = resolveReference(content.projects, content.projectAliases, v.referenceProject, v.referenceProjectId);
   } catch {
     /* content unavailable: store the enquiry without the reference */
   }
+  // The column holds twelve (database check, no migration); a longer final selection is kept whole: the rest travels in source_path
+  // and the inbox and the staff email read both. The reference project is recorded whatever the technology selection is.
+  const also = technologies.slice(TECH_COLUMN_MAX);
+  technologies = technologies.slice(0, TECH_COLUMN_MAX);
+  if (ref) sourcePath = referencePath(ref.slug, ref.title, { id: ref.id, also });
+  else if (also.length) sourcePath = overflowPath(also);
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const reference = makeReference((n) => crypto.getRandomValues(new Uint8Array(n)));

@@ -197,7 +197,7 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
       <section className="panel pj-cta" aria-labelledby="pj-cta" data-project-section="cta">
         <h2 id="pj-cta" style={{ fontSize: "1.6rem" }}>Start a similar project</h2>
         <p className="muted" style={{ margin: "10px 0 18px", maxWidth: "60ch" }}>{techs.length ? `Tell us about your event or space. This project and ${techs.length === 1 ? "its technology" : "its technologies"} are added to your enquiry as a starting point, and you can change them on the next page.` : "Tell us about your event or space. This project is added to your enquiry as a reference, and you can remove it on the next page."}</p>
-        <Link href={`/contact?project=${p.slug}`} className="btn btn-primary" data-project-cta>Start a similar project →</Link>
+        <Link href={`/contact?project=${p.slug}${p.id ? `&pid=${p.id}` : ""}`} className="btn btn-primary" data-project-cta>Start a similar project →</Link>
       </section>
     </div>
   );

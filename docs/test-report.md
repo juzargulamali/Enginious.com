@@ -89,3 +89,16 @@ Found and fixed by these runs: a doubled anchor offset on the new Solutions sect
 | Not run | `rls.sh` (no SQL changed), media, showroom and video suites (untouched areas); real browsers and devices; anything hosted |
 
 Test fixtures: the starter clients are stand-ins, so `scripts/test/lib-adopt.cjs` records their permissions by local SQL before the reviewed import. No real enquiry or email was sent; the enquiry checks post to the local API and the local mail stand-in.
+
+## Phase 3 sign-off corrections (16 December 2026, local stand-ins only)
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit`, `npx eslint src` | clean |
+| `npm test` | 163 pass, 0 fail |
+| Production build | one clean build, reused by the suites below |
+| `reference-e2e` (new: project with 13 technologies; brief overlapping the project; fold and counts; a removed suggestion stays removed and nothing is added; Clear / Select all; destination shown, suggested, accepted and kept; stored enquiry, CMS enquiry page and email carry the final choice; cleared suggestions keep the reference; two-technology project; multi-country project neutral; phone layout; renamed, reused, unpublished and missing references; title at submission) | 45 pass, 0 fail |
+| `correction-e2e` (reference section moved to `reference-e2e`) 59 · `enquiry-e2e` 39 · `regions-e2e` 34 | all pass |
+| Not run | every other suite and `rls.sh` (untouched areas, no SQL changed); real browsers and devices; anything hosted |
+
+No real enquiry or email was sent: the checks use the local database and the local mail stand-in.

@@ -3,7 +3,6 @@
 // project reaching a stored enquiry, technology pages without empty headings, and the compact Work filters.
 // Everything written here is an isolated FIXTURE in the local test database. No real enquiry or email leaves this machine.
 const { chromium } = require("playwright");
-const crypto = require("crypto");
 const { importDrafts, adoptAll, approveFixtureClients } = require("./lib-adopt.cjs");
 const BASE = process.argv[2] || "http://localhost:3300";
 const SHOTS = process.env.SHOTS || "";
@@ -160,39 +159,7 @@ const reviewAndPublishPlain = async (p) => {
   sql(`update content_items set draft = draft || '{"industries":[{"label":"Defence & Aviation","aliases":"Defense"}]}'::jsonb where id='${sid}'`);
   void sectors;
 
-  // ===== 5. Start a similar project
-  await w.goto(BASE + "/work/whx", { waitUntil: "load" });
-  const cta = await w.locator("a[data-project-cta]").first().getAttribute("href");
-  ok("the case-study button carries the project, not a single technology", cta === "/contact?project=whx", cta);
-  await w.goto(BASE + "/contact?tech=tri-helix", { waitUntil: "load" }); await sleep(800); // an earlier selection in the brief
-  await w.goto(BASE + cta, { waitUntil: "load" }); await sleep(1000);
-  ok("Contact shows the reference project", (await w.locator("[data-ref-project='whx']").count()) === 1 && /WHX/i.test(await w.locator("[data-ref-project='whx']").innerText()));
-  const chips = () => w.$$eval("[data-ref-tech]", (els) => els.map((e) => `${e.getAttribute("data-ref-tech")}${e.getAttribute("data-suggested") ? "*" : ""}`));
-  const first = await chips();
-  ok("both technologies of the project are offered, marked as suggestions, next to the earlier selection", first.includes("dna-xs*") && first.includes("arc-shift*") && first.includes("tri-helix") && new Set(first.map((x) => x.replace("*", ""))).size === first.length, first.join());
-  await w.locator("[data-ref-project='whx']").scrollIntoViewIfNeeded(); await shot(w, "contact-reference");
-  await w.locator("[data-ref-tech='arc-shift']").click(); await sleep(400);
-  await w.reload({ waitUntil: "load" }); await sleep(900);
-  const second = await chips();
-  ok("a removed suggestion is not added again on reload", !second.some((x) => x.startsWith("arc-shift")) && second.includes("dna-xs*") && second.includes("tri-helix"), second.join());
-  await w.locator("[data-ref-project-remove]").click(); await sleep(500);
-  ok("the reference can be removed; the earlier selection stays", (await w.locator("[data-ref-project]").count()) === 0 && (await chips()).includes("tri-helix") && !/project=/.test(w.url()));
-  ok("an unpublished or unknown project in the link shows no reference", await (async () => { await w.goto(BASE + "/contact?project=no-such-project", { waitUntil: "load" }); await sleep(700); return (await w.locator("[data-ref-project]").count()) === 0 && (await w.locator("form").count()) >= 1; })());
-  // Stored enquiry (LOCAL API and local mail stand-in only).
-  const body = (extra) => ({ submissionId: crypto.randomUUID(), region: "uae", name: "Fixture Visitor", email: "fixture@client.test", company: "Fixture Co", country: "UAE", projectType: "event", eventDate: "", budget: "50-150k", message: "Fixture enquiry about a similar project.", technologies: ["dna-xs", "arc-shift"], website: "", sourcePath: "/contact", ...extra });
-  let r = await fetch(BASE + "/api/enquiries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body({ referenceProject: "whx" })) }); let j = await r.json();
-  const row = sql(`select source_path || '|' || technologies::text || '|' || region from enquiries where reference='${j.reference}'`);
-  ok("the stored enquiry carries the reference project and both technologies, and keeps its region", r.status === 201 && /^\/contact\?project=whx&title=/.test(row) && /\{dna-xs,arc-shift\}\|uae$/.test(row), row);
-  r = await fetch(BASE + "/api/enquiries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body({ referenceProject: "phase-three-not-published", technologies: ["dna-xs", "not-a-technology"], email: "fixture2@client.test" })) }); j = await r.json();
-  const row2 = sql(`select source_path || '|' || technologies::text from enquiries where reference='${j.reference}'`);
-  ok("a project or technology that is not published is dropped on the server; the enquiry is still stored", r.status === 201 && row2 === "/contact|{dna-xs}", row2);
-  const eid = sql("select id from enquiries where source_path like '/contact?project=whx%' limit 1");
-  await p.goto(`${BASE}/admin/enquiries/${eid}`, { waitUntil: "load" });
-  ok("the enquiry in the CMS shows the reference project", (await p.locator("[data-enquiry-ref]").count()) === 1 && /WHX/i.test(await p.locator("[data-enquiry-ref]").innerText()));
-  await shot(p, "enquiry-reference");
-  await sleep(1200);
-  const sent = await (await fetch("http://127.0.0.1:54399/__sent")).json().catch(() => []);
-  ok("the staff notification names the reference project (local mail stand-in)", sent.some((m) => /Reference project: .*\(\/work\/whx\)/.test(`${m.text || ""}${m.html || ""}`)), sent.length ? Object.keys(sent[0]).join() : "no mail");
+  // ===== 5. Start a similar project: see scripts/test/reference-e2e.cjs (reference project, technology selection, identity, destination).
 
   // ===== 6. Technology pages: no heading without content
   const emptyHeads = async (slug) => { await w.goto(BASE + "/technologies/" + slug, { waitUntil: "load" }); await sleep(500); return w.evaluate(() => [...document.querySelectorAll("main h2, main h3")].filter((h) => { let n = h.nextElementSibling; while (n && /^H[1-6]$/.test(n.tagName) === false && !(n.textContent || "").trim() && !n.querySelector("img,video,iframe,svg,a,button")) n = n.nextElementSibling; return !n || /^H[23]$/.test(n.tagName) && n.tagName <= h.tagName; }).map((h) => h.textContent)); };

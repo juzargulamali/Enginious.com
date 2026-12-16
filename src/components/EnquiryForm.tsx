@@ -8,6 +8,7 @@ import { BUDGETS, PROJECT_TYPES, type RegionKey } from "@/content/site";
 import { useBrief } from "./BriefProvider";
 import { useContent } from "./ContentProvider";
 import { Photo } from "./Photo";
+import { MAX_ENQUIRY_TECH, resolveReference } from "@/lib/enquiry";
 
 type Errors = Record<string, string>;
 type State = { s: "idle" } | { s: "sending" } | { s: "error"; message: string } | { s: "done"; reference: string; attach?: { stored: number; failed: string[] } };
@@ -41,12 +42,19 @@ const writeDismissed = (slug: string, list: string[]) => {
   dismissListeners.forEach((l) => l());
 };
 const subscribeDismissed = (cb: () => void) => { dismissListeners.add(cb); return () => { dismissListeners.delete(cb); }; };
-const MAX_TECH = 12;
+// The office the visitor chose explicitly (a card, the "Send to" list, or a link that named one). Kept for the browser session so a later
+// "Start a similar project" does not fall back to the default office. It is applied by writing ?region= into the address, which stays
+// the single record of the choice.
+const REGION_KEY = "enginious.enquiry.region";
+const readRegion = (): string | null => { try { return sessionStorage.getItem(REGION_KEY); } catch { return null; } };
+const writeRegion = (k: string) => { try { sessionStorage.setItem(REGION_KEY, k); } catch { /* not remembered */ } };
+const SUGGEST_FOLD = 6; // suggestions shown before "Show all"
 
 export function EnquiryForm() {
   const params = useSearchParams();
   const brief = useBrief();
-  const { regions: REGIONS, general: GENERAL_CONTACT, techBySlug, projectBySlug, imageById, imageForSlot } = useContent();
+  const { regions: REGIONS, general: GENERAL_CONTACT, techBySlug, projects: PROJECTS, projectAliases, imageById, imageForSlot } = useContent();
+  const [showAll, setShowAll] = useState(false);
   const [projectType, setProjectType] = useState<string>("event");
   const [errors, setErrors] = useState<Errors>({});
   const [state, setState] = useState<State>({ s: "idle" });
@@ -60,35 +68,55 @@ export function EnquiryForm() {
   // The address is the single record of the chosen office: the cards, the "goes to" panel and the submitted region all read it, so a
   // refresh, a copied link and back/forward always agree with what is shown. Choosing an office adds a history entry and changes only
   // ?region= (tech, any other parameter and the #hash are kept); the form is not remounted, so what has been typed stays.
-  const region: RegionKey = isRegion(r) ? r : "uae";
+  const explicitRegion = isRegion(r);
+  const region: RegionKey = explicitRegion ? r : "uae";
   const chooseRegion = (k: RegionKey) => {
-    if (k === region) return;
+    writeRegion(k);
+    if (k === region && explicitRegion) return;
     const url = new URL(window.location.href);
     url.searchParams.set("region", k);
     window.history.pushState(null, "", url);
   };
+  // An office named in the address is an explicit choice: remember it. With none in the address, restore the one chosen earlier in this
+  // session (the address is rewritten in place, so Back does not gain a step). A reference project never changes the office by itself.
+  useEffect(() => {
+    if (explicitRegion) { writeRegion(region); return; }
+    const earlier = readRegion();
+    if (isRegion(earlier)) { const url = new URL(window.location.href); url.searchParams.set("region", earlier); window.history.replaceState(null, "", url); }
+  }, [explicitRegion, region]);
   useEffect(() => {
     if (tech && techBySlug(tech) && !brief.has(tech)) brief.toggle(tech);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tech]);
 
-  // ---- Reference project ("Start a similar project"): ?project=<slug>. Only a PUBLISHED project is recognised (the content context
-  // holds nothing else); an unknown, renamed away or unpublished slug shows nothing and sends nothing. Its technologies are SUGGESTED:
-  // listed with the visitor's own selections, marked as coming from the project, never written into the saved brief, and each can be
-  // removed. Removing the project removes its remaining suggestions and drops ?project= from the address.
+  // ---- Reference project ("Start a similar project"): ?project=<slug>&pid=<stable id>. The id decides when present (a renamed project is
+  // still found; a slug that another project took over is not trusted). Only a PUBLISHED project is recognised; anything else shows
+  // nothing and sends nothing. EVERY technology of the project is listed as a suggestion, selected to begin with; the visitor switches
+  // each one on or off. Nothing is cut and nothing is added when one is switched off: what is off stays off for this browser session.
+  // The visitor's own selection (the brief) is separate and is never changed by the reference project.
   const projectParam = params.get("project");
-  const refProject = projectParam && /^[a-z0-9-]{1,60}$/.test(projectParam) ? projectBySlug(projectParam) : undefined;
-  const refSlug = refProject?.slug ?? "";
-  const dismissedRaw = useSyncExternalStore(subscribeDismissed, () => (refSlug ? readDismissed(refSlug) : "[]"), () => "[]");
+  const refProject = resolveReference(PROJECTS, projectAliases, projectParam, params.get("pid"));
+  const refKey = refProject ? refProject.id ?? refProject.slug : "";
+  const dismissedRaw = useSyncExternalStore(subscribeDismissed, () => (refKey ? readDismissed(refKey) : "[]"), () => "[]");
   const dismissed: string[] = (() => { try { const v = JSON.parse(dismissedRaw); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })();
-  const suggested = refProject ? [...new Set(refProject.technologies)].filter((s) => techBySlug(s) && !brief.items.includes(s) && !dismissed.includes(s)).slice(0, Math.max(0, MAX_TECH - brief.items.length)) : [];
-  const selectedTech = [...brief.items, ...suggested];
-  const removeSuggested = (s: string) => { if (refSlug) writeDismissed(refSlug, [...new Set([...dismissed, s])]); };
+  const projectTech = refProject ? [...new Set(refProject.technologies)].filter((s) => techBySlug(s)) : [];
+  const suggestions = projectTech.filter((s) => !brief.items.includes(s));
+  const chosenSuggestions = suggestions.filter((s) => !dismissed.includes(s));
+  const selectedTech = [...brief.items, ...chosenSuggestions];
+  const overLimit = Math.max(0, selectedTech.length - MAX_ENQUIRY_TECH);
+  const setDismissed = (list: string[]) => { if (refKey) writeDismissed(refKey, [...new Set(list)]); };
+  const toggleSuggested = (s: string) => setDismissed(dismissed.includes(s) ? dismissed.filter((x) => x !== s) : [...dismissed, s]);
+  // Removing one of the visitor's own technologies that the project also uses must not bring it back as a suggestion.
+  const removeOwn = (s: string) => { if (projectTech.includes(s)) setDismissed([...dismissed, s]); brief.remove(s); };
   const removeReference = () => {
     const url = new URL(window.location.href);
-    url.searchParams.delete("project");
+    url.searchParams.delete("project"); url.searchParams.delete("pid");
     window.history.replaceState(null, "", url);
   };
+  // Where the reference project was delivered, offered as a choice when the visitor has not chosen an office and the project sits in
+  // exactly one region. A project in several countries, or an international one, suggests nothing.
+  const refRegion = refProject && isRegion(refProject.region) && (refProject.countries?.length ?? 0) <= 1 ? refProject.region : null;
+  const suggestRegion = !explicitRegion && refRegion && refRegion !== region ? refRegion : null;
   const refCover = refProject ? [refProject.cover, ...(refProject.media ?? [])].find((id): id is string => !!id && !!imageById(id)) : undefined;
 
   const reg = REGIONS[region];
@@ -101,7 +129,8 @@ export function EnquiryForm() {
     if (state.s === "sending") return;
     const fd = new FormData(e.currentTarget);
     const val = (k: string) => String(fd.get(k) ?? "").trim();
-    const body = { submissionId: (idRef.current ??= crypto.randomUUID()), region, name: val("name"), email: val("email"), company: val("company"), country: val("country"), projectType, eventDate: val("eventDate"), budget: val("budget"), message: val("message"), technologies: selectedTech, referenceProject: refSlug || undefined, website: val("website"), sourcePath: window.location.pathname };
+    const body = { submissionId: (idRef.current ??= crypto.randomUUID()), region, name: val("name"), email: val("email"), company: val("company"), country: val("country"), projectType, eventDate: val("eventDate"), budget: val("budget"), message: val("message"), technologies: selectedTech, referenceProject: refProject?.slug, referenceProjectId: refProject?.id, website: val("website"), sourcePath: window.location.pathname };
+    if (overLimit > 0) { setState({ s: "error", message: `Please deselect ${overLimit} technolog${overLimit === 1 ? "y" : "ies"}: an enquiry can list up to ${MAX_ENQUIRY_TECH}.` }); return; }
     setErrors({});
     setState({ s: "sending" });
     try {
@@ -167,18 +196,37 @@ export function EnquiryForm() {
     </>
   );
 
+  const name = (s: string) => techBySlug(s)?.name ?? s;
+  const shownSuggestions = showAll ? suggestions : suggestions.slice(0, SUGGEST_FOLD);
   const exp = () => (
-    <div className="ct-exp">
-      <p className="eyebrow">Selected experiences (optional)</p>
-      {selectedTech.length === 0 ? (
-        <p className="muted" style={{ marginTop: 8, fontSize: "0.92rem" }}>None yet. <Link href="/technologies" className="accent">Explore technologies →</Link></p>
-      ) : (
-        <ul style={{ display: "flex", gap: 8, flexWrap: "wrap", listStyle: "none", padding: 0, margin: "10px 0 0" }}>
-          {brief.items.map((s) => <li key={s}><button type="button" className="chip" data-ref-tech={s} data-ref-tech-remove aria-label={`Remove ${techBySlug(s)?.name ?? s} from brief`} onClick={() => brief.remove(s)}>{techBySlug(s)?.name ?? s} ✕</button></li>)}
-          {suggested.map((s) => <li key={s}><button type="button" className="chip ct-sug" data-ref-tech={s} data-suggested="1" data-ref-tech-remove aria-label={`Remove ${techBySlug(s)?.name ?? s} (suggested by ${refProject!.title})`} onClick={() => removeSuggested(s)}>{techBySlug(s)?.name ?? s} <small>from this project</small> ✕</button></li>)}
-        </ul>
+    <div className="ct-exp" data-tech-total={selectedTech.length}>
+      <p className="eyebrow">Selected experiences (optional){selectedTech.length > 0 ? ` · ${selectedTech.length}` : ""}</p>
+      {brief.items.length === 0 && suggestions.length === 0 && <p className="muted" style={{ marginTop: 8, fontSize: "0.92rem" }}>None yet. <Link href="/technologies" className="accent">Explore technologies →</Link></p>}
+      {brief.items.length > 0 && (
+        <div className="ct-tgroup" data-tech-own>
+          {refProject && <p className="ct-tlabel">Your selection ({brief.items.length})</p>}
+          <ul className="ct-tlist">
+            {brief.items.map((s) => <li key={s}><button type="button" className="chip" data-ref-tech={s} data-selected="1" data-ref-tech-remove aria-label={`Remove ${name(s)} from your selection`} onClick={() => removeOwn(s)}>{name(s)}{projectTech.includes(s) && <small>also in this project</small>} ✕</button></li>)}
+          </ul>
+        </div>
       )}
-      {suggested.length > 0 && <p className="muted" style={{ marginTop: 8, fontSize: "0.82rem" }}>Technologies marked &ldquo;from this project&rdquo; were used on {refProject!.title}. Remove any that do not fit your plans.</p>}
+      {refProject && suggestions.length > 0 && (
+        <div className="ct-tgroup" data-tech-suggested role="group" aria-label={`Technologies used on ${refProject.title}`}>
+          <div className="ct-thead">
+            <p className="ct-tlabel" role="status" data-suggest-count>From {refProject.title}: {chosenSuggestions.length} of {suggestions.length} selected</p>
+            <span className="ct-tact">
+              <button type="button" className="wk-clear" data-suggest-all disabled={chosenSuggestions.length === suggestions.length} onClick={() => setDismissed(dismissed.filter((x) => !suggestions.includes(x)))}>Select all</button>
+              <button type="button" className="wk-clear" data-suggest-none disabled={chosenSuggestions.length === 0} onClick={() => setDismissed([...dismissed, ...suggestions])}>Clear suggestions</button>
+            </span>
+          </div>
+          <ul className="ct-tlist" id="ct-sug-list">
+            {shownSuggestions.map((s) => { const on = !dismissed.includes(s); return <li key={s}><button type="button" className="chip ct-sug" aria-pressed={on} data-ref-tech={s} data-suggested="1" data-selected={on ? "1" : "0"} onClick={() => toggleSuggested(s)}><span aria-hidden="true">{on ? "✓" : "+"}</span> {name(s)}</button></li>; })}
+          </ul>
+          {suggestions.length > SUGGEST_FOLD && <button type="button" className="wk-clear" aria-expanded={showAll} aria-controls="ct-sug-list" data-suggest-more onClick={() => setShowAll((v) => !v)}>{showAll ? "Show fewer" : `Show all ${suggestions.length} (${suggestions.length - SUGGEST_FOLD} more)`}</button>}
+          <p className="muted" style={{ fontSize: "0.82rem", margin: 0 }}>These were used on the reference project. Each one that is ticked is sent with your enquiry; tap to leave one out. The reference project itself is sent either way.</p>
+        </div>
+      )}
+      {overLimit > 0 && <p className="err" role="alert" data-tech-limit>An enquiry can list up to {MAX_ENQUIRY_TECH} technologies and {selectedTech.length} are selected. Please deselect {overLimit}; you can describe the rest in your message.</p>}
       {fe("technologies")}
     </div>
   );
@@ -262,6 +310,21 @@ export function EnquiryForm() {
               </div>
             )}
             <div id="brief">{exp()}</div>
+            <div className="ct-dest" data-enquiry-destination={region}>
+              <div className="field" style={{ margin: 0 }}>
+                <label htmlFor="dest">Send this enquiry to</label>
+                <select id="dest" className="select" value={region} onChange={(e) => { if (isRegion(e.target.value)) chooseRegion(e.target.value); }}>
+                  {Object.values(REGIONS).map((x) => <option key={x.key} value={x.key}>{x.cardTitle ?? CARD[x.key].title}: {x.cardSubtitle ?? CARD[x.key].sub}</option>)}
+                </select>
+              </div>
+              {suggestRegion && (
+                <p className="muted ct-dest-s" data-region-suggestion={suggestRegion}>
+                  {refProject!.title} was delivered by our {CARD[suggestRegion].title} team. Your enquiry goes to {CARD[region].title} unless you change it.{" "}
+                  <button type="button" className="wk-clear" onClick={() => chooseRegion(suggestRegion)}>Send to {CARD[suggestRegion].title} instead</button>{" "}
+                  <button type="button" className="wk-clear" data-region-keep onClick={() => chooseRegion(region)}>Keep {CARD[region].title}</button>
+                </p>
+              )}
+            </div>
             <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}><label>Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
             <div aria-live="assertive">{state.s === "error" && <p className="err" role="alert">{state.message}</p>}</div>
             <button type="submit" className="btn btn-primary btn-lg" disabled={state.s === "sending"}>{state.s === "sending" ? "Sending…" : "Send enquiry →"}</button>

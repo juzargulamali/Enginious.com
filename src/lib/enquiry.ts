@@ -18,6 +18,8 @@ export interface EnquiryInput {
   technologies: string[];
   /** Slug of the case study the visitor started from ("Start a similar project"). Shape-checked here; the route checks it is published. */
   referenceProject: string | null;
+  /** Stable id of that case study (new links carry it). When present it alone decides which project is meant. */
+  referenceProjectId: string | null;
 }
 
 export type FieldErrors = Partial<Record<keyof EnquiryInput | "form", string>>;
@@ -29,6 +31,10 @@ export type ParseResult =
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]{2,}$/;
 const SLUG = /^[a-z0-9-]{1,60}$/;
+/** The most technologies one enquiry may carry (own selection plus reference-project suggestions). Over the limit is an error the visitor sees, never a cut. */
+export const MAX_ENQUIRY_TECH = 40;
+/** The `technologies` column holds at most this many (database check); the rest of a longer list travels in `source_path` (see referencePath). */
+export const TECH_COLUMN_MAX = 12;
 
 const str = (v: unknown, max: number): string | null => {
   if (typeof v !== "string") return null;
@@ -87,8 +93,10 @@ export function parseEnquiry(raw: unknown): ParseResult {
 
   let technologies: string[] = [];
   if (b.technologies !== undefined) {
-    if (!Array.isArray(b.technologies) || b.technologies.length > 12 || !b.technologies.every((t) => typeof t === "string" && SLUG.test(t)))
+    if (!Array.isArray(b.technologies) || !b.technologies.every((t) => typeof t === "string" && SLUG.test(t)))
       errors.technologies = "Invalid technology selection.";
+    else if (new Set(b.technologies as string[]).size > MAX_ENQUIRY_TECH)
+      errors.technologies = `An enquiry can list up to ${MAX_ENQUIRY_TECH} technologies. Please deselect ${new Set(b.technologies as string[]).size - MAX_ENQUIRY_TECH} and describe the rest in your message.`;
     else technologies = [...new Set(b.technologies as string[])];
   }
 
@@ -96,6 +104,12 @@ export function parseEnquiry(raw: unknown): ParseResult {
   if (b.referenceProject !== undefined && b.referenceProject !== null && b.referenceProject !== "") {
     if (typeof b.referenceProject !== "string" || !SLUG.test(b.referenceProject)) errors.referenceProject = "Invalid reference project.";
     else referenceProject = b.referenceProject;
+  }
+
+  let referenceProjectId: string | null = null;
+  if (b.referenceProjectId !== undefined && b.referenceProjectId !== null && b.referenceProjectId !== "") {
+    if (typeof b.referenceProjectId !== "string" || !UUID.test(b.referenceProjectId)) errors.referenceProject = "Invalid reference project.";
+    else referenceProjectId = b.referenceProjectId.toLowerCase();
   }
 
   if (Object.keys(errors).length) return { ok: false, errors };
@@ -116,6 +130,7 @@ export function parseEnquiry(raw: unknown): ParseResult {
       budget,
       technologies,
       referenceProject,
+      referenceProjectId,
     },
   };
 }
@@ -130,22 +145,50 @@ export function makeReference(random: (n: number) => Uint8Array): string {
 }
 
 /**
- * The reference project of an enquiry is kept in the existing `source_path` column (no schema change), as the address the visitor was on:
- * `/contact?project=<slug>&title=<title>`. The SERVER builds it from the published project, so the title is never visitor-supplied text.
- * `parseReferencePath` reads it back for the inbox and the staff email; anything else in the column (an ordinary path) yields null.
+ * Which published project a reference means. `id` (new links) decides alone: a project that was renamed is still found, and if that
+ * project is no longer public nothing is returned, even when another project now holds the slug. A slug-only reference (older links)
+ * is accepted only on reliable evidence: the slug of a published project that no redirect contradicts, or an old slug whose redirect
+ * leads to a published project. `aliases` maps an old slug to the current one, or to "" when the old slug is ambiguous (reused).
  */
-export function referencePath(slug: string, title: string): string {
-  const q = new URLSearchParams({ project: slug, title: title.replace(/\s+/g, " ").trim().slice(0, 100) });
+export function resolveReference<P extends { slug: string; id?: string }>(projects: readonly P[], aliases: Readonly<Record<string, string>>, slug: string | null | undefined, id: string | null | undefined): P | undefined {
+  if (id) return UUID.test(id) ? projects.find((p) => p.id?.toLowerCase() === id.toLowerCase()) : undefined;
+  if (!slug || !SLUG.test(slug)) return undefined;
+  const alias = Object.prototype.hasOwnProperty.call(aliases, slug) ? aliases[slug] : undefined;
+  if (alias === "") return undefined;
+  return projects.find((p) => p.slug === (alias ?? slug));
+}
+
+/**
+ * The reference project of an enquiry is kept in the existing `source_path` column (no schema change), as the address the visitor was on:
+ * `/contact?project=<slug>&id=<stable id>&title=<title at submission>[&also=<technologies beyond the column limit>]`.
+ * The SERVER builds it from the published project, so the title is never visitor-supplied text; the title is kept as the historical
+ * record even if the project is later renamed or removed. `parseReferencePath` reads it back for the inbox and the staff email.
+ */
+export function referencePath(slug: string, title: string, extra: { id?: string; also?: readonly string[] } = {}): string {
+  const q = new URLSearchParams({ project: slug });
+  if (extra.id && UUID.test(extra.id)) q.set("id", extra.id.toLowerCase());
+  q.set("title", title.replace(/\s+/g, " ").trim().slice(0, 100));
+  if (extra.also?.length) q.set("also", extra.also.join(","));
   return `/contact?${q.toString()}`;
 }
-export function parseReferencePath(sourcePath: string | null | undefined): { slug: string; title: string } | null {
+/** A technology list longer than the column allows, kept without a reference project: `/contact?also=a,b`. */
+export function overflowPath(also: readonly string[]): string { return `/contact?also=${also.join(",")}`; }
+const alsoOf = (q: URLSearchParams): string[] => (q.get("also") ?? "").split(",").filter((s) => SLUG.test(s));
+export function parseReferencePath(sourcePath: string | null | undefined): { slug: string; title: string; id?: string } | null {
   if (typeof sourcePath !== "string" || !sourcePath.startsWith("/contact?")) return null;
   try {
     const q = new URLSearchParams(sourcePath.slice("/contact?".length));
     const slug = q.get("project");
     if (!slug || !SLUG.test(slug)) return null;
-    return { slug, title: (q.get("title") ?? "").trim() || slug };
+    const id = q.get("id");
+    return { slug, title: (q.get("title") ?? "").trim() || slug, ...(id && UUID.test(id) ? { id } : {}) };
   } catch {
     return null;
   }
+}
+/** The visitor's complete final technology selection: the column plus anything that did not fit it. */
+export function enquiryTechnologies(column: readonly string[] | null | undefined, sourcePath: string | null | undefined): string[] {
+  const out = [...(column ?? [])];
+  if (typeof sourcePath === "string" && sourcePath.startsWith("/contact?")) { try { for (const s of alsoOf(new URLSearchParams(sourcePath.slice("/contact?".length)))) if (!out.includes(s)) out.push(s); } catch { /* unreadable: the column stands */ } }
+  return out;
 }

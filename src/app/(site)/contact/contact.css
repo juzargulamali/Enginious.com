@@ -76,6 +76,21 @@
 .ct-ref-t a { color: #fff; }
 .ct-ref-n { font-size: 0.82rem; }
 .ct-ref-x { flex: none; min-height: 36px; padding: 0 0.9rem; font-size: 0.85rem; }
+.ct-tgroup { display: grid; gap: 8px; margin-top: 12px; }
+.ct-tgroup + .ct-tgroup { padding-top: 12px; border-top: 1px solid var(--line); }
+.ct-thead { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; justify-content: space-between; }
+.ct-tlabel { margin: 0; font-size: 0.85rem; color: #c8dade; overflow-wrap: anywhere; }
+.ct-tact { display: inline-flex; gap: 14px; }
+.ct-tlist { display: flex; gap: 8px; flex-wrap: wrap; list-style: none; padding: 0; margin: 0; }
+.ct-tlist .chip { min-height: 36px; max-width: 100%; text-align: left; }
+.ct-tlist .chip small { color: var(--neon); font-size: 0.72rem; margin-inline: 6px 2px; }
 .ct-sug { border-style: dashed; }
-.ct-sug small { color: var(--neon); font-size: 0.72rem; margin-inline: 2px; }
+.ct-sug[aria-pressed="false"] { opacity: 0.6; }
+.ct-sug[aria-pressed="true"] { border-style: solid; border-color: var(--brand-deep); }
+.ct-exp .wk-clear, .ct-dest .wk-clear { background: none; border: 0; padding: 0.2rem 0; font: inherit; font-size: 0.85rem; color: var(--brand); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.ct-exp .wk-clear:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+.ct-exp .wk-clear:focus-visible, .ct-dest .wk-clear:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.ct-dest { display: grid; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(2, 7, 11, 0.5); }
+.ct-dest .select { width: 100%; }
+.ct-dest-s { margin: 0; font-size: 0.85rem; }
 @media (max-width: 560px) { .ct-ref { flex-wrap: wrap; } .ct-ref-ph { width: 72px; } .ct-ref-x { margin-left: auto; } }

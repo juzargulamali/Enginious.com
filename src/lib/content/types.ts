@@ -85,6 +85,8 @@ export interface SiteContent {
   techTags: import("@/content/technologies").TechTagDef[];
   /** The managed industry list (Site settings): key, public name and other spellings. */
   industries: import("@/lib/cms/dictionary").IndustryDef[];
+  /** Old project slug -> current slug ("" = ambiguous, do not trust). From enabled redirects only. */
+  projectAliases: Record<string, string>;
   mapPlaces: MapPlaceInput[];
   people: Person[];
   leaders: Record<string, LeaderInfo>;

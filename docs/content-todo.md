@@ -141,3 +141,9 @@ Nothing on the hosted CMS was edited, published or migrated. No migration is nee
 - **Industries (owner decision; nothing was merged).** Recommended mappings to review in CMS > Industries: *Defense* → another spelling of **Defence & Aviation**; *Real Estate* → another spelling of **Real Estate & Development**. *Sport & Entertainment* and *Sports & Gaming*: decide whether these are one industry or two; if one, choose the public name and record the other as a spelling. Then publish Site settings.
 - **Countries (website team).** For projects that Content health lists as having no clear country (for example a Location that is a venue or a region), choose Countries on the project. Check multi-country projects such as the FIFA Arab Cup Roadshow 2025: its Location is read as five countries; choose Countries explicitly if that is not exactly right.
 - **Project type.** The Work page offers the Project type filter only when published projects carry at least two different types; set it on projects to bring the filter back.
+
+### Phase 3 sign-off corrections: owner and website-team actions
+Nothing on the hosted CMS was edited, published or migrated. No migration is needed.
+- **Owner: test on the preview.** Global Health Exhibition 2025 (13 technologies) with Tri-Helix and DNA XS already selected: all thirteen appear, a removed suggestion stays removed, the total is accurate. Then a Riyadh project: Contact names the office, suggests Riyadh and lets you choose.
+- **Website team: project Technologies.** Suggestions on Contact come from each project's Technologies field; review long lists so they name only what was actually delivered.
+- **Owner decision (optional, later).** The enquiry table's technology column keeps its twelve-item rule; longer selections are stored in full alongside it and shown in the CMS and the email. A small migration could lift the rule if exports straight from the database are ever needed. Not required.
