@@ -1,45 +1,23 @@
 /**
- * The single place that decides whether search engines may index this deployment.
+ * Whether search engines may index this deployment, and which public address may be named. The rule itself lives in
+ * ./indexing-policy.ts (pure, shared with next.config.ts so tags and headers agree); this file applies it to the real environment.
  *
- * Indexing is OFF unless ALL of these hold:
- *   1. ALLOW_INDEXING === "true"                       (explicit owner opt-in, production environment variable only)
- *   2. this is not a preview or development deployment (VERCEL_ENV is "preview" or "development" => never indexable)
- *   3. NEXT_PUBLIC_SITE_URL is set to the real public origin (https, not *.vercel.app)
- * So a stray ALLOW_INDEXING on a preview, or a missing/preview origin, can never leak a vercel.app hostname into the index.
- * Admin, authentication, API and internal routes are excluded regardless (see EXCLUDED_PREFIXES, next.config.ts and proxy.ts).
+ * Indexing is OFF unless ALLOW_INDEXING is exactly "true", VERCEL_ENV is exactly "production" and NEXT_PUBLIC_SITE_URL is a valid
+ * public HTTPS origin. Admin, authentication, API and internal routes are excluded regardless (EXCLUDED_PREFIXES, next.config.ts, proxy.ts).
  */
+import { indexingDecision, parsePublicOrigin, renderingOrigin, type IndexingEnv } from "./indexing-policy";
+
 export const EXCLUDED_PREFIXES = ["/admin", "/api", "/setup-check"] as const;
 
-const configuredOrigin = (): string | null => {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (!raw) return null;
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== "https:") return null;
-    if (u.hostname.endsWith(".vercel.app")) return null;
-    return u.origin;
-  } catch {
-    return null;
-  }
-};
+const env = (): IndexingEnv => ({ ALLOW_INDEXING: process.env.ALLOW_INDEXING, VERCEL_ENV: process.env.VERCEL_ENV, NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL, VERCEL_URL: process.env.VERCEL_URL });
 
-/** The public production origin, or null when none is configured (then nothing is indexable). */
-export const publicOrigin = configuredOrigin;
+/** The valid public origin, or null when none is configured (then no canonical, sitemap entry, structured URL or discovery file names a host). */
+export const publicOrigin = (): string | null => parsePublicOrigin(process.env.NEXT_PUBLIC_SITE_URL);
 
-export function indexingAllowed(): boolean {
-  if (process.env.ALLOW_INDEXING !== "true") return false;
-  const env = process.env.VERCEL_ENV;
-  if (env === "preview" || env === "development") return false;
-  return configuredOrigin() !== null;
-}
+export const indexingAllowed = (): boolean => indexingDecision(env()).allowed;
 
-/** Base URL for metadataBase. Falls back to the preview/deployment host so Open Graph URLs resolve, but is never used for sitemaps or canonicals when indexing is off. */
-export function metadataOrigin(): string {
-  return (
-    configuredOrigin() ??
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000"))
-  );
-}
+/** Base address for rendering only (metadataBase, staff email link). Never throws; never a canonical. See renderingOrigin(). */
+export const metadataOrigin = (): string => renderingOrigin(env());
 
 export const isExcludedPath = (pathname: string) =>
   EXCLUDED_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));

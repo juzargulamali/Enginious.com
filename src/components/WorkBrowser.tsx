@@ -162,6 +162,7 @@ export function WorkBrowser({ typeLabels = {} }: { /** Project type value -> lab
         </div>
       )}
       <PreviewProvider>
+      <h2 className="sr-only">Projects</h2>
       <ul className="tech-grid wk-grid" ref={grid} data-lead={active.length === 0 && list.length > 3 && leadHasPicture ? "1" : undefined}>
         {list.map((p) => {
           const techs = p.technologies.map((s) => techBySlug(s)).filter((t): t is NonNullable<typeof t> => !!t);

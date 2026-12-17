@@ -80,6 +80,28 @@ export function eventPayload(name: string, props?: Record<string, unknown>): { n
   return { name: name as EventName, props: sanitizeEventProps(kept) };
 }
 
+export type EventSink = (name: string, props: Record<string, string | number | boolean>) => unknown;
+
+/**
+ * The single dispatch boundary. An event reaches the provider's function only when ALL hold: an analytics provider is configured for
+ * this build, the visitor's consent is "granted" right now, the event is on the map, and a provider function exists. Nothing here can
+ * throw into the caller: a provider that is missing, throws, or returns a rejecting promise is ignored, so no visitor action (adding
+ * to the brief, sending an enquiry) can be interrupted, repeated or reported differently because of analytics. Returns whether the
+ * provider function was called.
+ */
+export function dispatchEvent(o: { enabled: boolean; consent: Consent; sink: unknown; name: string; props?: Record<string, unknown> }): boolean {
+  try {
+    if (!o.enabled || o.consent !== "granted" || typeof o.sink !== "function") return false;
+    const e = eventPayload(o.name, o.props);
+    if (!e) return false;
+    const r = (o.sink as EventSink)(e.name, e.props);
+    if (r && typeof (r as { then?: unknown }).then === "function") (r as Promise<unknown>).then(undefined, () => {});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const sentOnce = new Set<string>();
 /** True the first time a key is seen in this page's lifetime. The key itself is never sent anywhere. */
 export function firstTime(key: string): boolean { if (sentOnce.has(key)) return false; sentOnce.add(key); return true; }

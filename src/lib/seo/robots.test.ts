@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AI_SEARCH_AGENTS, AI_TRAINING_AGENTS, AI_TRAINING_AGENTS_DOCUMENTED, AI_TRAINING_AGENTS_UNVERIFIED, buildRobots } from "./robots.ts";
 
-const ORIGIN = "https://www.example-public.test";
+const ORIGIN = "https://www.example.org";
 const groups = (r: ReturnType<typeof buildRobots>) => (Array.isArray(r.rules) ? r.rules : [r.rules]);
 const groupFor = (r: ReturnType<typeof buildRobots>, agent: string) => groups(r).find((g) => (Array.isArray(g.userAgent) ? g.userAgent.includes(agent) : g.userAgent === agent))!;
 

@@ -1,6 +1,6 @@
 # Launch runbook (NOT started; nothing below has been done)
 
-**State, 17 December 2026.** The new site runs on Vercel with indexing closed. `www.enginious.ae` still serves the existing site. DNS, mail, environment variables, crawler policy and the hosted CMS are untouched by the developer. The Experience Finder and Inside the Build are off. This document separates what is safe to do now from what needs the owner's approval, step by step. **Do not run a step marked OWNER without the owner's explicit go-ahead for that step.**
+**State, 17 December 2026.** The new site runs on Vercel with indexing closed. `enginious.ae` still serves the existing site (`www.enginious.ae` redirects to it; checked read-only on 17 December 2026). DNS, mail, environment variables, crawler policy and the hosted CMS are untouched by the developer. The Experience Finder and Inside the Build are off. This document separates what is safe to do now from what needs the owner's approval, step by step. **Do not run a step marked OWNER without the owner's explicit go-ahead for that step.**
 
 Related: team checklist `docs/content-todo.md` (top table) · route rules `docs/seo-route-matrix.md` · crawler switches `docs/seo-crawlers.md` · old addresses `docs/url-migration.md` · after launch `docs/ai-visibility-worksheet.md` · database `docs/cms-setup.md` section 16.
 
@@ -40,13 +40,24 @@ The Phase 5 structured enquiry form stays in place through every step here. **Ro
 | D5 | Rehearse on a subdomain | Developer + OWNER | add `new.enginious.ae` in Vercel > Domains; certificate issued; site opens; still `noindex` | 200, valid certificate, `X-Robots-Tag: noindex` | fix before continuing | remove the subdomain |
 | D6 | Load and test redirects | Developer | each approved row of the register on the subdomain | one 301 then 200 | correct the row | disable the redirect in the CMS |
 | D7 | Point the domain | OWNER / IT | add both hosts in Vercel; change only the web records Vercel shows; **MX, SPF, DKIM, DMARC unchanged** | both hosts open the new site over https; the non-chosen host redirects in one hop; send and receive a test email | restore the records saved in D3 | restore D3 records (takes one TTL) |
-| D8 | Set the public origin | Developer, on OWNER's word | `NEXT_PUBLIC_SITE_URL` = the address from D1, Production scope only; redeploy | canonical addresses show the public origin; site still `noindex` | remove the variable, redeploy | remove the variable |
+| D8 | Set the public origin | Developer, on OWNER's word | `NEXT_PUBLIC_SITE_URL` = the address from D1 written exactly as `https://host` (no path, port, query or trailing dot; a malformed, local, IP or `vercel.app` value is ignored and the site simply stays closed with no canonical), Production scope only; redeploy | canonical addresses show the public origin; site still `noindex` | remove the variable, redeploy | remove the variable |
 | D9 | Smoke test, still closed | QA | home, one technology, one case study, each region, Contact (one approved test enquiry), consent choice if analytics is on, admin sign-in | all correct; enquiry reaches the right office | stop; fix; repeat | redeploy the previous build (see C) |
-| D10 | Release indexing | OWNER | `ALLOW_INDEXING=true`, Production scope only; redeploy; then view source of the home page, `/robots.txt`, `/sitemap.xml`, `/admin/login` | no `noindex` on public pages; robots allows `/` and closes `/admin`, `/api`; sitemap on the public domain only; admin still `noindex` | set the variable back and redeploy at once | remove the variable and redeploy: the site is closed again within minutes; already-crawled pages drop out over days |
+| D10 | Release indexing | OWNER | `ALLOW_INDEXING=true` (exactly that text), Production scope only, so it applies where Vercel sets `VERCEL_ENV=production`; redeploy; then view source of the home page, `/robots.txt`, `/sitemap.xml`, `/admin/login` | no `noindex` on public pages; robots allows `/` and closes `/admin`, `/api`; sitemap on the public domain only; admin still `noindex` | set the variable back and redeploy at once | remove the variable and redeploy: the site is closed again within minutes; already-crawled pages drop out over days |
 | D11 | Submit the sitemap | OWNER | verify the domain in Google Search Console and Bing Webmaster Tools (DNS TXT record: an addition, not a change); submit `/sitemap.xml` | "Success" in both | check the sitemap opens publicly | remove the sitemap in the consoles |
 | D12 | Restore the TTL | IT | TTL back to normal after 48 stable hours | done | none | none |
 
 Preview deployments stay closed whatever variable is set: the rule is in the code, not in the settings.
+
+**What to expect at each stage (so nobody reads a correct state as a fault):**
+| Stage | Public pages | Canonical link | Sitemap / llms.txt |
+|---|---|---|---|
+| While no valid public origin is set (the hosted value was not read by the build session) | `noindex` header and tag | none on any page | empty / 404 |
+| After D8, before D10 | still `noindex` | each page's own address on the public origin | empty / 404 |
+| After D10 | indexable, except the next two rows and anything hidden in the CMS | as above | listed pages only |
+| `/privacy`, always | `noindex` | **its own canonical** (from D8) | never listed |
+| `/project-brief`, always | `noindex` | **no canonical** | never listed |
+
+Noindex and canonical are separate signals: a page can be kept out of search and still name its own address. Indexing opens only with all three of: `ALLOW_INDEXING` exactly `true`, `VERCEL_ENV` exactly `production`, and a valid public https origin (`docs/seo-route-matrix.md`). If analytics is approved later, the footer shows the visitor's analytics choice; with no provider configured (today) it is absent.
 
 ## E. After launch
 | When | Who | Check | Expected | If not |

@@ -1,15 +1,29 @@
 # Route eligibility matrix (search, sharing and structured data)
 
-One rule decides everything: `indexingAllowed()` in `src/lib/seo/indexing.ts`. It is true only when **all three** hold: `ALLOW_INDEXING=true`, the deployment is not a preview or development deployment, and `NEXT_PUBLIC_SITE_URL` is an https address that is not `*.vercel.app`. Anything else is **closed**. The header rule in `next.config.ts` repeats the same test (it cannot import application code).
+One rule decides everything: `indexingDecision()` in `src/lib/seo/indexing-policy.ts`, a pure file read by the application (`lib/seo/indexing.ts`: page tags, robots.txt, sitemap, llms.txt, structured data) **and** by `next.config.ts` (the `X-Robots-Tag` header), so tags and headers cannot disagree. Indexing opens only when **all three** hold:
 
-## The three modes
+1. `ALLOW_INDEXING` is exactly `true` (not `TRUE`, `1`, `yes` or a padded value);
+2. `VERCEL_ENV` is exactly `production` (unset, `preview`, `development` or anything else is closed; `NODE_ENV` is never consulted, because every production build sets it);
+3. `NEXT_PUBLIC_SITE_URL` is a valid public HTTPS origin: `https://host` or `https://host/` only. Rejected: text that does not parse, another scheme, credentials, a port, a path, a query, a fragment, a trailing dot, single-label and local names (`localhost`, `.local`, `.internal`, `.test`, `.example`, `.invalid` and similar), every IP address, and Vercel deployment hosts (`*.vercel.app`, `*.vercel.dev`, `*.vercel.sh`, `*.now.sh`). Look-alikes such as `notvercel.app` are ordinary domains and pass. An internationalised name must be in its `xn--` form.
+
+**Deployment assumption:** the site runs on Vercel, which sets `VERCEL_ENV`. On another host the operator must set `VERCEL_ENV=production` on purpose. A local launch simulation sets all three by hand (`scripts/test/indexing-check.sh`, `scripts/test/seo-audit.sh`; the reserved public name `www.example.org` stands in for the real domain).
+
+**Two different questions, kept apart:**
+- *May this page be indexed?* (robots header and tag). Closed mode: no page. Launch: per family below.
+- *May this page name a canonical address?* Only when a valid public origin is configured, and never a fallback host. `/project-brief` never has one. `/privacy` is noindex **and** keeps its own canonical. A CMS page marked "hide from search engines" is noindex and keeps its canonical. Neither `/privacy` nor `/project-brief` is in the sitemap or llms.txt.
+
+**Rendering base (not a public address):** Next needs a base to turn relative sharing-image paths into full addresses. It is the valid public origin, else the deployment's own Vercel host, else localhost, and it never throws on a bad setting. It is used for sharing-image addresses and the staff link in notification emails only: never for canonical links, the sitemap, structured data, robots.txt or llms.txt.
+
+## The modes
 | Mode | When | Robots header and tag | robots.txt | Sitemap | /llms.txt | Canonical |
 |---|---|---|---|---|---|---|
-| **Closed** (today, production) | `ALLOW_INDEXING` not `true` | `noindex, nofollow` on every response and page | `Disallow: /` only | empty | 404 | stated only if an approved public origin is configured; never a Vercel or local host |
-| **Preview / development** | `VERCEL_ENV` is `preview` or `development`, whatever the flag says | as closed | as closed | empty | 404 | none (no approved origin is used for a preview) |
+| **Closed, no valid origin** (missing, malformed, local, IP or Vercel host) | any environment | `noindex, nofollow` on every response and page | `Disallow: /` only, no sitemap line | empty | 404 | **none anywhere**; structured data carries no URL |
+| **Closed, valid origin configured** (launch step D8 before D10; also a preview given the variable) | opt-in missing, or `VERCEL_ENV` not `production` | as above | as above | empty | 404 | the page's own address on the public origin (prepares launch; the page is still noindex) |
 | **Launch** (owner action, not done) | all three conditions | per route family below | three groups (search, AI search, AI training) with private paths repeated | eligible pages only, on the public origin | listed pages only, when AI search is allowed | self, on the public origin, no query string |
 
-A missing, http or `*.vercel.app` origin keeps everything closed even with the flag set (`scripts/test/indexing-check.sh`, section C).
+Admin, API and `/setup-check` are `noindex` in every mode. Proven by `scripts/test/indexing-check.sh` (sections A to E, rendered responses and headers) and `src/lib/seo/indexing-policy.test.ts`.
+
+**/llms.txt links:** every link follows the sitemap rule (`listedAt` in `src/lib/seo/llms.ts`). A link into a page follows its parent: the service anchors (`/solutions#...`) are written only while Solutions itself may be listed. If Solutions is hidden from search engines or its canonical points elsewhere, no service anchor is written and the fragment is never attached to another address. A heading with nothing under it is omitted.
 
 ## Route families at launch
 | Route family | Indexable | Canonical | In sitemap | Sharing preview | Structured data | Internal links |

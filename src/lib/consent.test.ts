@@ -44,3 +44,25 @@ test("event map: only mapped events and their allowed properties leave the brows
   assert.deepEqual(eventPayload("finder_completed", { state: "matches", results: 6, answers: "exhibition, 4 x 3 m" })!.props, { state: "matches", results: 6 }, "the visitor's answers are never sent");
   assert.equal(firstTime("enquiry:1"), true); assert.equal(firstTime("enquiry:1"), false, "an enquiry is counted once");
 });
+
+test("dispatch boundary: needs a configured provider AND granted consent; a failing provider never throws into the caller", async () => {
+  const { dispatchEvent } = await import("./consent");
+  const calls: unknown[][] = []; const sink = (...a: unknown[]) => { calls.push(a); };
+  const base = { enabled: true, consent: "granted" as const, sink, name: "brief_add", props: { technology: "tri-helix", email: "a@b.co", note: "free text" } };
+  assert.equal(dispatchEvent(base), true);
+  assert.deepEqual(calls, [["brief_add", { technology: "tri-helix" }]]);
+  calls.length = 0;
+  assert.equal(dispatchEvent({ ...base, enabled: false }), false, "no provider configured: a global callback is not called");
+  assert.equal(dispatchEvent({ ...base, consent: "denied" }), false);
+  assert.equal(dispatchEvent({ ...base, consent: "unset" }), false);
+  assert.equal(dispatchEvent({ ...base, sink: undefined }), false, "provider script missing or blocked");
+  assert.equal(dispatchEvent({ ...base, sink: "not a function" }), false);
+  assert.equal(dispatchEvent({ ...base, name: "made_up_event" }), false);
+  assert.equal(calls.length, 0);
+  assert.doesNotThrow(() => dispatchEvent({ ...base, sink: () => { throw new Error("provider failure"); } }));
+  let unhandled = 0; const onUnhandled = () => { unhandled++; }; process.on("unhandledRejection", onUnhandled);
+  assert.doesNotThrow(() => dispatchEvent({ ...base, sink: () => Promise.reject(new Error("provider rejected")) }));
+  await new Promise((r) => setTimeout(r, 20)); process.off("unhandledRejection", onUnhandled);
+  assert.equal(unhandled, 0, "a rejecting provider leaves no unhandled rejection");
+  assert.doesNotThrow(() => dispatchEvent({ ...base, props: Object.create({ get technology() { throw new Error("hostile props"); } }) }));
+});

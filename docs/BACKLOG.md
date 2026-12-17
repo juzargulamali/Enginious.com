@@ -112,11 +112,16 @@
 - [x] Analytics event map, consent-gated, no provider activated (`docs/analytics.md`).
 - [x] Performance comparison with `main` (no regression) and targeted accessibility pass; 320 px reflow and breadcrumb target fixed.
 - [x] Launch runbook with stop/go criteria and rollback (`LAUNCH.md`); single all-phases team checklist and Word export (`docs/content-todo.md`, `docs/handover/`).
+- [x] Correction pass (17 December 2026, same draft PR): strict shared indexing policy with explicit production and a non-throwing rendering base; llms.txt links into a page follow the parent; analytics dispatch boundary, withdrawal control and failure isolation; provisional legacy register (ten rows, nothing activated); heading order fixed in the footer and on Work.
+- [x] Vendor crawler pages (OpenAI, Perplexity, Apple, Common Crawl) read directly and the ten old addresses validated (read-only) on 17 December 2026. Still level B: Google, Microsoft, Meta, Amazon; level C: ByteDance.
+- [ ] **Owner:** review and approve the 26 rows of the legacy register, including the sixteen found in the old sitemap.
+- [ ] **Before redirects are activated (engineering, not done):** old addresses written with a trailing slash reach their destination in two hops (framework 308 to the slash-less path, then the 301 rule), found in a local fixture test. Handle trailing slashes in `src/proxy.ts` (`skipTrailingSlashRedirect`) so an approved rule answers in one hop, and re-run the test in `docs/url-migration.md`.
+- [ ] At activation only: the company profile PDF needs the approved file at its old path or a small developer redirect (CMS redirects skip `.pdf`); measure redirect hops on the real hosts at the rehearsal.
 - [ ] **Owner:** review the draft PR; decide merge. Merging does not launch anything.
 - [ ] **Owner:** supply the old site's address list (export, sitemap or analytics top pages) so the redirect register can be filled and tested before any domain move.
 - [ ] **Owner:** decide the public domain, the launch date, the crawler policy (AI search / AI training switches), an analytics provider or none, and a default sharing picture in Site settings.
 - [ ] **Team:** the tasks in `docs/content-todo.md` (content, media, operations, QA), in priority order.
-- [ ] Advisory, not fixed: one heading-level skip in the footer and on Work cards (automated rule, no visitor impact found); regional page and Contact LCP on the emulated slow phone are about 1.3 to 1.6 s in the lab (same on `main`, inside the target, cause not investigated).
+- [ ] Advisory: regional page and Contact LCP on the emulated slow phone are about 1.3 to 1.6 s in the lab (same on `main`, inside the target, cause not investigated).
 - [ ] Not started, separately approved work: Arabic / RTL (dependencies: translated and reviewed content for every published record, an RTL pass over every layout and demonstration, per-language addresses and only then hreflang, Arabic metadata and structured data, a language-aware enquiry flow and staff email).
 
 ---

@@ -148,7 +148,7 @@ a { color: inherit; text-decoration: none; }
 /* Footer */
 .site-footer { border-top: 1px solid var(--line); padding-block: 56px 36px; margin-top: 40px; color: var(--muted); font-size: 0.9rem; }
 .footer-grid { display: grid; gap: 2rem; grid-template-columns: 1.4fr repeat(3, 1fr); }
-.footer-grid h4 { margin: 0 0 0.75rem; color: #fff; font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; font-family: var(--font-code), monospace; font-weight: 500; }
+.footer-grid h2 { line-height: inherit; margin: 0 0 0.75rem; color: #fff; font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; font-family: var(--font-code), monospace; font-weight: 500; }
 .footer-grid > div:not(:first-child) a { display: block; padding: 0.2rem 0; }
 .footer-grid a:hover { color: #fff; }
 @media (max-width: 800px) { .footer-grid { grid-template-columns: 1fr 1fr; } }
@@ -342,3 +342,6 @@ a { color: inherit; text-decoration: none; }
 }
 /* Breadcrumb links: a 24 px tall target on touch screens. */
 nav[aria-label="Breadcrumb"] a { display: inline-block; padding-block: 0.25rem; }
+/* Footer analytics choice: looks like the neighbouring footer links. Only rendered when an analytics provider is configured. */
+.footer-consent { display: block; background: none; border: 0; padding: 0.2rem 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; min-height: 24px; }
+.footer-consent:hover { color: #fff; }
