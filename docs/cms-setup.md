@@ -300,8 +300,8 @@ Open the vendor pages yourself before indexing is enabled; token names change.
 ## 15. Phase 4: no migration; new optional fields
 Phase 4 adds four optional technology fields stored in the existing JSON data (`card_style`, `demo_type`, `demo_hidden`, `demo_media`). **No migration, no SQL and no environment variable is needed**, and nothing on the hosted database was changed. Existing records keep working; an empty selector means "Automatic". `demo_media` is a media list, so it is included in media usage and in the publish checks like any other media field. Content health gains grouped reminders for missing pictures (group "Media readiness", severity "Recommended"); they never block publishing.
 
-## 16. Phase 5: migration `20261219000000_phase5_enquiry_brief.sql` (prepared; apply only with the owner's approval)
-**Status: prepared and tested locally only. Not applied to the hosted database. No hosted SQL was run by the build session.**
+## 16. Phase 5: migration `20261219000000_phase5_enquiry_brief.sql` (application merged; migration PENDING, owner action)
+**Status (17 December 2026): the Phase 5 application is merged to `main` (`2b3df5b`) and runs on the present schema. The migration is prepared and tested locally only. It is NOT applied to the hosted database: the owner takes the backup and applies it separately. No hosted SQL was run by the build session.** In the deployment order below, step 1 is done; steps 2 to 5 are pending.
 
 ### 16.1 Purpose
 (1) Store an enquiry's full selection (up to 40 technologies), its reference project and the project-brief answers in structured fields, so `source_path` goes back to being a page address. (2) Record whether the selection could be checked against the published catalogue. (3) Allow the two new content types (`build_stage`, `finder`). (4) Tell the database about four new link fields.

@@ -234,16 +234,16 @@ One list for the whole site. Each line points to the section below that holds th
 - [ ] **Photography and video.** Technology covers, galleries, cut-outs and videos; project covers and galleries; regional and homepage pictures (section "Phase 4", asset specifications and the per-technology and per-project lists). Workshop and installation media and a before/after pair for Inside the Build (section "Phase 5", 3).
 - [ ] **Suitability data for the Experience Finder.** For every published technology: kinds of project, objectives, kind of experience, space sizes; engineering-confirmed minimum width, depth AND height where they exist; curated combinations and real incompatibilities (section "Phase 5", 2; how: `docs/content-entry-guide.md` section 11).
 - [ ] **Content approvals.** Client names, attribution and logos; confidential company-profile material; team consent and portraits; testimonials (sections "Approvals needed", "Phase 3"). Owner approval of the Finder content and of the Inside the Build content before either is switched on (section "Phase 5", owner decisions).
-- [ ] **Migration.** Phase 5 migration: preflight, backup, apply, verify, with the owner's approval (`docs/cms-setup.md` section 16). Until then enquiries are stored the earlier way.
+- [ ] **Migration (owner, pending; the application is already merged).** Phase 5 migration: backup, preflight, apply, verify (`docs/cms-setup.md` section 16). Until then enquiries are stored the earlier way.
 - [ ] **Real-device and hosted testing (mandatory before launch).** Real enquiry delivery on the hosted site (stored enquiry, inbox and email agree); real phones (iOS, Android), Safari and Firefox for the Finder, the project brief, Inside the Build and the Phase 4 list (section "Phase 5", 4).
 - [ ] **Open content corrections reported by the owner.** Four missing project covers, one project year discrepancy, client publishing and attribution approval (sections "Phase 2", "Phase 3").
 - Not on this list by decision: **Marketing & Growth belongs to Enginious OS**, not to the website CMS.
 
 ## Phase 5 (December): consolidated team content checklist
-**Status: Phase 5 is on a draft pull request, not merged. Nothing on the hosted CMS or database was changed by the build.** Both new pages stay invisible until the steps below are done. How to enter everything: `docs/content-entry-guide.md` sections 11 to 13.
+**Status (17 December 2026): the Phase 5 application is merged to `main` (`2b3df5b`, PR #15). The hosted migration is PENDING (owner action, not done). The Experience Finder and Inside the Build are NOT enabled. Nothing on the hosted CMS or database was changed by the build.** Both new pages stay invisible until the steps below are done. How to enter everything: `docs/content-entry-guide.md` sections 11 to 13.
 
 ### 1. Owner, before anything else
-- [ ] Review the draft pull request and the preview; approve or reject the merge.
+- [x] Review the pull request and the preview; approve the merge. (Approved; merged 17 December 2026 as `2b3df5b`.)
 - [ ] After the merge: back up the database, run `supabase/preflight/phase5_preflight.sql`, apply `supabase/migrations/20261219000000_phase5_enquiry_brief.sql`, run the preflight again and compare (`docs/cms-setup.md` section 16). Until this is done the Finder and stage records cannot be created and enquiries are stored the earlier way.
 
 ### 2. Experience Finder (CMS > Experience)
