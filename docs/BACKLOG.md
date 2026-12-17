@@ -22,8 +22,8 @@
 - [x] Company process: any number of steps; one row, two balanced rows or timeline; shared alignment; per-step connection and light; ten distinct drawings. The CMS list is shown as entered, with no automatic merging (final pass).
 - [x] Header brief panel: text wraps, actions stack, panel stays on screen.
 - [x] Regression script `scripts/test/visual-fixes-e2e.cjs` with fixtures `scripts/test/visual-fixes-setup.cjs`.
-- [ ] **Owner (OWN-11):** publish the client records from the CMS (permissions first). Until then only Global Biofuels Alliance shows a project. Read-only check: `docs/cms-setup.md` section 17.
-- [ ] **Owner (CON-13):** remove the SHORTER of the two "Support" entries in the CMS and keep the fuller description. Until then the hosted Company page shows eight stages with Support twice.
+- [ ] **Team, delegated by the owner on 17 December 2026, not yet confirmed complete (OWN-11):** publish the client records from the CMS (permissions first; name permission, logo approval and attribution rules unchanged). Until then only Global Biofuels Alliance shows a project. Read-only check: `docs/cms-setup.md` section 17.
+- [x] **CON-13 (owner-reported, 17 December 2026; not independently verified):** the owner removed the duplicate "Support" entry from the hosted CMS. Seven stages ending with Support are intended; the page still accepts any number of CMS stages.
 - [x] Header with enlarged text: layout chosen from the bar width in rem; nothing clipped, overlapping or off screen from 1920 to 320 px at 130 to 200% text; unchanged at the default text size (pixel comparison, 360 px and wider). Mobile menu scrolls; footer columns shrink and stack; skip link no longer shows with large text.
 - [x] `public-e2e` canonical check updated to the Phase 6 policy (both cases asserted); the old assertion failed identically on unchanged `main`.
 - [ ] **Accessibility, pending (not started; needs the owner's go-ahead):** on a phone-width screen with text forced to 150% or more, some page sections (Company leadership card, several homepage sections) are wider than the screen.
