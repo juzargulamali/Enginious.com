@@ -424,7 +424,7 @@ Reading the result:
 - **D lists `NOT PUBLIC` rows:** that link will show nothing after publishing. Repair it in the record (Clients > record > Projects) or in the repair queue.
 - The starter list is not corrected in code: the current project addresses live only in the hosted CMS, and matching by title is not allowed.
 
-## 18. The company profile PDF: how to replace it (final pre-launch pass, no migration, no code change)
+## 18. The company profile PDF: how to replace it (final pre-launch pass, merged in PR #22; no migration, no further code change)
 The website serves the company profile at one stable address, **`/company-profile.pdf`**, and at the one historical address of the old WordPress site, **`/wp-content/uploads/2023/12/Company-profile_web.pdf`** (old links and printed material still use it). Both return the file directly (no redirect, no storage address), and the footer link "Company profile (PDF)" points at the stable address. **Which file they serve is decided only by the PUBLISHED Site settings record.** Replacing the PDF is a CMS action; nothing is redeployed.
 
 **To publish or replace the profile (administrator or editor):**
