@@ -15,6 +15,18 @@
 
 **Development status, 17 December 2026: all six phases are complete and merged. No further phase is planned.** Remaining work is the unticked items below: two mandatory engineering items before domain cutover (`LAUNCH.md` S11 and S12), team content tasks (`docs/content-todo.md`), owner decisions and hosted verification, and the launch-day steps in `LAUNCH.md`.
 
+## Targeted visual and interaction corrections (17 December 2026; one draft PR, not merged; not a phase)
+- [x] Map panel: technology chips keep their padding; project links and chips styled independently.
+- [x] Delivery locations: directory rows, equal heights, 4 / 3 / 2 / 1 columns by available width, no name split inside a word.
+- [x] Clients: every displayed name selectable; name-only state where no published work is linked; neutral instruction text. Cause recorded (starter list still public, stale project addresses).
+- [x] Company process: any number of steps; one row, two balanced rows or timeline; shared alignment; per-step connection and light; ten distinct drawings; a repeated heading shown once.
+- [x] Header brief panel: text wraps, actions stack, panel stays on screen.
+- [x] Regression script `scripts/test/visual-fixes-e2e.cjs` with fixtures `scripts/test/visual-fixes-setup.cjs`.
+- [ ] **Owner (OWN-11):** publish the client records from the CMS (permissions first). Until then only Global Biofuels Alliance shows a project. Read-only check: `docs/cms-setup.md` section 17.
+- [ ] **Content (CON-13):** remove the second "Support" step in the CMS so the record matches the page.
+- [ ] Not done, seen during this work: with text-only enlargement (not browser zoom) the desktop header is wider than the screen below about 1500 px.
+- [ ] Not verified: hosted preview, real phones, Safari, Firefox for these five areas.
+
 ## Future phases (backlog only: do not start without the owner's go-ahead)
 **Boundary for every future phase (owner decision, 16 December 2026):** Marketing & Growth lives in Enginious OS. The website CMS keeps publishing, technical SEO, GEO, AEO, content health and future integration support. Do not build a duplicate marketing management system inside the website CMS.
 ### Mandatory before launch (recorded at Phase 3 approval; the first two are built in Phase 5 and wait for the hosted migration; the last two are not started)

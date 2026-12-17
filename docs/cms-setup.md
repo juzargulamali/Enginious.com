@@ -389,3 +389,37 @@ The schema rollback restores the twelve-entry rule and does not restore `cms_ref
 - **Experience Finder:** CMS > Experience > Experience Finder (one record) holds the answers and the switch; CMS > Experience > Finder preview and suitability shows readiness, lets you try answers against working copies or published content, and records suitability for many technologies at once (working copies only; publish the technologies to make it public).
 - **Inside the Build:** CMS > Experience > Inside the Build stages; the switch, heading and introduction are in Site settings > Inside the Build.
 - **Enquiry inbox:** the detail page shows the structured brief, marks what the visitor entered apart from what was verified against the CMS, flags a selection that could not be checked, and has a Print button.
+
+## 17. Read-only check: why homepage clients do not find their projects (targeted corrections, 17 December 2026)
+Run in the Supabase SQL editor. **Every statement is a `select`; nothing is changed.** It answers whether the public site shows the built-in starter clients or the CMS client records, and which stored project links reach a published project.
+
+```sql
+-- A. Is the Clients type published from the CMS? No row = the public site still shows the built-in starter list.
+select type, adopted_at from public.cms_type_adoption where type in ('client', 'project') order by type;
+
+-- B. Client records by state. "live" = published; anything else is a working copy the public site never shows.
+select status, count(*) as records, count(*) filter (where published_version is not null) as live
+  from public.content_items where type = 'client' group by status order by status;
+
+-- C. The addresses of the published projects (what a stored link must reach).
+select slug, title from public.content_published where type = 'project' and locale = 'en' order by slug;
+
+-- D. For each client WORKING COPY: every stored project link, and whether it reaches a published project
+--    (by bound record identity first, then by exact address, then through an enabled redirect).
+select c.title as client, l.slug as stored_link,
+       coalesce(p_id.slug, p_slug.slug, p_red.slug) as reaches_published_project,
+       case when p_id.slug is not null then 'record identity' when p_slug.slug is not null then 'exact address'
+            when p_red.slug is not null then 'redirect' else 'NOT PUBLIC' end as how
+  from public.content_items c
+  cross join lateral jsonb_array_elements_text(coalesce(c.draft->'projects', '[]'::jsonb)) as l(slug)
+  left join public.content_published p_id   on p_id.type = 'project' and p_id.item_id::text = c.draft->'ref_ids'->'projects'->>l.slug
+  left join public.content_published p_slug on p_slug.type = 'project' and p_slug.slug = l.slug and p_id.slug is null
+  left join public.redirects r on r.enabled and r.source_path = '/work/' || l.slug and p_id.slug is null and p_slug.slug is null
+  left join public.content_published p_red  on p_red.type = 'project' and '/work/' || p_red.slug = r.target
+ where c.type = 'client' order by c.title, l.slug;
+```
+
+Reading the result:
+- **A has no `client` row and B shows no live record:** the homepage is showing the starter list in `src/content/clients.ts`. Its links are plain project addresses written before the projects were renamed; only an address that still exists in C can resolve (on 17 December 2026 that was `cop30`, Global Biofuels Alliance). Editing working copies does not change the homepage until the type is published (task OWN-11).
+- **D lists `NOT PUBLIC` rows:** that link will show nothing after publishing. Repair it in the record (Clients > record > Projects) or in the repair queue.
+- The starter list is not corrected in code: the current project addresses live only in the hosted CMS, and matching by title is not allowed.
