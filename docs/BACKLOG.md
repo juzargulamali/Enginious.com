@@ -13,6 +13,8 @@
 - [ ] **Owner:** CMS repairs in `docs/content-todo.md` (section "Phase 1"). Not a blocker for the merge.
 - [ ] Follow-up found in Phase 1 (not done): sharper UAE basemap and country-level pins for Qatar and Oman via `scripts/build-map.mjs`; card eyebrow shows "· 0" when a project has no Location or Year; a separate Solutions section for permanent installations (destination built in Phase 3; its own content record is still an owner task).
 
+**Development status, 17 December 2026: all six phases are complete and merged. No further phase is planned.** Remaining work is the unticked items below: two mandatory engineering items before domain cutover (`LAUNCH.md` S11 and S12), team content tasks (`docs/content-todo.md`), owner decisions and hosted verification, and the launch-day steps in `LAUNCH.md`.
+
 ## Future phases (backlog only: do not start without the owner's go-ahead)
 **Boundary for every future phase (owner decision, 16 December 2026):** Marketing & Growth lives in Enginious OS. The website CMS keeps publishing, technical SEO, GEO, AEO, content health and future integration support. Do not build a duplicate marketing management system inside the website CMS.
 ### Mandatory before launch (recorded at Phase 3 approval; the first two are built in Phase 5 and wait for the hosted migration; the last two are not started)
@@ -103,7 +105,7 @@
 - [ ] **Team:** record suitability (all three minimum dimensions where they exist), write the stages and supply real workshop media (`docs/content-todo.md`, "Phase 5"). **Owner approves the content before either page is switched on.**
 - [ ] **Owner / operations:** confirm or change the proposed space ranges (9 m² / 36 m²).
 - [ ] Not verified: hosted behaviour, real devices, Safari and Firefox, real media. Limitations: `docs/HANDOVER.md` current state.
-### Phase 6: search, AI discovery and launch readiness (CODE READY FOR REVIEW: one draft PR, 17 December 2026; NOT merged, NOT launched, indexing NOT activated)
+### Phase 6: search, AI discovery and launch readiness (DONE: approved by the owner, squash-merged to `main` via PR #17 as `783a50c` on 17 December 2026; production deployment successful. NOT launched, indexing NOT activated. Open items below are owner decisions, team tasks and the two mandatory engineering items before domain cutover.)
 - [x] Route eligibility matrix and a crawl audit that proves it in the closed state and in a simulated launch (`docs/seo-route-matrix.md`, `scripts/test/seo-audit.sh`).
 - [x] Sharing image fallback; canonical only with a public origin; `/project-brief` noindex; Finder page readable before the tool loads.
 - [x] Crawler tokens re-checked with evidence levels (`docs/seo-crawlers.md`); lists unchanged; policy activation left to the owner.
@@ -118,7 +120,7 @@
 - [ ] **MANDATORY before domain cutover (engineering, not done; `LAUNCH.md` S11):** old addresses written with a trailing slash reach their destination in two hops (framework 308 to the slash-less path, then the 301 rule), found in a local fixture test. Handle trailing slashes in `src/proxy.ts` (`skipTrailingSlashRedirect`) so an approved rule answers in one hop, and re-run the test in `docs/url-migration.md`.
 - [ ] **MANDATORY before domain cutover (owner decision and engineering, not done; `LAUNCH.md` S12):** the company profile PDF needs the approved file at its old path or a small developer redirect (CMS redirects skip `.pdf`); measure redirect hops on the real hosts at the rehearsal.
 - [x] Final targeted correction (17 December 2026, same draft PR): events queued before the provider loads are cleared the moment consent is withdrawn, so a re-grant starts with an empty queue (`createTracker` in `lib/consent.ts`; unit and browser regression tests). Global slash handling deliberately not changed.
-- [ ] **Owner:** review the draft PR; decide merge. Merging does not launch anything.
+- [x] **Owner:** reviewed and approved PR #17 (merged `783a50c`). The merge launched nothing.
 - [ ] **Owner:** supply the old site's address list (export, sitemap or analytics top pages) so the redirect register can be filled and tested before any domain move.
 - [ ] **Owner:** decide the public domain, the launch date, the crawler policy (AI search / AI training switches), an analytics provider or none, and a default sharing picture in Site settings.
 - [ ] **Team:** the tasks in `docs/content-todo.md` (content, media, operations, QA), in priority order.
