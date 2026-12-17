@@ -63,7 +63,7 @@ test("custom dimensions exclude only against a CONFIRMED minimum; an unconfirmed
   assert.match(tooSmall.excluded[0].reason, /floor dimensions you gave are below the recorded minimum.*Minimum installation space: 6 × 4 m, with 3 m clearance\./);
   assert.deepEqual(tooSmall.results.map((x) => x.slug), ["u"]);
   assert.ok(tooSmall.results[0].unknown.includes("A minimum installation space is not confirmed for this technology"));
-  assert.equal(tooSmall.results[0].space, undefined, "no minimum on the record: nothing is said about space, nothing is confirmed");
+  assert.equal(tooSmall.results[0].space!.state, "confirm", "no minimum on the record: the space is marked for confirmation, never confirmed");
   const turned = recommend(config, cat, A({ event: ev, space: "custom", dims: { width: 4, depth: 6 } }));
   assert.deepEqual(turned.excluded, [], "a footprint may be turned");
   const c = turned.results.find((x) => x.slug === "c")!;
@@ -187,12 +187,34 @@ test("space: a missing CMS minimum is told apart from missing visitor dimensions
   const cat = [tech("none", { events: [ev] }), tech("floor-only", { events: [ev], min: { width: 6, depth: 4 } })];
   const r = recommend(config, cat, custom({ width: 8, depth: 8, height: 5 }));
   const none = r.results.find((x) => x.slug === "none")!, floor = r.results.find((x) => x.slug === "floor-only")!;
-  assert.equal(none.space, undefined); assert.ok(none.unknown.includes("A minimum installation space is not confirmed for this technology"));
+  assert.equal(none.space!.state, "confirm"); assert.ok(none.unknown.includes("A minimum installation space is not confirmed for this technology"));
+  assert.match(none.space!.text, /could not be compared/, "missing record data is worded differently from missing visitor dimensions");
   assert.equal(floor.space!.state, "confirm");
   assert.equal(floor.space!.text, "Your floor dimensions are suitable. A minimum ceiling height is not confirmed for this technology yet: ask us and we will confirm.");
   assert.ok(!floor.reasons.some((x) => /dimension/i.test(x.text)), "an incomplete record never earns the confirmed-fit reason");
   // Dimensions alone, nothing else answered, and nothing complete: no technology is recommended on space it cannot confirm.
   assert.equal(recommend(config, [withMin("t")], A({ space: "custom", dims: { height: 4 } })).state, "none");
+});
+
+test("space: REPRODUCED, custom dimensions with no confirmed minimum require space confirmation, never a confirmed space", () => {
+  const cat = [tech("none", { events: [ev] }), withMin("full", { events: [ev] }), tech("rel", {})];
+  const answers = custom({ width: 8, depth: 8, height: 5 });
+  const r = recommend(config, cat, answers);
+  const none = r.results.find((x) => x.slug === "none")!, full = r.results.find((x) => x.slug === "full")!;
+  // Legitimate reasons from other criteria are kept, it is not excluded, and it earns nothing for space.
+  assert.equal(none.tier, "match"); assert.ok(none.reasons.length > 0);
+  assert.ok(!none.reasons.some((x) => /dimension|space/i.test(x.text)), "no space reason without a recorded minimum");
+  assert.ok(!r.excluded.some((x) => x.slug === "none"));
+  // Marked for confirmation, with no invented measurement.
+  assert.equal(none.space!.state, "confirm"); assert.equal(none.space!.minimum, "");
+  assert.match(none.space!.text, /Enginious needs to confirm the installation requirements/);
+  assert.doesNotMatch(none.space!.text, /\d/, "no figure appears for a technology with no recorded minimum");
+  assert.ok(none.score < full.score, "a confirmed fit outranks an unconfirmed space");
+  // No dimensions given: nothing to confirm, as before.
+  assert.equal(recommend(config, cat, A({ event: ev })).results.find((x) => x.slug === "none")!.space, undefined);
+  assert.equal(recommend(config, cat, A({ event: ev, space: "unsure" })).results.find((x) => x.slug === "none")!.space, undefined);
+  // The tier is decided by the other criteria alone: the space state never promotes or demotes.
+  for (const x of r.results) assert.equal(x.tier, recommend(config, cat, A({ event: ev })).results.find((y) => y.slug === x.slug)?.tier ?? x.tier);
 });
 
 test("space: a chosen size never confirms or overrides a confirmed physical minimum", () => {

@@ -322,7 +322,7 @@ None. Existing enquiries receive `storage_version = 1` by default and keep their
 3. Apply the migration in the Supabase SQL editor (one transaction).
 4. Run the preflight again and compare (16.5).
 5. Within ten minutes, or on the next deployment, the application starts storing the structured form by itself. No environment variable changes.
-The earlier application also works on the new schema (it ignores the new columns), so an application rollback needs no SQL.
+The earlier application also runs on the new schema (it ignores the new columns), so redeploying it needs no SQL. That is application compatibility, **not** a complete operational rollback: see 16.7 for what the earlier inbox cannot show.
 
 ### 16.5 Read-only preflight and verification
 `supabase/preflight/phase5_preflight.sql`: one read-only transaction, counts only, no personal data. Expected: section 1, 19 before and 23 after; section 2, 0 and 8; section 3, `<= 12` and `<= 40`; **section 4 identical before and after** (count, technologies in column, references and overflow in `source_path`, fingerprint); section 5, false and true; section 6 identical; sections 7 and 8 identical (policies; updatable columns `handled_by,status`). After the first enquiry sent from the site: `select storage_version, count(*) from public.enquiries group by 1;` shows a row with version 2.
@@ -331,22 +331,57 @@ The earlier application also works on the new schema (it ignores the new columns
 Before applying: a database backup (Supabase dashboard > Database > Backups, or `pg_dump`), and at minimum an export of `public.enquiries`. Store it privately; it contains personal data.
 
 ### 16.7 Rollback
-Usually unnecessary: redeploying the earlier application is a complete rollback, with no SQL. To return the schema itself: `supabase/rollback/phase5_rollback.sql` (run by hand, one transaction, after a backup).
+There are two different things, and only the second is complete for staff.
+
+**A. Application rollback (redeploy the earlier application; no SQL).** Confirmed by reading the earlier application's code (`main` at `4b87c96`: inbox page, notification and `lib/enquiry.ts`); not run against a hosted project.
+- *Compatibility.* The earlier application runs on the Phase 5 schema. Its own new enquiries are stored in the earlier form (`storage_version` 1) and every screen works. Historical enquiries read exactly as before.
+- *Enquiries already stored in the structured form (received while the Phase 5 application ran on the migrated schema) are NOT fully visible in the earlier inbox:*
+  - **Technologies:** all of them are listed (the column holds up to 40), but with no distinction between checked and unchecked. **An unchecked selection (sent while the catalogue could not be read) looks exactly like a checked one.** This is the one way the earlier application can misrepresent an enquiry.
+  - **Selections that were not published:** not shown.
+  - **Reference project:** not shown at all, whether confirmed, unchecked or not published (the earlier application reads it from the sent-from path, which the structured form no longer uses).
+  - **Brief answers:** not shown.
+  - **"Send notification again"** from the earlier inbox builds the email from the same reading, with the same gaps. Emails already sent are unaffected.
+  - Name, contact details, message, files, notes, status and the first notification are complete and correct.
+- So an application rollback is safe for the public site and for new enquiries, and **incomplete for staff reading structured enquiries**. Nothing is deleted: every value stays in the database.
+- *How staff keep access to every detail while the earlier application is in service:* run this read-only query in the Supabase SQL editor (it changes nothing; the output contains personal data, do not paste it into documents):
+  ```sql
+  select reference, created_at, name, catalogue_checked, technologies, technologies_unmatched,
+         reference_project_state, reference_project_slug, reference_project_title, brief
+    from public.enquiries where storage_version = 2 order by created_at desc;
+  ```
+  `catalogue_checked = false` means the selection was never checked: treat it as the visitor's wording only.
+
+**B. Schema rollback (`supabase/rollback/phase5_rollback.sql`, by hand).** Necessary when the earlier application will stay in service for longer than a brief emergency (so that its inbox classifies every enquiry correctly without the query above), or when the schema itself has to go back. It is not needed just to redeploy the earlier application for a short time.
+
+*Safe sequence.*
+1. Redeploy the earlier application (or leave the Phase 5 application running: it notices the missing columns on its next enquiry and stores the earlier way, in the same request).
+2. Back up (16.6).
+3. Choose a quiet moment and run the whole file as one execution, in a session that is not inside another transaction.
+4. Read the NOTICE lines: the number converted must equal the number in the backup.
+5. Only if the earlier list of content types is wanted back and the rollback said it kept the wider list: delete the `build_stage` / `finder` records in the CMS, then run `supabase/rollback/phase5_restore_content_types.sql`. (The rollback file itself cannot be run a second time: it stops with "Nothing to roll back" once the columns are gone.)
+6. To go forward again: deploy the Phase 5 application, apply the migration, run `supabase/rollback/phase5_restore_from_backup.sql`, check that its two counts match, then drop the backup table.
+
+*Concurrency and maintenance requirements.*
+- The file's first statement takes an exclusive lock on the enquiries table and holds it until the end. The backup, two verifications, the conversion and the column removal all happen under that one lock, so an enquiry arriving at any moment is either backed up and converted, or stored afterwards in the earlier form. None can be converted without a backup and none is lost. Locally tested with an enquiry in flight, an enquiry arriving in the middle, and the earlier file (which did lose the backup in that case).
+- If the lock is not granted within 10 seconds (a long query or an open transaction), the file stops with "lock timeout" and changes nothing. Run it again. It never waits indefinitely.
+- While it runs the enquiry form and the inbox wait (expected: seconds at most for a few thousand enquiries; not measured on the hosted project). A visitor whose submission waits longer than the API allows sees the normal retry message; nothing is stored twice.
+- If any backup row is missing or differs from its enquiry, the file raises "Backup verification failed", names the enquiries and changes nothing.
+- No maintenance page is required. Avoid running it during a campaign or while someone is exporting enquiries.
 
 **What the rollback backup keeps.** `public.enquiries_phase5_backup` (closed to the API: row level security on, no grants) receives, for every enquiry written in the structured form: all technologies in the visitor's order, the selections that were not published, the checked / unchecked flag, the reference project (id, slug, title, state), the brief answers (jsonb), the sent-from path, the storage version and the original message.
 
-**What the enquiry rows look like after a rollback.**
+**What the enquiry rows look like after a schema rollback.**
 - *Checked selection:* the first twelve technologies in the column, the rest and the confirmed reference project in `source_path`, exactly as the earlier application wrote them. Nothing is truncated; the earlier application and inbox read all of it.
-- *Unchecked selection (sent while the catalogue could not be read):* the technologies column is **emptied** and no reference is written to `source_path`, because the earlier form can only mean "checked". The whole selection and the requested reference are appended to the message as plain text labelled "NOT checked". An unchecked selection can therefore not appear verified after a rollback.
+- *Unchecked selection:* the technologies column is **emptied** and no reference is written to `source_path`, because the earlier form can only mean "checked". The whole selection and the requested reference are appended to the message as plain text labelled "NOT checked". An unchecked selection can therefore not appear verified after a schema rollback.
 - *Not-published selections, a not-published reference, and the existence of brief answers* are appended to the message the same way.
 - The note is appended only if the message stays within 5,000 characters; otherwise a one-line pointer to the backup table is appended; if that does not fit either, the message is left alone. The script reports each count as a NOTICE.
 
-**What needs manual recovery.** The brief answers are readable only in the backup table (jsonb) while the schema is rolled back, and so is the structured form of everything above. After the migration has been applied again, `supabase/rollback/phase5_restore_from_backup.sql` (run by hand) puts every backed-up enquiry back exactly as it was, including the original message, and prints a count to verify. Enquiries received while the schema was rolled back are in the earlier form and are not touched. The backup table contains personal data: drop it once the restore is verified, or when it is no longer needed.
+**What still needs the backup table.** The brief answers are readable only there (jsonb) while the schema is rolled back, and so is the structured form of everything above. The restore script puts every backed-up enquiry back exactly as it was, including the original message. Enquiries received while the schema was rolled back are in the earlier form and are not touched. The backup table contains personal data: drop it once the restore is verified, or when it is no longer needed.
 
-The rollback restores the twelve-entry rule, keeps the wider list of content types while any `build_stage` or `finder` record exists, and does not restore `cms_ref_fields()` (run the statement from the Phase 3 migration again for the 19-row list). No hosted SQL has been run.
+The schema rollback restores the twelve-entry rule and does not restore `cms_ref_fields()` (run the statement from the Phase 3 migration again for the 19-row list). No hosted SQL has been run.
 
 ### 16.8 Local tests
-`bash scripts/test/phase5-migration.sh` (throwaway database: preflight, migration twice, limits, rollback including checked, unchecked and over-long cases, migration again, restore from the backup byte-identical); `npm run test:db` (permissions); `bash scripts/test/e2e.sh phase5-e2e` (the application on the new schema, on the earlier schema, during a simulated catalogue outage on both, and across the switch).
+`bash scripts/test/phase5-migration.sh` (throwaway database: preflight, migration twice, limits, rollback including checked, unchecked and over-long cases, migration again, restore from the backup byte-identical; the separate content-types step; then rollback concurrency: a differing backup row aborts, a lock timeout changes nothing, an enquiry in flight is backed up before conversion, an enquiry arriving mid-rollback is refused whole and then stored in the earlier form, and the same arrival against the earlier rollback file reproduces the lost backup); `npm run test:db` (permissions); `bash scripts/test/e2e.sh phase5-e2e` (the application on the new schema, on the earlier schema, during a simulated catalogue outage on both, and across the switch).
 
 ### 16.9 Operating notes
 - **Experience Finder:** CMS > Experience > Experience Finder (one record) holds the answers and the switch; CMS > Experience > Finder preview and suitability shows readiness, lets you try answers against working copies or published content, and records suitability for many technologies at once (working copies only; publish the technologies to make it public).

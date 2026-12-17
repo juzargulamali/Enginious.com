@@ -85,7 +85,7 @@ export function FinderLab({ work, live, workTechs, liveTechs, labels, rows }: { 
                 <td>{r.name}</td>
                 <td><span className="adm-badge" data-s={r.tier === "match" ? "published" : "draft"}>{r.tier === "match" ? "Confirmed match" : "Related"}</span></td>
                 <td><ul style={{ margin: 0, paddingLeft: 16 }}>{r.reasons.map((x, n) => <li key={n}>{x.text} <span className="adm-help">({x.kind})</span></li>)}</ul></td>
-                <td className="adm-help" data-preview-space={r.space?.state}>{r.space ? <><b>{r.space.state === "fit" ? "Meets the minimum" : r.space.state === "confirm" ? "Confirmation required" : "To check"}</b><br />{r.space.text}<br />{r.space.minimum}</> : "No rule applies"}</td>
+                <td className="adm-help" data-preview-space={r.space?.state}>{r.space ? <><b>{r.space.state === "fit" ? "Meets the minimum" : r.space.state === "confirm" ? "Confirmation required" : "To check"}</b><br />{r.space.text}{r.space.minimum && <><br />{r.space.minimum}</>}</> : "No rule applies"}</td>
                 <td className="adm-help" data-preview-pairs={r.pairsWith.join(",")}>{r.pairsWith.map((x) => techs.find((t) => t.slug === x)?.name ?? x).join(", ") || "None"}</td>
                 <td className="adm-help">{r.unknown.join("; ") || "None"}</td>
               </tr>))}</tbody>

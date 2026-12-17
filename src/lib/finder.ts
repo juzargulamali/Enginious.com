@@ -163,7 +163,7 @@ export interface SpaceNote {
   state: "fit" | "confirm" | "info";
   /** Customer-facing sentence(s). */
   text: string;
-  /** "Minimum installation space: 6 × 4 m, with 3 m clearance." */
+  /** "Minimum installation space: 6 × 4 m, with 3 m clearance." Empty when no minimum is confirmed on the record: nothing is invented. */
   minimum: string;
 }
 export interface Recommendation {
@@ -172,7 +172,7 @@ export interface Recommendation {
   reasons: Reason[];
   /** What is not recorded for this technology, for the answers given. Shown as "not recorded", never as a match. */
   unknown: string[];
-  /** Present when the technology has a confirmed minimum space and the visitor said something about space. */
+  /** Present when the visitor gave dimensions (with or without a confirmed minimum on the record), or chose a size and a minimum is confirmed. */
   space?: SpaceNote;
   /** Curated combinations with other technologies that pass every hard rule for these answers and this brief (slugs). */
   pairsWith: string[];
@@ -351,8 +351,12 @@ export function recommend(config: FinderConfig, catalogue: readonly FinderTech[]
     }
     if (dims) {
       const sp = spaceOf(t);
-      if (!sp) unknown.push("A minimum installation space is not confirmed for this technology");
-      else {
+      if (!sp) {
+        // No confirmed minimum on the record: nothing to compare, so no score and no exclusion, but the space is NOT confirmed either.
+        // Same outcome as an incomplete comparison ("confirm"). No measurement is stated because none is recorded.
+        unknown.push("A minimum installation space is not confirmed for this technology");
+        space = { state: "confirm", minimum: "", text: "No minimum installation space is confirmed for this technology yet, so your dimensions could not be compared. Enginious needs to confirm the installation requirements for your space." };
+      } else {
         space = spaceNote(sp, f.min!);
         // Only a complete, satisfied comparison is a reason. Partial information earns nothing.
         if (sp.state === "fit") reasons.push({ kind: "confirmed", text: "Your dimensions meet the recorded minimum installation space" });

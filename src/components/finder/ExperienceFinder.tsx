@@ -110,7 +110,7 @@ export function ExperienceFinder({ config, catalogue, labels, demos }: { config:
             <div className="xf-space" data-finder-space={r.space.state}>
               <p className="xf-space-h">{r.space.state === "fit" ? "Space: meets the recorded minimum" : r.space.state === "confirm" ? "Space confirmation required" : "Space to check"}</p>
               <p>{r.space.text}</p>
-              <p className="xf-space-min">{r.space.minimum}</p>
+              {r.space.minimum && <p className="xf-space-min">{r.space.minimum}</p>}
             </div>
           )}
           {r.pairsWith.length > 0 && <p className="xf-pairs" data-finder-pairs>Works well with {r.pairsWith.slice(0, 3).map((s, i) => <span key={s}>{i > 0 ? ", " : ""}<Link href={`/technologies/${s}`}>{techBySlug(s)?.name ?? s}</Link></span>)}</p>}
@@ -179,7 +179,7 @@ export function ExperienceFinder({ config, catalogue, labels, demos }: { config:
               {matches.length > 0 ? (
                 <>
                   {group(shown.filter((r) => !needsSpace(r)), "confirmed", "Confirmed matches")}
-                  {group(shown.filter(needsSpace), "space", "Space confirmation required", "These suit your other answers. Whether they fit your space cannot be confirmed from the dimensions given: each card says what is still needed.")}
+                  {group(shown.filter(needsSpace), "space", "Space confirmation required", "These suit your other answers. Whether they fit your space is not confirmed: either a dimension is still needed, or Enginious has to confirm the installation requirements. Each card says which.")}
                 </>
               ) : group(shown, "related", "Relevant alternatives")}
             </div>
