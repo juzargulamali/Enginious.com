@@ -10,7 +10,7 @@ const only = (f: ReturnType<typeof auditRefs>, stored: string) => { const hit = 
 
 test("every link field of the schema is covered, and cleanData keeps ids only for slugs still stored", () => {
   const keys = allRefFields().map((f) => `${f.type}.${f.key}`).sort();
-  assert.deepEqual(keys, ["article.author", "article.projects", "article.technologies", "client.projects", "faq.solutions", "faq.technologies", "project.related", "project.technologies", "region.projects", "region.services_dubai", "region.services_local", "region.team", "region.technologies", "solution.projects", "solution.technologies", "technology.projects", "technology.related", "testimonial.client", "testimonial.project"]);
+  assert.deepEqual(keys, ["article.author", "article.projects", "article.technologies", "build_stage.projects", "build_stage.technologies", "client.projects", "faq.solutions", "faq.technologies", "project.related", "project.technologies", "region.projects", "region.services_dubai", "region.services_local", "region.team", "region.technologies", "solution.projects", "solution.technologies", "technology.avoid_with", "technology.pairs_with", "technology.projects", "technology.related", "testimonial.client", "testimonial.project"]);
   const { data, errors } = cleanData(TYPE_DEFS.client, { projects: ["a", "b"], ref_ids: { projects: { a: id(1), gone: id(2), b: "not-an-id" }, nonsense: { a: id(1) } }, junk: 1 });
   assert.deepEqual(errors, {});
   assert.deepEqual(data.ref_ids, { projects: { a: id(1) } });

@@ -31,6 +31,8 @@ export interface ClientContent {
   general: { email: string; phone: string };
   images: Record<string, ImageAsset>;
   slots: Record<string, string>;
+  /** Phase 5: which optional experiences are public right now, so links to them appear only when the page exists. */
+  features: { finder: boolean; build: boolean };
 }
 
 const Ctx = createContext<ClientContent | null>(null);

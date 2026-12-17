@@ -6,8 +6,8 @@ import { TECH_CATEGORIES } from "../../content/technologies.ts";
 
 const sql = readFileSync(new URL("../../../supabase/migrations/20261217000000_relationships_publish_guards.sql", import.meta.url), "utf8");
 
-// The list was last replaced by the Phase 3 migration; the Phase 2 file keeps the earlier 13 rows (applied history is never edited).
-const sql3 = readFileSync(new URL("../../../supabase/migrations/20261218000000_phase3_link_fields.sql", import.meta.url), "utf8");
+// The list was last replaced by the Phase 5 migration; the Phase 2 and Phase 3 files keep their earlier rows (applied history is never edited).
+const sql3 = readFileSync(new URL("../../../supabase/migrations/20261219000000_phase5_enquiry_brief.sql", import.meta.url), "utf8");
 test("the database's list of link fields matches the content model", () => {
   const sql = sql3;
   const block = sql.slice(sql.indexOf("-- BEGIN cms_ref_fields"), sql.indexOf("-- END cms_ref_fields"));

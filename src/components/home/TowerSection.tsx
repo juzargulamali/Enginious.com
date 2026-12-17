@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useContent } from "@/components/ContentProvider";
 import { Edge } from "@/components/neon/Edge";
 import { reducedMotion, useScrollProgress } from "@/lib/scrollBus";
 
@@ -52,6 +53,7 @@ const tableT = (s: number) => `translate(-50%, 50%) rotateX(76deg) rotateZ(${(s 
  * transforms per pointer frame, with transitions switched off for the duration.
  */
 export function TowerSection() {
+  const { features } = useContent();
   const root = useRef<HTMLDivElement>(null);
   const scene = useRef<HTMLDivElement>(null);
   const faces = useRef<HTMLDivElement[]>([]);
@@ -162,6 +164,7 @@ export function TowerSection() {
               <p className="tw-text">{s.body}</p>
               <ul>{s.list.map((l) => <li key={l}>{l}</li>)}</ul>
               <Link href={s.href} className="tw-link">{s.cta} →</Link>
+              {features.build && s.key === "engineering" && <Link href="/inside-the-build" className="tw-link" data-build-entry="home" style={{ marginLeft: 18 }}>Inside the build →</Link>}
             </div>
           ) : (
             <div key={s.key} className="tw-copy tw-size" aria-hidden="true">
@@ -169,6 +172,7 @@ export function TowerSection() {
               <p className="tw-text">{s.body}</p>
               <ul>{s.list.map((l) => <li key={l}>{l}</li>)}</ul>
               <span className="tw-link">{s.cta} →</span>
+              {features.build && s.key === "engineering" && <span className="tw-link" style={{ marginLeft: 18 }}>Inside the build →</span>}
             </div>
           ))}
         </div>

@@ -17,6 +17,9 @@ import type { LeaderInfo } from "@/content/leaders";
 import type { Client } from "@/content/clients";
 import type { Testimonial } from "@/content/testimonials";
 import type { ImageAsset } from "@/content/images";
+import { resolveFinder, techFit } from "@/lib/finder";
+import { BUILD_DIAGRAM_OPTS } from "@/lib/cms/schema";
+import type { BuildStage } from "./types";
 import type { Article, CompanySection, Faq, JobRole, MapPlaceInput, MediaRow, PublishedRow, RegionContent, SeoFields, SiteContent, SiteSettings, Solution } from "./types";
 
 type D = Record<string, unknown>;
@@ -131,6 +134,8 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     projects: rel.list(r.data, "projects", "project"), detailed: r.data.detailed === true, description: str(r.data.description), useCases: strs(r.data.use_cases),
     specs: recs(r.data.specs).filter((s) => s.confirmed === true && str(s.label) && str(s.value)).map((s) => ({ label: String(s.label), value: String(s.value), unit: str(s.unit) })),
     media: strs(r.data.media), cover: coverIdOf(r.data), video: toVideoSpec(r.data), showcaseImage: str(r.data.showcase_image), showcaseAnimation: str(r.data.showcase_animation), showcaseScale: num(r.data.showcase_scale), showcaseY: num(r.data.showcase_y), cardStyle: str(r.data.card_style), demoType: str(r.data.demo_type), demoHidden: r.data.demo_hidden === true, demoMedia: strs(r.data.demo_media), featured: r.featured, seo: seoOf(r.data),
+    // Curated combinations and incompatibilities follow the stable identity of the linked technology, like every other link.
+    finder: techFit(r.data, rel.list(r.data, "pairs_with", "technology").filter((x) => x !== r.slug), rel.list(r.data, "avoid_with", "technology").filter((x) => x !== r.slug)),
   }));
 
   const people: Person[] = [];
@@ -221,5 +226,28 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   const images: Record<string, ImageAsset> = { ...IMAGES };
   for (const m of media) { if (m.visibility !== "public") continue; const a = toImageAsset(m); if (a) images[m.id] = a; }
 
-  return { sources, projects, technologies, techCategories, techTags, industries, projectAliases, mapPlaces, people, leaders, clients, testimonials, regions, settings, faqs, solutions, articles, roles, company, pageSeo, shortAnswers, videoDates, images, slots };
+  // Phase 5. The Finder configuration is public only as a published record; the starter content has none.
+  const fRow = initialised.has("finder") ? byType.finder.find((x) => x.slug === "experience-finder") : undefined;
+  const finder = fRow ? resolveFinder(fRow.data) : null;
+  // Inside the Build: published stages that are not hidden and have a summary, in list order. Only public images are kept, so a stage
+  // never shows an empty frame; a comparison needs both of its pictures.
+  const pub = (v: unknown) => { const id = str(v); return id && images[id] ? id : undefined; };
+  const DIAGRAMS = BUILD_DIAGRAM_OPTS.map((x) => x.value).filter((x) => x !== "none");
+  const stages: BuildStage[] = (initialised.has("build_stage") ? byType.build_stage : []).filter((r) => r.data.hidden !== true && str(r.data.summary)).map((r, i) => {
+    const before = pub(r.data.compare_before), after = pub(r.data.compare_after);
+    const chosen = str(r.data.diagram);
+    return {
+      slug: r.slug, title: r.title, summary: str(r.data.summary)!, body: str(r.data.body),
+      points: recs(r.data.points).filter((p) => str(p.title)).map((p) => ({ title: String(p.title), body: str(p.body) })),
+      gallery: recs(r.data.gallery).map((g) => ({ id: pub(g.image) ?? "", caption: str(g.caption) })).filter((g) => g.id),
+      video: toVideoSpec(r.data), videoPoster: pub(r.data.video_poster),
+      compare: before && after ? { before, after, beforeLabel: str(r.data.compare_before_label) ?? "Before", afterLabel: str(r.data.compare_after_label) ?? "After" } : undefined,
+      diagram: chosen === "none" ? "none" : chosen && DIAGRAMS.includes(chosen) ? chosen : DIAGRAMS[Math.min(i, DIAGRAMS.length - 1)],
+      facts: recs(r.data.facts).filter((f) => f.confirmed === true && str(f.label) && str(f.value)).map((f) => ({ label: String(f.label), value: String(f.value) })),
+      technologies: rel.list(r.data, "technologies", "technology"), projects: rel.list(r.data, "projects", "project"),
+    };
+  });
+  const build = { live: initialised.has("setting") && sd.build_enabled === true && stages.length >= 2, title: str(sd.build_title), intro: str(sd.build_intro), stages };
+
+  return { finder, build, sources, projects, technologies, techCategories, techTags, industries, projectAliases, mapPlaces, people, leaders, clients, testimonials, regions, settings, faqs, solutions, articles, roles, company, pageSeo, shortAnswers, videoDates, images, slots };
 }

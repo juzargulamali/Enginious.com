@@ -205,6 +205,24 @@ select t.expect('editor cannot purge enquiries', 'authenticated', :'E', $q$selec
 select t.expect('purge needs at least 30 days', 'authenticated', :'A', $q$select public.cms_purge_enquiries(1)$q$, 'err:P0001');
 select t.eq('purge keeps recent enquiries', 'authenticated', :'A', $q$select (public.cms_purge_enquiries(30) ->> 'deleted')$q$, '0');
 
+-- ============ Phase 5: structured enquiry storage and the new content types
+select t.expect('server stores 40 technologies with a structured brief', 'service_role', null, $q$insert into public.enquiries (reference, submission_id, region, name, email, message, storage_version, technologies, catalogue_checked, reference_project_slug, reference_project_title, reference_project_state, brief, source_path) select 'ENQ-TESTP5AA', gen_random_uuid(), 'uae', 'V', 'v@x.co', 'Hello there friend', 2, array_agg('t' || g), true, 'expo', 'Expo', 'confirmed', '{"v":1,"city":"Dubai"}', '/project-brief' from generate_series(1, 40) g$q$, 'ok:1');
+select t.expect('41 technologies are refused by the database', 'service_role', null, $q$insert into public.enquiries (reference, submission_id, region, name, email, message, technologies) select 'ENQ-TESTP5AB', gen_random_uuid(), 'uae', 'V', 'v@x.co', 'Hello there friend', array_agg('t' || g) from generate_series(1, 41) g$q$, 'err:23514');
+select t.expect('an unknown reference state is refused', 'service_role', null, $q$insert into public.enquiries (reference, submission_id, region, name, email, message, reference_project_state) values ('ENQ-TESTP5AC', gen_random_uuid(), 'uae', 'V', 'v@x.co', 'Hello there friend', 'maybe')$q$, 'err:23514');
+select t.expect('editor cannot rewrite the stored technologies', 'authenticated', :'E', $q$update public.enquiries set technologies = '{}'$q$, 'err:42501');
+select t.expect('editor cannot rewrite the stored brief', 'authenticated', :'E', $q$update public.enquiries set brief = '{}'$q$, 'err:42501');
+select t.expect('editor cannot mark an unchecked selection as checked', 'authenticated', :'E', $q$update public.enquiries set catalogue_checked = true$q$, 'err:42501');
+select t.expect('administrator cannot rewrite the reference project either', 'authenticated', :'A', $q$update public.enquiries set reference_project_slug = 'other'$q$, 'err:42501');
+select t.expect('anon still cannot read enquiries (new columns included)', 'anon', null, 'select brief, technologies_unmatched from public.enquiries', 'err:42501');
+select t.expect('editor creates a build stage draft', 'authenticated', :'E', $q$insert into public.content_items (type, slug, title, draft) values ('build_stage', 'p5-stage', 'Stage', '{"summary":"S."}')$q$, 'ok:1');
+select t.expect('editor creates the Finder record', 'authenticated', :'E', $q$insert into public.content_items (type, slug, title, draft) values ('finder', 'experience-finder', 'Finder', '{"enabled":true}')$q$, 'ok:1');
+select t.expect('outsider cannot create a build stage', 'authenticated', :'O', $q$insert into public.content_items (type, slug, title, draft) values ('build_stage', 'p5-nope', 'Nope', '{}')$q$, 'err:42501');
+select t.eq('a draft Finder record is not public', 'anon', null, $q$select count(*) from public.content_published where type = 'finder'$q$, '0');
+select t.expect('editor publishes the Finder record', 'authenticated', :'E', $q$select public.cms_publish(id) from public.content_items where type = 'finder'$q$, 'ok:1');
+select t.eq('...now anon reads the published copy', 'anon', null, $q$select count(*) from public.content_published where type = 'finder'$q$, '1');
+select t.expect('an unknown content type is still refused', 'authenticated', :'E', $q$insert into public.content_items (type, slug, title, draft) values ('gadget', 'x', 'X', '{}')$q$, 'err:23514');
+select t.eq('the database knows the 23 link fields', 'authenticated', :'E', 'select count(*) from public.cms_ref_fields()', '23');
+
 -- ============ media
 select t.expect('editor registers media', 'authenticated', :'E', $q$insert into public.media_assets (id, kind, status, published, storage_path, width, height, alt, visibility) values ('img-one', 'scene', 'concept', true, 'images/img-one/img', 1600, 900, 'Alt text', 'public')$q$, 'ok:1');
 select t.expect('editor registers a private media item', 'authenticated', :'E', $q$insert into public.media_assets (id, kind, status, published, storage_path, width, height, alt, visibility) values ('img-private', 'scene', 'real', true, 'p/img-private', 1600, 900, 'Alt', 'private')$q$, 'ok:1');

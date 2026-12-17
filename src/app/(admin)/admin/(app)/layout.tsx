@@ -21,6 +21,7 @@ export default async function AdminApp({ children }: { children: React.ReactNode
     { heading: "Overview", items: [{ href: "/admin", label: "Dashboard" }, { href: "/admin/health", label: "Content health" }] },
     { heading: "Inbox", items: [{ href: "/admin/enquiries", label: "Enquiries", badge: newEnquiries, hot: true }] },
     { heading: "Content", items: CONTENT_ORDER.flatMap((t) => [{ href: `/admin/content/${t}`, label: TYPE_DEFS[t].plural }, ...(t === "technology" ? [{ href: "/admin/tags", label: "Technology tags" }] : []), ...(t === "project" ? [{ href: "/admin/industries", label: "Industries" }] : [])]) },
+    { heading: "Experience", items: [{ href: "/admin/content/build_stage", label: TYPE_DEFS.build_stage.plural }, { href: "/admin/content/finder", label: "Experience Finder" }, { href: "/admin/finder", label: "Finder preview and suitability" }] },
     {
       heading: "Site",
       items: [

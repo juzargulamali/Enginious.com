@@ -1,13 +1,19 @@
+import { revalidateTag } from "next/cache";
 import { after, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { TECH_COLUMN_MAX, makeReference, parseEnquiry, resolveReference, storedSourcePath } from "@/lib/enquiry";
-import { getContent } from "@/lib/content/load";
+import { labelBrief, legacyColumns, makeReference, parseEnquiry, resolveReference, settleSelection, structuredColumns, type CatalogueRead } from "@/lib/enquiry";
+import { getContentChecked } from "@/lib/content/load";
+import { finderLabel } from "@/lib/finder";
 import { checkLimits, clientIp } from "@/lib/rate-limit";
 import { notifyEnquiry } from "@/lib/enquiry-notify";
 
 export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 20_000;
+
+// Whether the database has the Phase 5 columns. Unknown until the first insert; "no" is re-tested after ten minutes so the
+// application starts writing the structured form by itself once the migration has been applied.
+let structured: boolean | null = null, structuredAt = 0;
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
@@ -39,6 +45,7 @@ export async function POST(request: Request) {
   if (!db) return json({ error: "unavailable" }, 503);
 
   const v = parsed.value;
+  if (structured === false && Date.now() - structuredAt > 600_000) structured = null;
   // Persistent (database-backed) limits: per network address, and per email address, so a script cannot flood the inbox.
   const ip = clientIp(request.headers);
   const limited = await checkLimits([
@@ -48,51 +55,56 @@ export async function POST(request: Request) {
   ]);
   if (limited) return json({ error: "rate_limited" }, 429, { "Retry-After": String(limited.retryAfter) });
 
-  // Identities are checked against PUBLISHED content. A reference project that is not public (draft, archived, deleted, mistyped) is
-  // dropped without an error, and technologies that are not public are left out; the enquiry itself is never refused for this.
-  // If the content cannot be read, the technologies are kept as sent (shape-checked) and no reference project is recorded.
-  let technologies = v.technologies;
-  let validated = false;
-  let ref: { slug: string; title: string; id?: string } | undefined;
+  // The selection meets the PUBLISHED catalogue (lib/enquiry.ts settleSelection). Three outcomes are kept apart and none is silent:
+  // published (confirmed), read but not published (recorded as unmatched and reported), and catalogue unreadable (kept as sent, marked
+  // unchecked). `getContentChecked` says whether the catalogue was really read; the starter content that keeps pages alive during an
+  // outage is never used to judge a selection.
+  let cat: CatalogueRead = { readable: false };
+  let finder: Awaited<ReturnType<typeof getContentChecked>>["content"]["finder"] = null;
   try {
-    const content = await getContent();
-    if (content.technologies.length) { technologies = technologies.filter((s) => content.technologies.some((t) => t.slug === s)); validated = true; }
-    // The stable id decides when the link carried one (a renamed project is still found; a slug reused by another project is not trusted).
-    ref = resolveReference(content.projects, content.projectAliases, v.referenceProject, v.referenceProjectId);
+    const { readable, content } = await getContentChecked();
+    if (readable) {
+      const slugs = new Set(content.technologies.map((t) => t.slug));
+      // The stable id decides when the link carried one (a renamed project is still found; a slug reused by another project is not trusted).
+      const ref = resolveReference(content.projects, content.projectAliases, v.referenceProject, v.referenceProjectId);
+      cat = { readable: true, isTechnology: (x) => slugs.has(x), reference: ref ? { slug: ref.slug, title: ref.title, id: ref.id } : undefined };
+      finder = content.finder;
+    }
   } catch {
-    /* content unavailable: store the enquiry without the reference */
+    /* unreadable: handled below, never treated as "nothing is published" */
   }
-  // The column holds twelve (database check, no migration); a longer final selection is kept whole: the rest travels in source_path
-  // and the inbox and the staff email read both. The reference project is recorded whatever the technology selection is.
-  // Extra technologies are written to source_path only when they were checked against published content (otherwise the column's twelve stand).
-  const also = validated ? technologies.slice(TECH_COLUMN_MAX) : [];
-  technologies = technologies.slice(0, TECH_COLUMN_MAX);
-  // The submitted sourcePath is untrusted: only its pathname survives, and only when the server has no metadata of its own to record.
-  // Everything the inbox and the email read as reference project or extra technologies is built here from validated published records.
-  const sourcePath = storedSourcePath((raw as { sourcePath?: unknown } | null)?.sourcePath, ref, also);
+  // A failed read must not be remembered: the content cache would otherwise keep answering "unreadable" for minutes after the database is back.
+  if (!cat.readable) { try { revalidateTag("content", { expire: 0 }); } catch { /* the cache corrects itself */ } }
+  const settled = settleSelection(v, cat);
+  // Labels come from the published Finder configuration (or the built-in list), never from the visitor's browser.
+  const brief = labelBrief(v.brief, (q, key) => finderLabel(finder, q, key));
+  const submittedPath = (raw as { sourcePath?: unknown } | null)?.sourcePath;
+  // What the visitor is told about their selection, alongside the reference.
+  const outcome = { checked: settled.checked, omitted: settled.unmatched, referenceKept: settled.reference ? settled.reference.state !== "not_published" : null };
+  const base = { submission_id: v.submissionId, region: v.region, name: v.name, email: v.email, company: v.company, country: v.country, project_type: v.projectType, event_date: v.eventDate, budget: v.budget };
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const reference = makeReference((n) => crypto.getRandomValues(new Uint8Array(n)));
-    const { data, error } = await db.from("enquiries").insert({
-      reference,
-      submission_id: v.submissionId,
-      region: v.region,
-      name: v.name,
-      email: v.email,
-      company: v.company,
-      country: v.country,
-      project_type: v.projectType,
-      event_date: v.eventDate,
-      budget: v.budget,
-      message: v.message,
-      technologies,
-      source_path: sourcePath,
-    }).select("id").single();
+    let data: { id: unknown } | null = null, error: { code?: string } | null = null;
+    if (structured !== false) {
+      ({ data, error } = await db.from("enquiries").insert({ reference, ...base, message: v.message, ...structuredColumns(settled, brief, submittedPath) }).select("id").single());
+      // The Phase 5 columns are not there yet (the migration is applied after the application): store the earlier way from now on.
+      if (error && (error.code === "PGRST204" || error.code === "42703")) { structured = false; structuredAt = Date.now(); }
+      else if (!error) structured = true;
+    }
+    if (structured === false) {
+      const legacy = legacyColumns(settled, brief, v.message, submittedPath);
+      // Nothing is stored with something missing: the visitor keeps everything they entered and is told what to do.
+      if (!legacy.ok && legacy.reason === "catalogue_unavailable") return json({ error: "catalogue_unavailable", retryable: true }, 503, { "Retry-After": "60" });
+      if (!legacy.ok) return json({ error: "validation", errors: { message: `Please shorten your message by ${legacy.over} characters so the project details fit with it.` } }, 400);
+      ({ data, error } = await db.from("enquiries").insert({ reference, ...base, ...legacy.columns }).select("id").single());
+    }
 
     if (!error && data) {
       // The enquiry is STORED. Notifying staff happens afterwards and can fail without affecting this response.
-      after(() => notifyEnquiry(data.id as string));
-      return json({ ok: true, reference }, 201);
+      const id = data.id as string;
+      after(() => notifyEnquiry(id));
+      return json({ ok: true, reference, selection: outcome }, 201);
     }
 
     if (error?.code === "23505") {

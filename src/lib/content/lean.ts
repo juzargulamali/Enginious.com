@@ -1,6 +1,7 @@
 import "server-only";
 import type { ClientContent, LeanRegion } from "@/components/ContentProvider";
 import type { SiteContent } from "./types";
+import { finderPublic } from "@/lib/finder-public";
 
 /** The slice client components receive. Drops long text and CMS-only extras to keep the page payload small. */
 export function toClientContent(c: SiteContent): ClientContent {
@@ -20,5 +21,6 @@ export function toClientContent(c: SiteContent): ClientContent {
     general: { email: c.settings.contactEmail, phone: c.settings.contactPhone },
     images: c.images,
     slots: c.slots,
+    features: { finder: finderPublic(c).readiness.ready, build: c.build.live },
   };
 }

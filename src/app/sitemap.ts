@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { getContent } from "@/lib/content/load";
 import { indexingAllowed, publicOrigin } from "@/lib/seo/indexing";
 import { PAGE_SEO_PATHS } from "@/lib/cms/schema";
+import { finderPublic } from "@/lib/finder-public";
 import type { SeoFields } from "@/lib/content/types";
 
 /**
@@ -18,6 +19,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const fixed = Object.entries(PAGE_SEO_PATHS).filter(([key, path]) => key !== "privacy" && listed(c.pageSeo[key], path)).map(([, path]) => ({ url: `${origin}${path === "/" ? "" : path}` }));
   return [
     ...fixed,
+    ...(c.build.live ? [{ url: `${origin}/inside-the-build` }] : []),
+    ...(finderPublic(c).readiness.ready ? [{ url: `${origin}/experience-finder` }] : []),
     ...c.technologies.filter((t) => listed(t.seo, `/technologies/${t.slug}`)).map((t) => ({ url: `${origin}/technologies/${t.slug}` })),
     ...c.projects.filter((p) => listed(p.seo, `/work/${p.slug}`)).map((p) => ({ url: `${origin}/work/${p.slug}` })),
     ...c.articles.filter((a) => listed(a.seo, `/insights/${a.slug}`)).map((a) => ({ url: `${origin}/insights/${a.slug}`, lastModified: a.updatedAt })),

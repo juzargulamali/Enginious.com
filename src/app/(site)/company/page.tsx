@@ -108,6 +108,7 @@ export default async function CompanyPage() {
                 </li>
               ))}
             </ol>
+            {c.build.live && <div style={{ marginTop: 28 }}><Link href="/inside-the-build" className="btn" data-build-entry="company">Go inside the build →</Link></div>}
           </div>
         </section>
 

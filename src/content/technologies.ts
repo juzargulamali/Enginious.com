@@ -155,6 +155,8 @@ export interface Technology {
   /** Framing shared by the resting image and the animation: size in percent (100 = default) and height offset in percent. */
   showcaseScale?: number;
   showcaseY?: number;
+  /** Phase 5: what the Experience Finder may say about this technology (lib/finder.ts). Absent on starter content. */
+  finder?: import("@/lib/finder").TechFit;
   /** How the card picture is presented: "photo" or "product"; empty = automatic (see techVisual in lib/demos.ts). */
   cardStyle?: string;
   /** Interactive demonstration: a chosen type (key in lib/demos.ts), a hide switch and optional screen images. */

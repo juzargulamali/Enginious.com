@@ -228,3 +228,51 @@ For each published project (26 in the starter content): a cover, three or more g
 - [ ] Decide whether any other technology should show one of the existing demonstrations.
 - [x] Confirm the homepage order (what we deliver, how we engineer, technologies, selected work, global presence, clients and testimonials, people, start a project). **Approved by the owner at Phase 4 sign-off verification: the order stays as it is.**
 - [ ] Still open from Phase 3 and unchanged: the four items under "Mandatory before launch" in `docs/BACKLOG.md`, client permissions, industry mappings.
+
+## TEAM CHECKLIST, ALL PHASES: what is still open (updated 17 December 2026)
+One list for the whole site. Each line points to the section below that holds the detail. Nothing here has been done on the hosted CMS or database by the build.
+- [ ] **Photography and video.** Technology covers, galleries, cut-outs and videos; project covers and galleries; regional and homepage pictures (section "Phase 4", asset specifications and the per-technology and per-project lists). Workshop and installation media and a before/after pair for Inside the Build (section "Phase 5", 3).
+- [ ] **Suitability data for the Experience Finder.** For every published technology: kinds of project, objectives, kind of experience, space sizes; engineering-confirmed minimum width, depth AND height where they exist; curated combinations and real incompatibilities (section "Phase 5", 2; how: `docs/content-entry-guide.md` section 11).
+- [ ] **Content approvals.** Client names, attribution and logos; confidential company-profile material; team consent and portraits; testimonials (sections "Approvals needed", "Phase 3"). Owner approval of the Finder content and of the Inside the Build content before either is switched on (section "Phase 5", owner decisions).
+- [ ] **Migration.** Phase 5 migration: preflight, backup, apply, verify, with the owner's approval (`docs/cms-setup.md` section 16). Until then enquiries are stored the earlier way.
+- [ ] **Real-device and hosted testing (mandatory before launch).** Real enquiry delivery on the hosted site (stored enquiry, inbox and email agree); real phones (iOS, Android), Safari and Firefox for the Finder, the project brief, Inside the Build and the Phase 4 list (section "Phase 5", 4).
+- [ ] **Open content corrections reported by the owner.** Four missing project covers, one project year discrepancy, client publishing and attribution approval (sections "Phase 2", "Phase 3").
+- Not on this list by decision: **Marketing & Growth belongs to Enginious OS**, not to the website CMS.
+
+## Phase 5 (December): consolidated team content checklist
+**Status: Phase 5 is on a draft pull request, not merged. Nothing on the hosted CMS or database was changed by the build.** Both new pages stay invisible until the steps below are done. How to enter everything: `docs/content-entry-guide.md` sections 11 to 13.
+
+### 1. Owner, before anything else
+- [ ] Review the draft pull request and the preview; approve or reject the merge.
+- [ ] After the merge: back up the database, run `supabase/preflight/phase5_preflight.sql`, apply `supabase/migrations/20261219000000_phase5_enquiry_brief.sql`, run the preflight again and compare (`docs/cms-setup.md` section 16). Until this is done the Finder and stage records cannot be created and enquiries are stored the earlier way.
+
+### 2. Experience Finder (CMS > Experience)
+- [ ] Create the Experience Finder record (it starts with the standard answers). Review the wording of the answers for the three questions; rename, hide or add.
+- [ ] Space sizes: the Finder shows proposed ranges (Small: up to 9 m². Medium: above 9 m² to 36 m². Large: above 36 m²), meaning the area available for the installation itself. **These are proposed editorial defaults pending operational confirmation, not engineering limits.** Confirm or change them in the Finder record ("Small means", "Medium means", "Large means", "Note under the space question"). Recommendations never read these texts.
+- [ ] For every published technology, record in Finder preview and suitability: suitable kinds of project, objectives, kind of experience, space sizes. Only what the team would stand behind.
+- [ ] Minimum width, depth and height: only engineering-confirmed figures, with "Minimum space confirmed" ticked. Leave empty otherwise. **Enter all three where they exist:** the Finder confirms a fit only when the record holds width, depth and height and the visitor gave all three; with a figure missing it says "Space confirmation required" and names what is missing.
+- [ ] Curated combinations ("Works well with") and real incompatibilities ("Do not recommend together with").
+- [ ] Optional: one-sentence "Why we recommend it" per technology; technologies that should never be recommended.
+- [ ] Publish the technologies, try at least ten realistic answer combinations in the preview (published content), then tick "Show the Experience Finder" and publish the record.
+
+### 3. Inside the Build (CMS > Experience > Inside the Build stages)
+- [ ] Write the seven stages (heading, summary, optional body and points): concept and creative development; engineering and prototyping; fabrication and assembly; software and digital content development; hardware and software integration; installation and commissioning; delivered experience and support.
+- [ ] Real workshop and installation photographs per stage (landscape, 2400 px wide or more); at least one before/after pair (drawing or render against the finished installation, same framing where possible); short videos where they exist.
+- [ ] Supporting facts: only confirmed ones, each ticked "confirmed". No certifications, equipment, capacities or process claims that are not verified.
+- [ ] Link each stage to published technologies and projects.
+- [ ] Site settings > Inside the Build: optional heading and introduction, tick "Show Inside the Build", publish Site settings.
+
+### 4. After the migration, with the owner's approval (the two open mandatory items)
+- [ ] Real enquiry delivery on the hosted site: a general enquiry; a project brief with a reference project and more than twelve technologies; each office. Confirm the stored enquiry, the inbox and the notification email show the same list.
+- [ ] Real phones (iOS and Android), Safari and Firefox: the Finder, the project brief, Inside the Build (comparison slider, stage strip), plus the Phase 4 list.
+
+### Owner decisions (Phase 5), recorded 17 December 2026
+- [x] **The "Inside the build" link stays in the homepage engineering section** whenever the destination is live (the approved section order is unchanged).
+- [x] **"Review my brief" opens the Project Brief** (`/project-brief`).
+- [x] **The existing budget ranges are kept for now.**
+- [x] **The Experience Finder and Inside the Build stay disabled publicly until the owner approves their content.** Neither was enabled on the hosted CMS by the build.
+- [x] **Space ranges (9 m² / 36 m²) are proposed editorial defaults pending operational confirmation.** They describe the choices to visitors; they are not used by any rule and never override a confirmed minimum.
+- [ ] Open: approval to apply the Phase 5 migration (after the preflight and a backup).
+- [ ] Open: operational confirmation of the space ranges.
+- [ ] Open: approval of the Finder content and of the Inside the Build content, then switching each on.
+- Retention: the brief answers are part of the enquiry and follow the existing enquiry retention rule (`docs/privacy-retention.md`).

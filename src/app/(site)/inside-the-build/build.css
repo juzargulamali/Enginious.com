@@ -1,0 +1,180 @@
+/* Inside the Build: a drawing-sheet journey. Hairlines, registration marks and a stage rail; all classes are prefixed ib-.
+   Motion is limited to transform, opacity, clip-path and stroke-dashoffset, and every media frame reserves its height. */
+.ib { --ib-strip-h: 56px; --ib-header-h: 69px; overflow-x: clip; }
+.ib-head { padding-block: clamp(32px, 6vw, 80px) clamp(24px, 4vw, 48px); }
+.ib-head h1 { margin-top: 12px; max-width: 16ch; }
+.ib-intro { margin-top: 1.25rem; max-width: 62ch; }
+
+/* ---- Stage rail. Phones: a sticky, horizontally scrollable strip under the site header. */
+.ib-journey { position: relative; }
+.ib-rail { position: sticky; top: var(--ib-header-h); z-index: 30; margin-inline: calc(var(--gutter) * -1); background: var(--bg); border-block: 1px solid var(--line); }
+.ib-rail-list { position: relative; display: flex; align-items: center; height: var(--ib-strip-h); margin: 0; padding: 0 var(--gutter); list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.ib-rail-list::-webkit-scrollbar { display: none; }
+.ib-rail-item { position: relative; flex: none; margin-right: 28px; }
+.ib-rail-item:last-child { margin-right: 0; }
+.ib-rail-link { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; color: var(--muted); font-size: 0.86rem; white-space: nowrap; transition: color 0.2s; }
+.ib-rail-link:hover { color: var(--text); }
+.ib-rail-link:focus-visible { outline-offset: -2px; }
+.ib-rail-n { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 50%; background: var(--bg); font-family: var(--font-code), ui-monospace, monospace; font-size: 0.66rem; letter-spacing: 0.04em; color: var(--muted); transition: color 0.2s, border-color 0.2s, background-color 0.2s; }
+.ib-rail-item[data-done] .ib-rail-n { border-color: var(--brand-deep); color: var(--brand); }
+.ib-rail-link[aria-current="step"] { color: var(--text); }
+.ib-rail-link[aria-current="step"] .ib-rail-n { border-color: var(--brand); background: var(--brand); color: #00181b; font-weight: 600; }
+/* Progress line: one segment after each step (track = ::before, fill = ::after, scaled in when the step is behind the reader). */
+.ib-rail-item::before, .ib-rail-item::after { content: ""; position: absolute; left: 100%; top: 50%; width: 28px; height: 1px; margin-left: 0; background: var(--line); pointer-events: none; }
+.ib-rail-item::after { background: var(--brand); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.ib-rail-item[data-done]::after { transform: scaleX(1); }
+.ib-rail-item:last-child::before, .ib-rail-item:last-child::after { display: none; }
+
+/* ---- Stages */
+.ib-stages { min-width: 0; }
+.ib-stage { position: relative; padding-block: clamp(40px, 7vw, 88px); border-top: 1px solid var(--line); scroll-margin-top: calc(var(--ib-strip-h) + 2px); }
+.ib-stage:first-child { border-top: 0; }
+/* Registration mark where each sheet begins. */
+.ib-stage::before { content: ""; position: absolute; left: 0; top: -1px; width: 56px; height: 1px; background: var(--brand); }
+.ib-stage:first-child::before { display: none; }
+.ib-stage-no { display: flex; align-items: baseline; gap: 0.6em; font-family: var(--font-code), ui-monospace, monospace; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+.ib-stage-no-n { color: var(--brand); font-size: 0.95rem; letter-spacing: 0.08em; }
+.ib-stage-no-of { margin-left: -0.3em; }
+.ib-stage h2 { margin-top: 14px; font-size: clamp(1.7rem, 3.4vw, 2.7rem); max-width: 22ch; text-wrap: balance; }
+.ib-stage-sum { margin-top: 16px; max-width: 64ch; }
+.ib-body { margin-top: 16px; max-width: 68ch; color: #c4d7db; }
+.ib-body p + p, .ib-body ul, .ib-body ol { margin-top: 0.9em; }
+.ib-body ul, .ib-body ol { padding-left: 1.2rem; display: grid; gap: 6px; }
+.ib-body h2, .ib-body h3, .ib-body h4 { margin: 1.4em 0 0.5em; font-size: 1.1rem; letter-spacing: -0.01em; max-width: none; color: var(--text); }
+.ib-body a { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+.ib-label { margin: 0 0 16px; line-height: 1.4; font-family: var(--font-code), ui-monospace, monospace; font-size: 0.72rem; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.ib-block { margin-top: clamp(28px, 4vw, 44px); }
+
+/* ---- Visual and annotations */
+.ib-show { --ib-gap: 28px; display: grid; gap: var(--ib-gap); margin-top: clamp(24px, 4vw, 40px); }
+.ib-media { display: grid; gap: 14px; min-width: 0; }
+.ib-frame { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-2); }
+.ib-frame-sm { aspect-ratio: 4 / 3; border-radius: 10px; }
+.ib-frame > .photo, .ib-cmp-layer > .photo, .ib-card-pic > .photo, .ib-card-pic > .tpic { position: absolute; inset: 0; }
+.ib-lead { margin: 0; }
+.ib-cap { margin-top: 8px; font-size: 0.84rem; line-height: 1.45; color: var(--muted); }
+
+/* Built-in drawing: a faint drafting grid with corner marks, always tagged as an illustration. */
+.ib-drawing { color: var(--brand); }
+.ib-drawing::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(39, 205, 216, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(39, 205, 216, 0.07) 1px, transparent 1px); background-size: 6.25% 10%; mask-image: radial-gradient(120% 100% at 50% 50%, #000 40%, transparent 100%); -webkit-mask-image: radial-gradient(120% 100% at 50% 50%, #000 40%, transparent 100%); }
+.ib-drawing::after { content: ""; position: absolute; inset: 12px; pointer-events: none; background:
+    linear-gradient(var(--line-strong), var(--line-strong)) 0 0 / 14px 1px, linear-gradient(var(--line-strong), var(--line-strong)) 0 0 / 1px 14px,
+    linear-gradient(var(--line-strong), var(--line-strong)) 100% 0 / 14px 1px, linear-gradient(var(--line-strong), var(--line-strong)) 100% 0 / 1px 14px,
+    linear-gradient(var(--line-strong), var(--line-strong)) 0 100% / 14px 1px, linear-gradient(var(--line-strong), var(--line-strong)) 0 100% / 1px 14px,
+    linear-gradient(var(--line-strong), var(--line-strong)) 100% 100% / 14px 1px, linear-gradient(var(--line-strong), var(--line-strong)) 100% 100% / 1px 14px;
+  background-repeat: no-repeat; }
+.ib-dgm { position: absolute; inset: 0; width: 100%; height: 100%; padding: 4% 6%; }
+.ib-d { stroke-dasharray: 1.02; stroke-dashoffset: 0; }
+.ib-d-dim { opacity: 0.45; }
+.ib-tag { position: absolute; left: 22px; bottom: 20px; z-index: 2; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: rgba(2, 7, 11, 0.7); font-family: var(--font-code), ui-monospace, monospace; font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: #9fc3c9; }
+
+/* Further photographs: a scroll-snap strip. */
+.ib-strip { display: flex; gap: 12px; margin: 0; padding: 2px 2px 8px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--brand-deep) transparent; }
+.ib-strip-item { flex: none; width: min(70%, 260px); scroll-snap-align: start; }
+.ib-strip figure { margin: 0; }
+.ib-strip:focus-visible { outline-offset: 2px; }
+.ib-video { min-width: 0; }
+
+/* Annotations: numbered markers on a spine that runs out of the visual (a leader line), stacked below it on narrow screens. */
+.ib-notes { min-width: 0; }
+.ib-points { position: relative; margin: 0; padding: 0; list-style: none; }
+.ib-point { position: relative; padding: 3px 0 20px 46px; min-height: 30px; }
+.ib-point:last-child { padding-bottom: 0; }
+.ib-point-n { position: absolute; left: 0; top: 0; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg); font-family: var(--font-code), ui-monospace, monospace; font-size: 0.72rem; color: var(--brand); }
+.ib-point::before { content: ""; position: absolute; left: 14.5px; top: 30px; bottom: 0; width: 1px; background: var(--line); }
+.ib-point:last-child::before { display: none; }
+.ib-point-t { font-weight: 600; line-height: 1.35; color: var(--text); }
+.ib-point-b { margin-top: 4px; font-size: 0.94rem; line-height: 1.55; color: var(--muted); max-width: 56ch; }
+/* Stacked: the label sits beside the spine, which climbs to the bottom edge of the visual and ends in a dot. */
+.ib-show[data-visual] .ib-notes { position: relative; }
+.ib-show[data-visual] .ib-label { margin-left: 46px; }
+.ib-show[data-visual] .ib-notes::before { content: ""; position: absolute; left: 14.5px; top: calc(var(--ib-gap) * -1); height: calc(var(--ib-gap) + 34px); width: 1px; background: var(--line); }
+.ib-show[data-visual] .ib-notes::after { content: ""; position: absolute; left: 11.5px; top: calc(var(--ib-gap) * -1 - 3px); width: 7px; height: 7px; border-radius: 50%; background: var(--brand); }
+
+/* ---- Facts */
+.ib-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 0 24px; margin: 0; }
+.ib-fact { padding: 12px 0 14px; border-top: 1px solid var(--line); }
+.ib-fact dt { font-family: var(--font-code), ui-monospace, monospace; font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.ib-fact dd { margin: 6px 0 0; font-size: 1.02rem; line-height: 1.35; color: var(--text); overflow-wrap: anywhere; }
+
+/* ---- Linked technologies and projects */
+.ib-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ib-cards-wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+.ib-card { display: flex; flex-direction: column; height: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; transition: border-color 0.2s, background-color 0.2s; }
+.ib-card:hover { border-color: var(--line-strong); background: var(--surface-2); }
+.ib-card:focus-visible { outline-offset: 2px; border-radius: var(--radius); }
+.ib-card-pic { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; background: var(--bg-2); }
+.ib-card-pic-tech { aspect-ratio: 4 / 3; }
+.ib-card-pic .photo { transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.ib-card:hover .ib-card-pic > .photo { transform: scale(1.03); }
+.ib-card-body { display: grid; gap: 4px; align-content: center; padding: 12px 14px 14px; flex: 1; }
+.ib-card-title { font-weight: 600; font-size: 0.95rem; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+.ib-card-meta { font-family: var(--font-code), ui-monospace, monospace; font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+
+/* ---- Comparison slider */
+.ib-cmp { --pos: 50%; touch-action: pan-y; }
+.ib-cmp-layer { position: absolute; inset: 0; }
+.ib-cmp-top { clip-path: inset(0 calc(100% - var(--pos)) 0 0); }
+.ib-cmp-label { position: absolute; bottom: 12px; z-index: 2; max-width: 44%; padding: 4px 10px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 999px; background: rgba(2, 7, 11, 0.68); font-family: var(--font-code), ui-monospace, monospace; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: #e8f3f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ib-cmp-label-before { left: 12px; }
+.ib-cmp-label-after { right: 12px; }
+/* The handle is a full-width layer moved by transform, so its percentage is the frame's width. */
+.ib-cmp-handle { position: absolute; inset: 0; z-index: 3; pointer-events: none; transform: translateX(var(--pos)); }
+.ib-cmp-handle::before { content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; background: var(--brand); box-shadow: 0 0 0 1px rgba(2, 7, 11, 0.35); }
+.ib-cmp-grip { position: absolute; left: -22px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border: 2px solid var(--brand); border-radius: 50%; background: rgba(2, 7, 11, 0.82); }
+.ib-cmp-grip::before, .ib-cmp-grip::after { content: ""; position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border: solid var(--brand); border-width: 0 0 2px 2px; }
+.ib-cmp-grip::before { left: 10px; transform: rotate(45deg); }
+.ib-cmp-grip::after { right: 10px; transform: rotate(-135deg); }
+/* The native control: invisible, 44px wider than the frame so the centre of its 44px thumb travels edge to edge. */
+.ib-cmp-range { position: absolute; top: 0; left: -22px; z-index: 4; width: calc(100% + 44px); height: 100%; margin: 0; padding: 0; opacity: 0; cursor: ew-resize; -webkit-appearance: none; appearance: none; background: transparent; touch-action: pan-y; }
+.ib-cmp-range::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+.ib-cmp-range::-moz-range-track { height: 100%; background: transparent; }
+.ib-cmp-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 44px; height: 100%; border: 0; border-radius: 0; background: transparent; }
+.ib-cmp-range::-moz-range-thumb { width: 44px; height: 100%; border: 0; border-radius: 0; background: transparent; }
+.ib-cmp:focus-within { outline: 2px solid var(--brand); outline-offset: 3px; }
+.ib-cmp:focus-within .ib-cmp-grip { background: var(--brand-deep); }
+@supports selector(:has(*)) {
+  .ib-cmp:focus-within { outline: none; }
+  .ib-cmp:focus-within .ib-cmp-grip { background: rgba(2, 7, 11, 0.82); }
+  .ib-cmp:has(.ib-cmp-range:focus-visible) { outline: 2px solid var(--brand); outline-offset: 3px; }
+  .ib-cmp:has(.ib-cmp-range:focus-visible) .ib-cmp-grip { background: var(--brand-deep); }
+}
+
+/* ---- Closing links */
+.ib-cta { display: flex; flex-wrap: wrap; gap: 12px; padding-block: clamp(32px, 5vw, 56px) clamp(56px, 9vw, 120px); border-top: 1px solid var(--line); }
+
+/* ---- Progressive assembly: only with JS (data-js, set by BuildJourney) and when motion is welcome. Default = fully drawn. */
+@media (prefers-reduced-motion: no-preference) {
+  .ib-journey[data-js] .ib-stage:not([data-seen]) .ib-d { stroke-dashoffset: 1.02; opacity: 0; }
+  .ib-journey[data-js] .ib-stage[data-seen] .ib-d { transition: stroke-dashoffset 0.9s cubic-bezier(0.3, 0.6, 0.2, 1) calc(var(--i) * 70ms + 120ms), opacity 0.2s linear calc(var(--i) * 70ms + 120ms); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ib-rail-item::after, .ib-rail-link, .ib-rail-n, .ib-card, .ib-card-pic .photo { transition: none; }
+  .ib-card:hover .ib-card-pic > .photo { transform: none; }
+}
+
+/* ---- Wide screens: sticky side rail. */
+@media (min-width: 1000px) {
+  .ib-journey { display: grid; grid-template-columns: 236px minmax(0, 1fr); column-gap: clamp(36px, 5vw, 76px); align-items: start; }
+  .ib-rail { top: 100px; z-index: 1; margin: calc(clamp(40px, 7vw, 88px) - 8px) 0 0; padding: 0 0 24px; max-height: calc(100vh - 124px); overflow-y: auto; background: none; border: 0; scrollbar-width: none; }
+  .ib-rail::-webkit-scrollbar { display: none; }
+  .ib-rail-list { display: block; height: auto; padding: 0 0 0 2px; overflow: visible; }
+  .ib-rail-item { margin: 0; }
+  .ib-rail-link { align-items: flex-start; gap: 14px; min-height: 52px; padding: 8px 6px 8px 0; white-space: normal; font-size: 0.9rem; line-height: 1.35; }
+  .ib-rail-t { padding-top: 5px; }
+  .ib-rail-item::before, .ib-rail-item::after { left: 13.5px; top: 36px; bottom: -8px; width: 1px; height: auto; }
+  .ib-rail-item::after { transform: scaleY(0); transform-origin: 50% 0; }
+  .ib-rail-item[data-done]::after { transform: scaleY(1); }
+  .ib-stage { scroll-margin-top: 0; }
+  .ib-stage:first-child { padding-top: clamp(40px, 7vw, 88px); }
+}
+
+/* ---- Room for the annotations beside the visual: the spine becomes a horizontal leader from the visual's edge. */
+@media (min-width: 1280px) {
+  .ib-show[data-visual][data-points] { --ib-gap: 40px; grid-template-columns: minmax(0, 1.55fr) minmax(240px, 1fr); align-items: start; }
+  .ib-show[data-visual] .ib-label { margin-left: 46px; }
+  .ib-show[data-visual] .ib-notes { padding-top: 14px; }
+  .ib-show[data-visual] .ib-notes::before { left: calc(var(--ib-gap) * -1); top: 20px; width: calc(var(--ib-gap) + 15px); height: 1px; }
+  .ib-show[data-visual] .ib-notes::after { left: calc(var(--ib-gap) * -1 - 3px); top: 17px; }
+  .ib-show[data-visual] .ib-points::before { content: ""; position: absolute; left: 14.5px; top: -26px; height: 26px; width: 1px; background: var(--line); }
+}

@@ -7,7 +7,7 @@ import { COUNTRY_OPTIONS } from "../../content/countries.ts";
 // Keys that start with "_" are internal (approval flags, notes); the database strips them from the public snapshot.
 
 export const CONTENT_TYPES = [
-  "project", "technology", "solution", "company_section", "person", "region", "client", "testimonial", "article", "role", "faq", "setting", "page_seo",
+  "project", "technology", "solution", "company_section", "person", "region", "client", "testimonial", "article", "role", "faq", "setting", "page_seo", "build_stage", "finder",
 ] as const;
 export type ContentType = (typeof CONTENT_TYPES)[number];
 
@@ -24,7 +24,7 @@ export interface Field {
   help?: string;
   placeholder?: string;
   /** Options come from a live list edited elsewhere in the CMS (the editor page fills `options`); any slug-like value is accepted when saving. */
-  optionsFrom?: "tech_categories" | "tech_tags";
+  optionsFrom?: "tech_categories" | "tech_tags" | "finder_events" | "finder_objectives" | "finder_preferences";
   /** Not needed to publish, but the public page is noticeably better with it. Shown as "recommended" in the editor; never blocks. */
   recommended?: boolean;
   /** Required to PUBLISH (saving a draft may leave it empty). */
@@ -98,6 +98,21 @@ export const MARKET_OPTS: Option[] = [{ value: "uae", label: "UAE" }, { value: "
 const CARD_STYLE_OPTS: Option[] = [{ value: "photo", label: "Photograph (fills the frame)" }, { value: "product", label: "Product cut-out (shown whole on a stage)" }];
 const DEMO_TYPE_OPTS: Option[] = DEMOS.map((d) => ({ value: d.key, label: d.label }));
 const OFFICE_OPTS: Option[] = [{ value: "uae", label: "UAE page" }, { value: "ksa", label: "Saudi Arabia page" }, { value: "europe", label: "Europe page" }];
+
+const SPACE_FIT_OPTS: Option[] = [{ value: "small", label: "Small" }, { value: "medium", label: "Medium" }, { value: "large", label: "Large" }];
+/** Illustrative line drawings for Inside the Build (components/build/StageDiagram.tsx). Always labelled as an illustration. */
+export const BUILD_DIAGRAM_OPTS: Option[] = [
+  { value: "concept", label: "Concept sketch" }, { value: "engineering", label: "Engineering drawing" }, { value: "fabrication", label: "Fabrication and assembly" }, { value: "software", label: "Software and content" },
+  { value: "integration", label: "Hardware and software integration" }, { value: "installation", label: "Installation on site" }, { value: "delivered", label: "Delivered experience" }, { value: "none", label: "No illustration" },
+];
+const finderOptionFields = (extra: Field[]): Field[] => [
+  { key: "label", label: "Answer shown to visitors", type: "text", required: true, max: 60 },
+  { key: "key", label: "Key (optional)", type: "text", max: 40 },
+  ...extra,
+  { key: "why", label: "Reason shown on a confirmed match (optional)", type: "text", max: 160, placeholder: "Draws a crowd from across the hall" },
+  { key: "neutral", label: "Applies no rule (for example Not sure, No preference)", type: "boolean" },
+  { key: "hidden", label: "Hidden from visitors", type: "boolean" },
+];
 
 export const TYPE_DEFS: Record<ContentType, TypeDef> = {
   project: {
@@ -200,6 +215,18 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "demo_type", label: "Interactive demonstration", type: "select", options: DEMO_TYPE_OPTS, group: "Interactive demonstration", help: "Optional. A small conceptual demonstration on the technology page, labelled as an illustration. Automatic shows the matching demonstration where one exists for this technology and nothing otherwise. Choose a type only when it truly matches how the product behaves." },
       { key: "demo_hidden", label: "Hide the interactive demonstration", type: "boolean", group: "Interactive demonstration", help: "Turns the demonstration off for this technology, whatever the type above says." },
       { key: "demo_media", label: "Demonstration images (optional)", type: "mediaList", mediaKind: "image", group: "Interactive demonstration", help: "Optional. Approved content shown on the screens of the demonstration (up to three, landscape, public in Media). Empty uses the built-in abstract graphics." },
+      { key: "fit_events", label: "Suitable kinds of project", type: "multiselect", optionsFrom: "finder_events", group: "Experience finder", help: "Tick only what Enginious is confident about. The Experience Finder recommends this technology, as a confirmed match, to a visitor who chooses one of these. Leave everything in this group empty when unsure: an empty answer means not recorded, and the Finder never treats it as suitable. The answers themselves are managed under Experience Finder." },
+      { key: "fit_objectives", label: "Objectives it serves well", type: "multiselect", optionsFrom: "finder_objectives", group: "Experience finder", help: "What a client usually wants to achieve with it. Tick the two or three it is genuinely strong at, not everything it could do." },
+      { key: "fit_preferences", label: "Kind of experience", type: "multiselect", optionsFrom: "finder_preferences", group: "Experience finder", help: "How visitors experience it." },
+      { key: "fit_spaces", label: "Space sizes it suits", type: "multiselect", options: SPACE_FIT_OPTS, group: "Experience finder", help: "Tick every size it suits. When at least one is ticked, the Finder leaves this technology out for a visitor who chose a size that is not ticked. Empty means not recorded: it is neither recommended for a size nor left out." },
+      { key: "min_width", label: "Minimum width (metres)", type: "number", min: 0.1, max: 1000, group: "Experience finder", help: "Optional. Only a figure Enginious has confirmed. Used only when a visitor enters their own dimensions. Never estimate." },
+      { key: "min_depth", label: "Minimum depth (metres)", type: "number", min: 0.1, max: 1000, group: "Experience finder" },
+      { key: "min_height", label: "Minimum height (metres)", type: "number", min: 0.1, max: 1000, group: "Experience finder" },
+      { key: "min_space_confirmed", label: "Minimum space confirmed", type: "boolean", group: "Experience finder", help: "Tick when the minimum figures above are confirmed. Required to publish a minimum; without it the figures are ignored." },
+      { key: "pairs_with", label: "Works well with (curated combinations)", type: "refs", refType: "technology", group: "Experience finder", help: "Optional. Technologies Enginious recommends combining with this one. The link works in both directions, so record it on one of the two." },
+      { key: "avoid_with", label: "Do not recommend together with", type: "refs", refType: "technology", group: "Experience finder", help: "Optional. Technologies that should not be suggested alongside this one. Works in both directions." },
+      { key: "finder_why", label: "Why we recommend it (optional)", type: "text", max: 200, group: "Experience finder", help: "One plain sentence shown under this technology in Finder results. No figures or promises." },
+      { key: "finder_hidden", label: "Never recommend in the Experience Finder", type: "boolean", group: "Experience finder", help: "The technology stays in the catalogue; the Finder simply never suggests it." },
       ...seo(),
     ],
   },
@@ -415,6 +442,9 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
           { key: "aliases", label: "Other spellings (optional, separated by commas)", type: "text", max: 160, placeholder: "Medina, Madina" },
           { key: "precision", label: "Precision", type: "select", options: [{ value: "city", label: "City" }, { value: "country", label: "Country only" }] },
         ] },
+      { key: "build_enabled", label: "Show Inside the Build", type: "boolean", group: "Inside the Build", help: "Turns the public page /inside-the-build and the links to it on or off. The page appears only when this is ticked, Site settings is published, and at least two stages are published with their required content. Stages are edited under Inside the Build stages." },
+      { key: "build_title", label: "Page heading (optional)", type: "text", max: 80, group: "Inside the Build", placeholder: "Inside the Build" },
+      { key: "build_intro", label: "Introduction (optional)", type: "textarea", max: 400, group: "Inside the Build", help: "One or two plain sentences above the stages." },
       { key: "showreel_youtube_id", label: "Showreel YouTube ID", type: "text", max: 20, group: "Video", help: "Privacy-enhanced embed. Leave empty to use the built-in default." },
       { key: "film_youtube_id", label: "Second film YouTube ID", type: "text", max: 20, group: "Video" },
       { key: "showreel_mp4_url", label: "Showreel video file address (optional)", type: "url", group: "Video", help: "An approved MP4 hosted on a video or CDN service (https). Muted looping background, 15 to 30 seconds, at most 12 MB, H.264. When set it replaces the YouTube background; the YouTube film stays available behind the Play button. Large videos are not uploaded here." },
@@ -437,6 +467,62 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
     path: null, orderable: false, featurable: false, seo: false,
     fixedSlugs: ["home", "work", "technologies", "solutions", "company", "team", "uae", "saudi-arabia", "europe", "insights", "careers", "contact", "privacy"],
     fields: [...seo()].map((f) => ({ ...f, group: undefined })),
+  },
+  build_stage: {
+    type: "build_stage", label: "Build stage", plural: "Inside the Build stages", titleLabel: "Stage heading",
+    description: "The stages of Inside the Build, in order: from concept to the delivered experience. Each stage is published on its own; the page itself is switched on in Site settings.",
+    path: null, orderable: true, featurable: false, seo: false, listKeys: [],
+    fields: [
+      { key: "summary", label: "Summary", type: "textarea", required: true, max: 400, group: "Basics", help: "One or two plain sentences on what happens at this stage. Describe only what Enginious actually does: no invented process, equipment, certification or figure." },
+      { key: "body", label: "More detail (optional)", type: "markdown", group: "Basics" },
+      { key: "hidden", label: "Hide this stage", type: "boolean", group: "Basics", help: "Keeps the stage out of the public page without unpublishing it." },
+      { key: "points", label: "What happens here (optional)", type: "records", group: "Annotations", help: "Short numbered notes shown beside the picture or illustration, in this order.",
+        fields: [
+          { key: "title", label: "Note", type: "text", max: 80 },
+          { key: "body", label: "One line of detail (optional)", type: "text", max: 200 },
+        ] },
+      { key: "gallery", label: "Photographs", type: "records", group: "Photographs and video", recommended: true, help: "Real workshop, studio or installation photographs only, set to Public in Media. Never use a generated or stock picture here: the page presents these as Enginious work.",
+        fields: [
+          { key: "image", label: "Photograph", type: "media", mediaKind: "image" },
+          { key: "caption", label: "Caption (optional)", type: "text", max: 200 },
+        ] },
+      { key: "video_url", label: "Short video (optional)", type: "url", video: true, group: "Photographs and video", help: "YouTube, a Google Drive file link or a direct https video file. Plays only when the visitor presses Play." },
+      { key: "video_poster", label: "Video still (optional)", type: "media", mediaKind: "image", group: "Photographs and video" },
+      { key: "compare_before", label: "Before: drawing, render or empty space", type: "media", mediaKind: "image", group: "Before and after comparison", help: "Optional. With both pictures set, the stage shows a slider the visitor drags between them. Use two pictures of the same view and the same shape (both landscape, same proportions), both Public in Media." },
+      { key: "compare_after", label: "After: the finished work", type: "media", mediaKind: "image", group: "Before and after comparison" },
+      { key: "compare_before_label", label: "Label for the first picture", type: "text", max: 30, group: "Before and after comparison", placeholder: "Drawing" },
+      { key: "compare_after_label", label: "Label for the second picture", type: "text", max: 30, group: "Before and after comparison", placeholder: "Finished" },
+      { key: "diagram", label: "Illustration", type: "select", options: BUILD_DIAGRAM_OPTS, group: "Illustration", help: "A built-in line drawing, always labelled Illustration on the page, used when the stage has no photograph or comparison. Automatic picks one from the stage's position. Choose No illustration to show text only." },
+      { key: "facts", label: "Supporting facts (optional)", type: "records", group: "Facts", help: "Only facts Enginious has confirmed; each must be marked confirmed to publish. Never estimate.",
+        fields: [
+          { key: "label", label: "Fact", type: "text", max: 80, placeholder: "In-house disciplines" },
+          { key: "value", label: "Value", type: "text", max: 120 },
+          { key: "confirmed", label: "Confirmed", type: "boolean" },
+        ] },
+      { key: "technologies", label: "Technologies shown with this stage", type: "refs", refType: "technology", group: "Links", help: "Optional. Published technologies are shown as cards." },
+      { key: "projects", label: "Projects shown with this stage", type: "refs", refType: "project", group: "Links", help: "Optional. Published projects are shown as cards." },
+    ],
+  },
+  finder: {
+    type: "finder", label: "Experience Finder", plural: "Experience Finder", titleLabel: "Name",
+    description: "The questions and answers of the Experience Finder, and its on/off switch. What each technology suits is recorded on the technology itself (group Experience finder) or in bulk under Finder preview and suitability.",
+    path: null, orderable: false, featurable: false, seo: false, fixedSlugs: ["experience-finder"],
+    fields: [
+      { key: "enabled", label: "Show the Experience Finder", type: "boolean", group: "Status", help: "The public page /experience-finder and the links to it appear only when this is ticked, this record is published, and enough published technologies carry suitability information (see Finder preview and suitability for the current state). Until then the page does not exist publicly." },
+      { key: "intro", label: "Introduction (optional)", type: "textarea", max: 300, group: "Status" },
+      { key: "initial_results", label: "Results shown before Show more", type: "number", min: 3, max: 12, group: "Status", help: "Default 6." },
+      { key: "no_match_text", label: "Message when nothing can be recommended (optional)", type: "textarea", max: 300, group: "Status" },
+      { key: "events", label: "What are you planning?", type: "records", group: "Question: what are you planning", help: "One answer per row, in this order. Leave Key empty for a new row (it is made from the name). Never change a Key after technologies use it; rename the answer instead. Also counts lets existing catalogue data stand in as a weaker, related reason: a technology whose Suitable for includes one of the ticked project types.",
+        fields: finderOptionFields([{ key: "project_types", label: "Also counts: Suitable for", type: "multiselect", options: PROJECT_TYPE_OPTS }]) },
+      { key: "objectives", label: "What do you want to achieve?", type: "records", group: "Question: objectives", help: "Visitors may choose several. Also counts: technologies carrying one of the ticked tags are shown as related.",
+        fields: finderOptionFields([{ key: "tags", label: "Also counts: tags", type: "multiselect", optionsFrom: "tech_tags" }]) },
+      { key: "space_small", label: "Small means (optional)", type: "text", max: 60, group: "Question: space", help: "Shown on the Small choice. Empty uses the proposed default: Up to 9 m². A description for visitors, not an engineering limit: recommendations never use it." },
+      { key: "space_medium", label: "Medium means (optional)", type: "text", max: 60, group: "Question: space", help: "Empty uses the proposed default: Above 9 m² to 36 m²." },
+      { key: "space_large", label: "Large means (optional)", type: "text", max: 60, group: "Question: space", help: "Empty uses the proposed default: Above 36 m²." },
+      { key: "space_note", label: "Note under the space question (optional)", type: "text", max: 200, group: "Question: space", help: "Empty uses the default: the area is the space available for the installation itself. The sizes themselves (Small, Medium, Large, Custom dimensions, Not sure) are fixed." },
+      { key: "preferences", label: "Experience preferences", type: "records", group: "Question: preferences", help: "Visitors may choose several. Also counts: technologies in a ticked category, or carrying a ticked tag, are shown as related.",
+        fields: finderOptionFields([{ key: "categories", label: "Also counts: categories", type: "multiselect", optionsFrom: "tech_categories" }, { key: "tags", label: "Also counts: tags", type: "multiselect", optionsFrom: "tech_tags" }]) },
+    ],
   },
 };
 
@@ -579,6 +665,18 @@ export function cleanData(def: TypeDef, raw: unknown): { data: Data; errors: Fie
       });
     }
   }
+  if (def.type === "finder") {
+    for (const key of ["events", "objectives", "preferences"] as const) {
+      const seen = new Map<string, number>();
+      ((data[key] as Data[] | undefined) ?? []).forEach((r, i) => {
+        const label = typeof r.label === "string" ? r.label.trim() : "";
+        const k = listKey(typeof r.key === "string" && r.key.trim() ? r.key : label);
+        if (!k) return;
+        if (seen.has(k)) errors[`${key}.${i}.label`] = `"${label}" has the same key as row ${seen.get(k)! + 1}. Rename one of them or remove the duplicate.`;
+        else seen.set(k, i);
+      });
+    }
+  }
   if (def.type === "page_seo" || def.seo) {
     const c = data.seo_canonical;
     if (typeof c === "string" && (!c.startsWith("/") || c.startsWith("//") || /[\s\\]/.test(c))) errors.seo_canonical = "Canonical must be a path on this site, starting with a single /.";
@@ -598,6 +696,24 @@ export function validateForPublish(def: TypeDef, title: string, data: Data): Fie
   if (def.type === "technology") {
     const specs = (data.specs as Data[] | undefined) ?? [];
     specs.forEach((o, i) => { if (o.confirmed !== true) errors[`specs.${i}.confirmed`] = "Mark this specification as confirmed, or remove it, before publishing."; });
+  }
+  if (def.type === "technology") {
+    const anyMin = !isEmpty(data.min_width) || !isEmpty(data.min_depth) || !isEmpty(data.min_height);
+    if (anyMin && data.min_space_confirmed !== true) errors.min_space_confirmed = "Tick \"Minimum space confirmed\", or remove the minimum figures, before publishing.";
+    const pairs = (data.pairs_with as string[] | undefined) ?? [], avoid = (data.avoid_with as string[] | undefined) ?? [];
+    const both = pairs.filter((x) => avoid.includes(x));
+    if (both.length) errors.avoid_with = `${both.join(", ")} cannot be both a curated combination and "do not recommend together". Remove it from one of the two lists.`;
+  }
+  if (def.type === "build_stage") {
+    const facts = (data.facts as Data[] | undefined) ?? [];
+    facts.forEach((o, i) => { if (o.confirmed !== true) errors[`facts.${i}.confirmed`] = "Mark this fact as confirmed, or remove it, before publishing."; });
+    if (isEmpty(data.compare_before) !== isEmpty(data.compare_after)) errors[isEmpty(data.compare_before) ? "compare_before" : "compare_after"] = "A comparison needs both pictures. Add the missing one, or remove the other.";
+  }
+  if (def.type === "finder") {
+    for (const key of ["events", "objectives", "preferences"] as const) {
+      const rows = (data[key] as Data[] | undefined) ?? [];
+      if (data.enabled === true && rows.filter((r) => r.hidden !== true && r.neutral !== true).length < 2) errors[key] = "At least two visible answers are needed while the Finder is switched on.";
+    }
   }
   if (def.type === "testimonial") {
     if (data._permission_confirmed !== true) errors._permission_confirmed = "Written permission must be confirmed before publishing.";

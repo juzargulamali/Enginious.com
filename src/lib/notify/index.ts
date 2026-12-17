@@ -1,6 +1,6 @@
 import "server-only";
 import { appendFile } from "node:fs/promises";
-import { enquiryTechnologies, parseReferencePath } from "@/lib/enquiry";
+import { briefRows, readEnquiry, type EnquiryRowLike } from "@/lib/enquiry";
 
 /**
  * Enquiry notification adapter. A notification is an INTERNAL email to staff; visitors are never emailed from here.
@@ -62,21 +62,29 @@ export async function sendNotification(msg: NotifyMessage): Promise<NotifyResult
   }
 }
 
-export interface EnquiryForEmail {
+export interface EnquiryForEmail extends EnquiryRowLike {
   reference: string; region: string; name: string; email: string; company: string | null; country: string | null;
   project_type: string | null; event_date: string | null; budget: string | null; message: string; technologies: string[]; attachment_count?: number; source_path?: string | null;
 }
 
 /** Plain-text body for staff. The CMS link points at the inbox; the full details are also in the email so no login is needed to triage. */
 export function enquiryEmail(e: EnquiryForEmail, adminUrl: string): NotifyMessage {
-  const ref = parseReferencePath(e.source_path);
-  const chosen = enquiryTechnologies(e.technologies, e.source_path);
+  // The same reading of the stored row as the inbox (readEnquiry): the email can never list something the inbox does not.
+  const v = readEnquiry(e);
+  const ref = v.reference;
+  const brief = briefRows(v.brief);
   const lines = [
     `New enquiry ${e.reference} (${e.region.toUpperCase()})`, "",
     `Name: ${e.name}`, `Email: ${e.email}`, ...(e.company ? [`Company: ${e.company}`] : []), ...(e.country ? [`Project country: ${e.country}`] : []),
     ...(e.project_type ? [`Type: ${e.project_type}`] : []), ...(e.event_date ? [`Event date: ${e.event_date}`] : []), ...(e.budget ? [`Budget: ${e.budget}`] : []),
-    ...(ref ? [`Reference project: ${ref.title} (/work/${ref.slug})`] : []),
-    ...(chosen.length ? [`Selected experiences (${chosen.length}): ${chosen.join(", ")}`] : ref ? ["Selected experiences: none (the visitor deselected the project's technologies)"] : []), ...(e.attachment_count ? [`Attachments: ${e.attachment_count} (open the CMS to view)`] : []), "",
+    ...(ref?.state === "confirmed" ? [`Reference project: ${ref.title ?? ref.slug} (/work/${ref.slug})`] : []),
+    ...(ref?.state === "not_published" ? [`Reference project requested, but it was not a published project when this was sent (not confirmed): ${ref.slug ?? ref.id}`] : []),
+    ...(ref?.state === "unchecked" ? [`Reference project as sent by the visitor (NOT checked): ${ref.slug ?? ref.id}`] : []),
+    ...(v.technologies.length ? [`Selected experiences (${v.technologies.length}): ${v.technologies.join(", ")}`] : ref ? ["Selected experiences: none (the visitor deselected the project's technologies)"] : []),
+    ...(!v.checked ? ["NOT CHECKED: the published catalogue could not be read when this enquiry was sent. The selection above is exactly what the visitor's browser sent; confirm it with the visitor."] : []),
+    ...(v.unmatched.length ? [`Also selected, but not published when sent (not confirmed) (${v.unmatched.length}): ${v.unmatched.join(", ")}`] : []),
+    ...(brief.length ? ["", "Project brief (entered by the visitor, not verified):", ...brief.map((r) => `  ${r.label}: ${r.value}`)] : []),
+    ...(e.attachment_count ? [`Attachments: ${e.attachment_count} (open the CMS to view)`] : []), "",
     e.message, "", `Open in the CMS: ${adminUrl}`,
   ];
   return { to: [], subject: `New enquiry ${e.reference} from ${e.name}`.slice(0, 150), text: lines.join("\n"), replyTo: e.email };

@@ -70,14 +70,16 @@ const SHOW = "*{content-visibility:visible!important}";
   ok("the brief holds twelve and says so", (await w.locator(`[data-tech-card='${slugs[12]}'] .tcard-brief`).isDisabled()) && JSON.parse(await w.evaluate(() => localStorage.getItem("enginious.brief.v1")) || "[]").length === 12);
   await w.locator(".bm-btn").click(); await w.waitForSelector("[data-brief-panel]");
   ok("the brief panel shows the count, a thumbnail per technology and the limit notice", /^12 technologies/i.test(await w.locator("[data-brief-count]").innerText()) && /12 of 12/i.test(await w.locator("[data-brief-own]").innerText()) && (await w.locator("[data-brief-item]").count()) === 12 && (await w.locator("[data-brief-item] [data-tech-picture]").count()) === 12 && (await w.locator("[data-brief-limit]").count()) === 1);
-  ok("the panel offers continue exploring, review and start an enquiry", (await w.locator("[data-brief-explore]").count()) === 1 && /\/contact/.test(await w.locator("[data-brief-review]").getAttribute("href")) && /\/contact/.test(await w.locator("[data-brief-enquire]").getAttribute("href")));
+  ok("the panel offers continue exploring, review and start an enquiry", (await w.locator("[data-brief-explore]").count()) === 1 && /\/project-brief$/.test(await w.locator("[data-brief-review]").getAttribute("href")) && /\/contact/.test(await w.locator("[data-brief-enquire]").getAttribute("href")));
   ok("the count and every remove button sit inside the panel (nothing pushed out of sight)", await w.locator("[data-brief-panel]").evaluate((el) => { const r = el.getBoundingClientRect(); return [el.querySelector("[data-brief-count]"), ...el.querySelectorAll("[data-brief-item] button")].every((x) => { const b = x.getBoundingClientRect(); return b.right <= r.right + 1 && b.left >= r.left - 1; }); }));
   await shot(w, "brief-panel-desktop");
   await w.locator("[data-brief-item] button").first().click(); await sleep(200);
   ok("removing one is explicit and frees a place", (await w.locator("[data-brief-item]").count()) === 11 && (await w.locator("[data-brief-limit]").count()) === 0);
-  await w.locator("[data-brief-review]").click(); await w.waitForURL(/\/contact/); await sleep(900);
+  await w.locator("[data-brief-review]").click(); await w.waitForURL(/\/project-brief/); await w.waitForSelector("[data-brief-selection]"); await sleep(700);
+  ok("Review my brief opens the project brief (Phase 5) with the same eleven technologies, each with its thumbnail", (await w.locator("[data-brief-tech] .pb-thumb").count()) === 11, await w.locator("[data-brief-tech]").count());
+  await w.goto(BASE + "/contact", { waitUntil: "load" }); await sleep(900);
   const chips = await w.evaluate(() => document.querySelectorAll(".ct-thumb").length);
-  ok("Review my brief opens the enquiry with the same eleven technologies, each with its thumbnail", chips === 11, chips);
+  ok("...and the simple enquiry form shows the same eleven", chips === 11, chips);
   await shot(w, "contact-brief");
   await w.goto(BASE + "/technologies", { waitUntil: "load" }); await w.locator(".bm-btn").click(); await w.locator("[data-brief-clear]").click(); await sleep(200);
   ok("Clear selection empties the brief", JSON.parse(await w.evaluate(() => localStorage.getItem("enginious.brief.v1")) || "[]").length === 0);
@@ -227,7 +229,7 @@ const SHOW = "*{content-visibility:visible!important}";
     await rec("demo-sliding-screen", async (v) => { const x = await demo(v, "sliding-screen"); await drag(v, x.locator("[role='slider']"), 320); await drag(v, x.locator("[role='slider']"), -200); for (const k of [3, 1, 0]) { await x.locator(`[data-demo-stop='${k}']`).click(); await sleep(1200); } });
     await rec("demo-kinetic-wall", async (v) => { const x = await demo(v, "kinetic-wall-ceiling"); await sleep(1800); for (const k of ["ripple", "sweep", "wave"]) { await x.locator(`[data-demo-pattern='${k}']`).click(); await sleep(1800); } await x.locator("[data-demo-part='ceiling']").click(); await sleep(1500); });
     await rec("global-map", async (v) => { await v.goto(BASE + "/#global", { waitUntil: "load" }); await sleep(3200); for (const n of ["Riyadh", "Doha", "Poznań"]) { await v.locator(".pm-li", { hasText: n }).last().click(); await sleep(1500); } await v.locator("[data-map-reset]").click(); await sleep(1200); });
-    await rec("visual-brief", async (v) => { await v.goto(BASE + "/technologies#browse", { waitUntil: "load" }); await sleep(800); for (const s of ["tri-helix", "holofan", "dna-xs"]) { await v.locator(`[data-tech-card='${s}'] .tcard-brief`).scrollIntoViewIfNeeded(); await v.locator(`[data-tech-card='${s}'] .tcard-brief`).click(); await sleep(600); } await v.locator(".bm-btn").click(); await sleep(1500); await v.locator("[data-brief-item] button").first().click(); await sleep(1000); await v.locator("[data-brief-review]").click(); await v.waitForURL(/contact/); await sleep(1800); });
+    await rec("visual-brief", async (v) => { await v.goto(BASE + "/technologies#browse", { waitUntil: "load" }); await sleep(800); for (const s of ["tri-helix", "holofan", "dna-xs"]) { await v.locator(`[data-tech-card='${s}'] .tcard-brief`).scrollIntoViewIfNeeded(); await v.locator(`[data-tech-card='${s}'] .tcard-brief`).click(); await sleep(600); } await v.locator(".bm-btn").click(); await sleep(1500); await v.locator("[data-brief-item] button").first().click(); await sleep(1000); await v.locator("[data-brief-review]").click(); await v.waitForURL(/project-brief/); await sleep(1800); });
     await vc.close();
   }
 
