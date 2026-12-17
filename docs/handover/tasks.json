@@ -149,7 +149,7 @@
    "accept": "On the homepage, selecting a published client shows its published projects with location and year, and each link opens the case study. A client with no published project shows its name and the neutral line only. No name appears without recorded permission.",
    "proof": "Homepage screenshots of three selected clients; the read-only check in docs/cms-setup.md section 17 run before and after",
    "dep": "OWN-06, CON-04",
-   "status": "Open (owner decision; nothing was published by the developer)"
+   "status": "Open. Delegated to the team by the owner on 17 December 2026; not yet confirmed complete. Permission, attribution and publishing rules unchanged"
   },
   {
    "id": "CON-01",
@@ -318,7 +318,7 @@
    "accept": "The Steps list has seven entries and one Support entry, with the fuller description. The Company page shows seven stages in one row on a desktop screen, numbered 01 to 07, ending with Support.",
    "proof": "Company page screenshot",
    "dep": "None",
-   "status": "Open (until done, the Company page shows eight stages with Support twice)"
+   "status": "Done, owner-reported 17 December 2026 (the owner removed the duplicate entry; not independently verified)"
   },
   {
    "id": "MED-01",
