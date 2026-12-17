@@ -58,7 +58,7 @@ These pages were not opened; only their presence in the old sitemap was read. Wh
 | PDF | not a redirect at all: the old address and the stable address `/company-profile.pdf` stream the PUBLISHED company profile directly (GET, HEAD and byte ranges; no redirect; honest 404 when none is published, 503 when the CMS or storage cannot be read). CMS redirects still skip `.pdf` addresses by design. Tested locally with labelled test files (57 checks). The approved file is uploaded by the team (CON-14) |
 
 ## Engineering requirements S11 and S12: implemented; what is still not done
-1. **S11, one-hop redirects for trailing-slash addresses: implemented and verified locally.** `src/proxy.ts` looks the rule up for the address in either form before any slash handling (pure logic and 13 unit tests in `src/lib/redirect-resolve.ts`). Local matrix `scripts/test/redirect-matrix.cjs`, 176 cases on the final build in a closed build, 178 cases in a simulated-launch build (canonical and sitemap checked), 58 cases with the database stand-in stopped. **Still to do, hosted:** repeat on the rehearsal host with the approved rows (QA-07, LAUNCH.md D5 and D6).
+1. **S11, one-hop redirects for trailing-slash addresses: implemented and verified locally.** `src/proxy.ts` looks the rule up for the address in either form before any slash handling (pure logic and 19 unit tests in `src/lib/redirect-resolve.ts`). Local matrix `scripts/test/redirect-matrix.cjs`, 176 cases on the final build in a closed build, 178 cases in a simulated-launch build (canonical and sitemap checked), 58 cases with the database stand-in stopped. **Still to do, hosted:** repeat on the rehearsal host with the approved rows (QA-07, LAUNCH.md D5 and D6).
 2. **S12, the company profile PDF: implemented and verified locally.** Both addresses serve the published CMS profile; replacement is a CMS action (`docs/cms-setup.md` section 18). **Still to do:** the owner's decision (keep, replace, retire: OWN-03), the team uploads the approved file (CON-14), and the hosted check (QA-07).
 
 ## All 26 entries accounted for (provisional; none approved)
@@ -93,7 +93,7 @@ These are Vercel domain settings and DNS, not CMS redirect rows, and they are de
 - Map only to a **verified equivalent**. An old page with no equivalent is **not** sent to the homepage: it answers 404, or 410 if it is gone for good.
 - One hop. No chains and no loops. Content health > Search reports both, and a redirect that hides a live page.
 - Never redirect a path to itself on the same host.
-- Keep useful parameters (for example a campaign code); the redirect passes the query string through.
+- Keep useful parameters (for example a campaign code). The redirect MERGES the visitor's query string into an internal destination: the destination's own parameters win a clash, repeated values, encoding and the fragment are kept, and nothing is forwarded to an external destination.
 - Redirects are loaded in CMS > Redirects on the **new** site, only after approval, at launch step D6. Nothing is changed on the old site.
 
 ## New addresses that exist

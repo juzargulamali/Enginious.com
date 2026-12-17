@@ -630,7 +630,7 @@
    "accept": "Every approved old address reaches its final page in ONE redirect (two only where the host or http redirect is separate and documented); the PDF addresses return the approved file with no redirect; nothing unapproved redirects; no old address lands on the home page.",
    "proof": "The table in docs/url-migration.md 'Tested result' column filled in, with dates",
    "dep": "OWN-03, CON-14, LAUNCH.md D5 and D6",
-   "status": "Open (the local test passes: 176 of 176 cases; nothing has been run on a hosted host)"
+   "status": "Open (the local test passes: 180 of 180 cases; nothing has been run on a hosted host)"
   }
  ],
  "example": {
