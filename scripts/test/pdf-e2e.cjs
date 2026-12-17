@@ -27,7 +27,8 @@ const fixturePdf = (label, bytes) => {
   const xref = body.length; body += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map((o) => String(o).padStart(10, "0") + " 00000 n \n").join("") + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(body, "latin1");
 };
-const get = async (path, init = {}) => { const r = await fetch(BASE + path, { redirect: "manual", ...init }); const buf = Buffer.from(await r.arrayBuffer()); return { status: r.status, h: Object.fromEntries(r.headers), buf, location: r.headers.get("location") }; };
+const get = async (path, init = {}) => { let r, buf; for (let i = 0; ; i++) { try { r = await fetch(BASE + path, { redirect: "manual", ...init }); buf = Buffer.from(await r.arrayBuffer()); break; } catch (e) { if (i >= 3 || !/fetch failed|other side closed|ECONNRESET/.test(String(e) + String(e.cause))) throw e; await sleep(600); } } // a pooled connection to a server restarted a moment ago may be stale: the same request is repeated
+   return { status: r.status, h: Object.fromEntries(r.headers), buf, location: r.headers.get("location") }; };
 const record = (title, path, r, extra = "") => ev.push(`| ${title} | \`${path}\` | ${r.status} | ${r.h["content-type"] || ""} | ${r.h["content-disposition"] || ""} | ${r.buf.length} | ${r.status === 200 && /pdf/.test(r.h["content-type"] || "") ? sha(r.buf).slice(0, 16) + "…" : ""} | ${r.location ? "Location " + r.location : "no redirect"}${extra ? "; " + extra : ""} |`);
 
 (async () => {
@@ -90,9 +91,11 @@ const record = (title, path, r, extra = "") => ev.push(`| ${title} | \`${path}\`
 
   // ---- narrow scope: only the exact historical address
   console.log("== scope");
-  for (const path of ["/wp-content/uploads/2023/12/Other-file.pdf", "/wp-content/uploads/2024/01/Company-profile_web.pdf", "/wp-content/uploads/2023/12/", "/wp-content/uploads/2023/12/Company-profile_web.pdf.html", "/Company-profile_web.pdf", "/company-profile"]) {
+  for (const path of ["/wp-content/uploads/2023/12/Other-file.pdf", "/wp-content/uploads/2024/01/Company-profile_web.pdf", "/wp-content/uploads/2023/12/Company-profile_web.pdf.html", "/Company-profile_web.pdf", "/company-profile"]) {
     const r = await get(path); ok(`${path} is an ordinary 404 (no PDF, no redirect to the profile or the homepage)`, r.status === 404 && !r.location && r.h["content-type"] !== "application/pdf", `${r.status} ${r.location || ""}`);
   }
+  { const r1 = await get("/wp-content/uploads/2023/12/"); const r2 = await get("/wp-content/uploads/2023/12");
+    ok("/wp-content/uploads/2023/12/ (a folder address) takes the site's one slash step to the slash-less address, which is an ordinary 404: never the profile, never the homepage", r1.status === 308 && new URL(r1.location, BASE).pathname === "/wp-content/uploads/2023/12" && r2.status === 404 && !r2.location && r2.h["content-type"] !== "application/pdf", `${r1.status} ${r1.location} then ${r2.status}`); }
   const img = sql("select count(*) from media_assets where kind <> 'document'");
   const fav = await get("/favicon.ico"); ok("unrelated files are unaffected (favicon served as before)", fav.status === 200 && /image/.test(fav.h["content-type"]), fav.h["content-type"] + " media rows " + img);
   const direct = await fetch(`${MOCK}/storage/v1/object/public/documents/${pathA}`); ok("the public document itself is still served by storage exactly as before", direct.status === 200 && sha(Buffer.from(await direct.arrayBuffer())) === sha(A));
@@ -126,14 +129,27 @@ const record = (title, path, r, extra = "") => ev.push(`| ${title} | \`${path}\`
   console.log("== private and unpublished files");
   const restart = () => { sh("bash scripts/test/restart-app.sh"); };
   const setPublished = (id) => sql(`update content_published set data = jsonb_set(data, '{company_profile}', '"${id}"') where type='setting'`);
-  sql(`update media_assets set visibility = 'private' where id = '${idB}'`); restart();
-  const pv = await get(STABLE); record("Published record names a PRIVATE file", STABLE, pv);
-  ok("a file marked private is never served, even when the published record names it (404)", pv.status === 404 && (await get(OLD)).status === 404 && (await footerHref()).href === null, String(pv.status));
-  sql(`update media_assets set visibility = 'public', published = false where id = '${idB}'`); restart();
+  const mediaPage = async () => { await p.goto(BASE + "/admin/media/" + idB, { waitUntil: "load" }); await p.waitForSelector("#m-alt"); };
+  // a media edit saved in the CMS expires the public content cache, exactly as a real change does; the pages then show the new state
+  const settle = async (check, ms = 12000) => { const t0 = Date.now(); for (;;) { if (await check()) return true; if (Date.now() - t0 > ms) return false; await sleep(500); } };
+  // Private: done with the CMS's own action (Media > the file > Make private), which also moves the file out of the public bucket.
+  await mediaPage(); await p.getByRole("button", { name: "Make private", exact: true }).click(); await sleep(500);
+  if (await p.getByRole("button", { name: "Make private anyway" }).count()) await p.getByRole("button", { name: "Make private anyway" }).click();
+  await p.waitForFunction(() => /Make public/.test(document.body.innerText), null, { timeout: 15000 }); await sleep(800);
+  ok("(the file is now private in the CMS)", sql(`select visibility from media_assets where id = '${idB}'`) === "private");
+  const gonePrivate = await settle(async () => (await get(STABLE)).status === 404 && (await get(OLD)).status === 404 && (await footerHref()).href === null);
+  const pv = await get(STABLE); record("Published record names a PRIVATE file", STABLE, pv); record("Published record names a PRIVATE file", OLD, await get(OLD));
+  ok("a file made private is never served, even when the published record names it: both addresses answer 404 and the website link disappears", gonePrivate && pv.status === 404 && !pv.location, String(pv.status));
+  await mediaPage(); await p.getByRole("button", { name: "Make public", exact: true }).click(); await p.waitForFunction(() => /Make private/.test(document.body.innerText), null, { timeout: 15000 }); await sleep(800);
+  ok("made public again: the same file is served again at both addresses and the link returns", await settle(async () => sha((await get(STABLE)).buf) === sha(Bf) && sha((await get(OLD)).buf) === sha(Bf) && (await footerHref()).href === STABLE));
+  // Unpublished: the CMS has no button for this state, so the row is changed in the database; a media save then expires the cache like any CMS change.
+  sql(`update media_assets set published = false where id = '${idB}'`);
+  await mediaPage(); await p.fill("#m-title", "FIXTURE cache refresh " + Date.now()); await p.getByRole("button", { name: /^Save/ }).first().click(); await sleep(1200);
+  const goneUnpub = await settle(async () => (await get(STABLE)).status === 404 && (await get(OLD)).status === 404 && (await footerHref()).href === null);
   const up = await get(STABLE); record("Published record names an UNPUBLISHED media file", STABLE, up);
-  ok("a media file that is not published is never served (404)", up.status === 404 && (await get(OLD)).status === 404, String(up.status));
+  ok("a media file that is not published is never served (404 at both addresses) and the website link disappears", goneUnpub && up.status === 404 && !up.location, String(up.status));
   sql(`update media_assets set published = true where id = '${idB}'`); setPublished("no-such-media-id"); restart();
-  ok("a published record naming a file that does not exist: 404", (await get(STABLE)).status === 404);
+  ok("a published record naming a file that does not exist: 404 at both addresses", (await get(STABLE)).status === 404 && (await get(OLD)).status === 404);
   setPublished(idB); restart();
   ok("back to the published profile B", sha((await get(STABLE)).buf) === sha(Bf));
 
