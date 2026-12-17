@@ -73,7 +73,7 @@ export default async function EnquiryDetail({ params }: { params: Promise<{ id: 
               {brief.filter((r) => r.label === "Planning" || r.label === "Objectives" || r.label === "Experience preferences").map((r) => <Fragment key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd></Fragment>)}
               {e.country && <><dt>Project country</dt><dd>{e.country}</dd></>}
               {brief.filter((r) => r.label === "City" || r.label === "Venue").map((r) => <Fragment key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd></Fragment>)}
-              {e.event_date && <><dt>{v.brief?.dateTo ? "Starts" : "Event date"}</dt><dd>{e.event_date}</dd></>}
+              {e.event_date && <><dt>{v.brief?.dateTo ? "Starts" : "Event date"}</dt><dd>{String(e.event_date).slice(0, 10)}</dd></>}
               {brief.filter((r) => r.label === "Runs until" || r.label === "Installation period" || r.label === "Available space" || r.label === "Expected attendance").map((r) => <Fragment key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd></Fragment>)}
               {e.budget && <><dt>Indicative budget</dt><dd>{BUDGETS.find((b) => b.value === e.budget)?.label ?? e.budget}</dd></>}
               {v.brief?.finder && <><dt>Started in</dt><dd>Experience Finder</dd></>}

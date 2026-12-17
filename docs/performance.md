@@ -198,3 +198,37 @@ What the numbers say: no dependency was added and the JavaScript sent per page i
 - *Slower, and left as is.* Tri-Helix configuration on desktop 24 → 128 ms: configurations now turn the sections one after another with shading on every face. Map view change on phones 104 → 136 ms: the labels are re-placed for the new view. Both stay under 200 ms in this lab run; the differences of a few tens of milliseconds elsewhere are within run-to-run variation (see the ranges in the raw results).
 - *Checked, no problem found.* Catalogue image loading with 62 technologies (lazy, sized, no shift); demonstrations and the map stop animating off screen and under reduced motion (asserted in `phase4-fix-e2e`).
 - *Not measurable here.* YouTube posters and players are blocked in the build session, so the showreel's real cost and the real LCP of the homepage are unknown; real phones were not used.
+
+## Phase 5: controlled comparison (17 December 2026)
+**These are local lab measurements, not real-world Core Web Vitals.** Field data can only come from real visitors on the hosted site.
+
+**Method (identical for both builds):** production builds of `main` `4b87c96` (before) and the Phase 5 branch (after), run one after the other on the same machine against the **same local database, seeded once**: the starter content adopted into the CMS, 62 technologies (20 starter plus 42 labelled test records) with fixture pictures, plus the Phase 5 fixtures (Finder record, suitability data, seven labelled build stages) with both new pages switched on, so the branch is measured with its extra links present. Same script, viewports and throttle as the Phase 4 correction pass (phone 390 x 844, touch, CPU x4; desktop 1440 x 900; fresh browser context per run; five runs, median; load, scroll the whole page, then the listed interactions). Everything on these pages is fixture content, not hosted content.
+
+| Page | CLS before | CLS after | LCP before → after (ms) | Interactions, median before → after (ms) |
+|---|---|---|---|---|
+| Home, phone | 0 | 0 | 268 → 296 | brief button 80 → 80; map view chip 128 → 128; map marker list 32 → 24 |
+| Technologies, phone | 0 | 0 | 280 → 328 | category chip 0 → 0; add to brief 112 → 112 |
+| Technology page (Tri-Helix), phone | 0 | 0 | 244 → 256 | demo preset 88 → 80 |
+| Technology page (Kinetic), phone | 0 | 0 | 232 → 224 | demo pattern 152 → 152 |
+| Contact, phone | 0 | 0 | 1144 → 1232 | project type chip 24 → 24 |
+| UAE, phone | 0 | 0 | 1392 → 1428 | none measured |
+| Experience Finder (new), phone | n/a | 0 | 160 | answer option 64; next question 80 |
+| Inside the Build (new), phone | n/a | 0 | 256 | stage link 72 |
+| Project brief (new), phone | n/a | 0 | 160 | none measured |
+| Home, desktop | 0 | 0 | 188 → 192 | brief button 120 → 120; map view chip 96 → 96; map marker list 16 → 16 |
+| Technologies, desktop | 0 | 0 | 216 → 168 | category chip 56 → 64; add to brief 32 → 32 |
+| Technology page (Tri-Helix), desktop | 0 | 0 | 172 → 172 | demo preset 136 → 128 |
+| Technology page (Kinetic), desktop | 0 | 0 | 148 → 140 | demo pattern 48 → 48 |
+| Contact, desktop | 0 | 0 | 136 → 132 | project type chip 16 → 0 |
+| UAE, desktop | 0 | 0 | 1032 → 976 | none measured |
+| Experience Finder (new), desktop | n/a | 0 | 96 | answer option 48; next question 48 |
+| Inside the Build (new), desktop | n/a | 0 | 128 | stage link 32 |
+| Project brief (new), desktop | n/a | 0 | 84 | none measured |
+
+**What the numbers say.**
+- *Existing pages: no regression.* Layout shift is 0 everywhere, before and after. LCP and interaction differences are a few tens of milliseconds in both directions, within run-to-run variation of this lab setup.
+- *Found and fixed during this pass.* The first branch measurement showed a small phone layout shift on the homepage (0.004 to 0.033 across five runs; `main` 0). Cause: the new "Inside the build" link on the tower's engineering stage wraps to a second line on a narrow screen, and the invisible sizing copies that fix the panel's height did not contain it, so the panel grew on that one stage and moved the showroom below. The sizing copy now carries the same link; five runs on the rebuilt branch measure 0. The homepage rows above are from that final build; the other branch rows were measured on the build immediately before this one-line homepage change.
+- *New pages.* No layout shift; LCP and interactions are in the same range as the lightest existing pages. They add no dependency: the journey, comparison slider and Finder use CSS, inline SVG and native controls, nothing animates off screen, and reduced motion is respected (asserted in `phase5-e2e`).
+- *Not measured.* The project brief has no option control on its first step, so no interaction was timed there. YouTube is blocked in the build session, so real video cost is unknown. No real phone was used.
+
+Reproduce: seed with the helpers in `scripts/test/lib-fixtures.cjs` and `scripts/test/lib-phase5.cjs`, serve each production build on the same database, and run the same measurement script against both.
