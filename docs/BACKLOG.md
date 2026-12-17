@@ -13,9 +13,9 @@
 - [ ] **Owner:** CMS repairs in `docs/content-todo.md` (section "Phase 1"). Not a blocker for the merge.
 - [ ] Follow-up found in Phase 1 (not done): sharper UAE basemap and country-level pins for Qatar and Oman via `scripts/build-map.mjs`; card eyebrow shows "· 0" when a project has no Location or Year; a separate Solutions section for permanent installations (destination built in Phase 3; its own content record is still an owner task).
 
-**Development status, 17 December 2026: all six phases are complete and merged. No further phase is planned.** Remaining work is the unticked items below: two mandatory engineering items before domain cutover (`LAUNCH.md` S11 and S12), team content tasks (`docs/content-todo.md`), owner decisions and hosted verification, and the launch-day steps in `LAUNCH.md`.
+**Development status, 17 December 2026: all six phases and the targeted correction pass (PR #19, `5654c13`) are complete and merged. No further phase is planned.** Remaining work is the unticked items below: two mandatory engineering items before domain cutover (`LAUNCH.md` S11 and S12), team content tasks (`docs/content-todo.md`), owner decisions and hosted verification, and the launch-day steps in `LAUNCH.md`.
 
-## Targeted visual and interaction corrections (17 December 2026; one draft PR, not merged; not a phase)
+## Targeted visual and interaction corrections (complete: PR #19 merged as `5654c13`, 17 December 2026; not a phase)
 - [x] Map panel: technology chips keep their padding; project links and chips styled independently.
 - [x] Delivery locations: directory rows, equal heights, 4 / 3 / 2 / 1 columns by available width, no name split inside a word.
 - [x] Clients: every displayed name selectable; where no published work is linked, the name with an "Explore all projects" link (no explanatory sentence); neutral instruction text. Cause recorded (starter list still public, stale project addresses).
@@ -26,7 +26,7 @@
 - [ ] **Owner (CON-13):** remove the SHORTER of the two "Support" entries in the CMS and keep the fuller description. Until then the hosted Company page shows eight stages with Support twice.
 - [x] Header with enlarged text: layout chosen from the bar width in rem; nothing clipped, overlapping or off screen from 1920 to 320 px at 130 to 200% text; unchanged at the default text size (pixel comparison, 360 px and wider). Mobile menu scrolls; footer columns shrink and stack; skip link no longer shows with large text.
 - [x] `public-e2e` canonical check updated to the Phase 6 policy (both cases asserted); the old assertion failed identically on unchanged `main`.
-- [ ] Not done, seen during this work: on a phone-width screen with text forced to 150% or more, some page sections (Company leadership card, several homepage sections) are wider than the screen.
+- [ ] **Accessibility, pending (not started; needs the owner's go-ahead):** on a phone-width screen with text forced to 150% or more, some page sections (Company leadership card, several homepage sections) are wider than the screen.
 - [ ] Not verified: hosted preview, real phones, Safari, Firefox for these five areas.
 
 ## Future phases (backlog only: do not start without the owner's go-ahead)
