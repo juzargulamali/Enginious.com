@@ -100,7 +100,7 @@ No new dependency. Everything is CSS (transforms and opacity), inline SVG, point
 - **Layout stability.** Content that changes by itself (scroll-driven stages, rotating items) must occupy a constant box.
 
 ## Phase 5: Inside the Build, Experience Finder, project brief and enquiry storage
-Status: built on the review branch, 17 December 2026, **not merged**; the database migration is prepared and **not applied to the hosted database**. No new dependency.
+Status: merged to `main` as `2b3df5b` (PR #15, 17 December 2026); the database migration is applied to the hosted database (owner-reported, not independently verified). No new dependency.
 
 **Publication gates (one rule each, computed on the server from published content only).**
 - *Experience Finder* (`lib/finder.ts` `finderReadiness`, read through `lib/finder-public.ts`): the page `/experience-finder` and every link to it exist only when the `finder` record is published, its box "Show the Experience Finder" is ticked, each of the three questions has at least two visible real answers, and at least five published technologies carry suitability (`FINDER_MIN_TECH`). Otherwise the route answers 404 and no link is rendered.
