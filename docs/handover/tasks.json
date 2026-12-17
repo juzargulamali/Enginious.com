@@ -41,11 +41,11 @@
    "record": "Old website address list and redirect sign-off",
    "path": "docs/url-migration/enginious-ae-url-map.csv (developer fills it)",
    "source": "docs/url-migration.md: 26 provisional rows (the ten supplied addresses, checked as live on the old site, and sixteen from the old sitemap). A crawl or Search Console export to confirm nothing is missing; the most visited pages; every download linked from outside.",
-   "steps": "Send the full export to the developer. Review each row of the register: confirm or correct the destination, decide the company profile PDF (keep, replace or retire), confirm the final host, and mark each row approved.",
+   "steps": "Send the full export to the developer. Review each row of the register (docs/url-migration.md, section 'All 26 entries accounted for'): confirm or correct the destination, decide the ten rows marked 'owner decision', confirm the final host (see 'Host and domain normalisation'), and mark each row approved. The company profile PDF address is already served by the website (no redirect); only the approved FILE is still to be uploaded (CON-14).",
    "accept": "Every old address in the export has a row with an approved destination or decision. Nothing is activated until launch step D6.",
    "proof": "The export file",
    "dep": "None",
-   "status": "Open (26 provisional rows; source addresses checked as live; none approved or tested as a redirect; nothing activated)"
+   "status": "Open (26 provisional rows; source addresses checked as live; none approved or tested as a redirect; nothing activated). Engineering for one-hop redirects (S11) and the PDF address (S12) is implemented and tested locally; the hosted rehearsal is QA-07"
   },
   {
    "id": "OWN-04",
@@ -548,11 +548,11 @@
    "record": "iPhone, Safari",
    "path": "Live preview or site",
    "source": "A real iPhone",
-   "steps": "Home (video, menu), Technologies (filters, showroom), one technology page, Work (filters, one case study, gallery), a regional page, the map list, Contact (send nothing unless asked), Project brief steps, Back and Forward.",
+   "steps": "Home (video, menu), Technologies (filters, showroom), one technology page, Work (filters, one case study, gallery), a regional page, the map list, Contact (send nothing unless asked), Project brief steps, Back and Forward. Then set the phone's text size to the largest setting (iOS: Settings > Display > Text Size / Accessibility > Larger Text; Android: Settings > Display > Font size) and repeat Home, Contact, Company, a regional page and one technology page: nothing may run off the screen or be cut.",
    "accept": "Nothing is clipped or covered by a sticky bar; every button responds; text is readable; Back returns to the same place.",
    "proof": "Checklist with pass or the screen and step that failed",
    "dep": "None",
-   "status": "Open (only emulated Chromium has been checked)"
+   "status": "Open (only emulated Chromium has been checked: 1,584 page states at 100 to 200% text, no finding on the final build)"
   },
   {
    "id": "QA-03",
@@ -561,7 +561,7 @@
    "record": "Android, Chrome",
    "path": "Live preview or site",
    "source": "A real Android phone",
-   "steps": "Same route list as QA-02.",
+   "steps": "Same route list as QA-02, including the largest text size.",
    "accept": "As QA-02.",
    "proof": "Checklist",
    "dep": "None",
@@ -605,6 +605,32 @@
    "proof": "Checklist with pass or the screen and step that failed",
    "dep": "None",
    "status": "Open (only automated rules in emulated Chromium have been run)"
+  },
+  {
+   "id": "CON-14",
+   "p": "P1",
+   "role": "CON",
+   "record": "Company profile PDF",
+   "path": "CMS > Media > Upload (Kind: Document, Status: Real, Visibility: Public); then CMS > Site settings > Company profile (PDF) > Choose; Save and publish. Steps: docs/cms-setup.md section 18",
+   "source": "The approved final company profile PDF (the owner decides keep, replace or retire in OWN-03)",
+   "steps": "Upload the approved PDF in Media as a public Document. In Site settings choose it under Company profile (PDF) and publish. Open /company-profile.pdf and /wp-content/uploads/2023/12/Company-profile_web.pdf: both must show the new file; the footer link 'Company profile (PDF)' must appear. To replace later, repeat with the new file; nothing is redeployed.",
+   "accept": "Both addresses show the approved file; the footer link is present; no private or draft file is used.",
+   "proof": "Screenshot of both addresses open in the browser",
+   "dep": "OWN-03 (decision on the PDF)",
+   "status": "Open (the addresses and the replacement flow are built and tested locally with labelled test files; no real profile has been uploaded by the developer)"
+  },
+  {
+   "id": "QA-07",
+   "p": "P1",
+   "role": "QA",
+   "record": "Hosted redirect and PDF rehearsal (S11, S12)",
+   "path": "The rehearsal host from LAUNCH.md step D5, after the approved rows are loaded (D6)",
+   "source": "The approved rows of docs/url-migration.md loaded in CMS > Redirects; the approved PDF uploaded (CON-14)",
+   "steps": "For every approved row request the old address with and without the trailing slash, on both hosts (www and bare) and on http and https, and record the number of redirects and the final address. Request both PDF addresses with a browser and with a download tool; note the file size and open it. Request the PDF address with a trailing slash.",
+   "accept": "Every approved old address reaches its final page in ONE redirect (two only where the host or http redirect is separate and documented); the PDF addresses return the approved file with no redirect; nothing unapproved redirects; no old address lands on the home page.",
+   "proof": "The table in docs/url-migration.md 'Tested result' column filled in, with dates",
+   "dep": "OWN-03, CON-14, LAUNCH.md D5 and D6",
+   "status": "Open (the local test passes: 176 of 176 cases; nothing has been run on a hosted host)"
   }
  ],
  "example": {

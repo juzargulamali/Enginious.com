@@ -125,3 +125,32 @@ No real enquiry or email was sent: the checks use the local database and the loc
 | Pictures used | generated pictures that say "FIXTURE" (`scripts/test/lib-fixtures.cjs`), local database only |
 | Not run | `admin-e2e`, `auth-e2e`, `media-e2e`, `cms-fixes-e2e`, `admin-visual` (areas not touched); anything hosted; real devices, Safari, Firefox; real YouTube |
 
+## Final pre-launch pass (17 December 2026): LOCAL stand-in results only
+Branch `claude/final-prelaunch-179752137121473` (draft PR, not merged). Same stand-ins as above (real Postgres 16, mock auth and storage, fake mail server, production build). One suite at a time, each with a fresh database, via `bash scripts/test/final-regression.sh [outdir]` (suites that restart the app or the storage stand-in run alone). Nothing here is a hosted result.
+
+| Check | Result |
+|---|---|
+| Typecheck, lint | clean |
+| Unit tests (`npm test`) | 247 pass, 0 fail (new: `lib/redirect-resolve.test.ts`, 13) |
+| Database rules (`rls.sh`), migration guards, Phase 5 migration | 228 pass; guards pass; migration pass |
+| Production build (closed) | succeeds |
+| Admin / public / auth / enquiry / media / health / correction e2e | 27 / 49 / 20 / 39 / 82 / 97 / 59 pass |
+| Company profile PDF (`pdf-e2e`) | 57 pass: both addresses, A published, draft B changes nothing, B published and replaces A at once, SHA-256 of the delivered bytes, GET / HEAD / Range / 304 / 416 / 405, headers, private and unpublished files via the real CMS actions, missing file, storage and CMS outages, removal |
+| Regional, CMS fixes, site fixes, video, showroom (visual, lifecycle) | 34 / 26 / 131 / 16 / 3 / 16 pass |
+| Phase 3, Phase 4, Phase 4 corrections, Phase 5, reference projects | 71 / 68 / 76 / 142 / 56 pass |
+| PR #19 visual corrections (`visual-fixes-e2e`) | 466 pass |
+| Redirect matrix (`redirect-matrix.cjs`) | closed build 176 of 176; simulated launch 178 of 178 (canonical and sitemap checked); database stand-in stopped 58 of 58. **Unchanged `main` on the same fixtures: 121 of 176** |
+| Indexing policy (`indexing-check.sh`) | 70 pass |
+| SEO crawl (`seo-audit.sh`) | closed 14 pass; simulated launch 29 pass |
+| Accessibility, keyboard, reflow, touch targets and every analytics event (`phase6-checks.cjs`, fixture provider) | 95 pass |
+| Consent gating (`consent-check.sh`) | 9 pass |
+| Hosted-verification script rehearsal | 38 pass, 2 MANUAL (the email steps), as before |
+| Responsive and enlarged-text audit (`responsive-audit.cjs`, 24 routes, 13 portrait widths, 3 landscape sizes, 2 zoom cases, text 100 / 125 / 150 / 200%) | 1,584 states each. **Unchanged `main`: 115 with a finding** (32 sideways, 61 clipped); **branch: 0** (strict run, 0 errors, every state present, the one deliberate 404 route answers 404) |
+| Normal-size geometry against unchanged `main` (`responsive-geometry.cjs`, 24 routes x 7 widths) | 156 of 168 states identical; the 12 others are the intended corrections (closing heading at 320, sliding-screen demonstration at 320, leadership text box on Company at every width, regional service panels at 320). Side-by-side pictures: evidence pack |
+| Page load, local, same content (`perf-compare.cjs`) | within noise; about 1.3 KB more CSS |
+
+**One failure, pre-existing:** `admin-visual` "mobile media detail: no horizontal overflow" (3 px, admin page, 390 px). Identical on unchanged `main`. Left unchanged (CMS only, outside this pass); listed in `docs/BACKLOG.md`.
+
+**Test corrections made in this pass (not weakened):** `media-e2e` now asserts the footer link is the stable address `/company-profile.pdf` AND that the delivered bytes equal the uploaded file (it used to expect the storage address); `pdf-e2e` uses the CMS's own Make private and save actions so cached pages are refreshed as in real life, and follows the one-step slash rule for a folder-style address; the outage matrix now restarts the app while the database stand-in is stopped; the rehearsal script creates its own result folder.
+
+New scripts: `redirect-matrix.cjs`, `pdf-e2e.cjs`, `responsive-audit.cjs`, `responsive-geometry.cjs`, `responsive-shots.cjs`, `responsive-setup.cjs`, `normal-size-compare.cjs`, `perf-compare.cjs`, `final-regression.sh`.
