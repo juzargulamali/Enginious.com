@@ -23,6 +23,19 @@ type StepKey = (typeof STEPS)[number]["key"] | "results";
 const isStep = (v: string | null): v is StepKey => v === "results" || STEPS.some((s) => s.key === v);
 const num = (s: string) => { const n = Number(s); return s.trim() !== "" && Number.isFinite(n) && n >= 0.1 && n <= 1000 ? Math.round(n * 100) / 100 : undefined; };
 
+/** A small floor plan: the available area inside a notional room. Illustrative only: it carries no measurement. */
+function Plan({ kind }: { kind: SpaceSize }) {
+  const side = kind === "small" ? 14 : kind === "medium" ? 26 : 40;
+  return (
+    <svg className="xf-plan" viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false">
+      <rect x="4" y="4" width="40" height="40" rx="2" className="xf-plan-room" />
+      {kind === "small" || kind === "medium" || kind === "large" ? <rect x="4" y={44 - side} width={side} height={side} rx="1.5" className="xf-plan-area" />
+        : kind === "custom" ? <><rect x="4" y="18" width="30" height="26" rx="1.5" className="xf-plan-area" /><path d="M4 12h30M4 9v6M34 9v6M40 18v26M37 18h6M37 44h6" className="xf-plan-dim" /></>
+        : <text x="24" y="31" textAnchor="middle" className="xf-plan-q">?</text>}
+    </svg>
+  );
+}
+
 /**
  * The Experience Finder. Five short optional questions, then recommendations computed in the browser by lib/finder.ts from published
  * suitability data. Nothing is sent anywhere and no contact detail is asked for. The step lives in the address (?step=), so the
@@ -83,7 +96,7 @@ export function ExperienceFinder({ config, catalogue, labels, demos }: { config:
         <Link href={`/technologies/${r.slug}`} className="xf-pic" tabIndex={-1} aria-hidden="true"><TechPicture tech={t} sizes="(max-width: 700px) 100vw, 380px" /></Link>
         <div className="xf-body">
           <p className="xf-tier" data-tier={r.tier}>{r.tier === "match" ? "Recommended" : "Related"}{state !== "none" && <span className="xf-inbrief" data-finder-selected>In your brief</span>}</p>
-          <h3><Link href={`/technologies/${r.slug}`}>{t.name}</Link></h3>
+          <h4><Link href={`/technologies/${r.slug}`}>{t.name}</Link></h4>
           <p className="xf-sum">{catalogue.find((x) => x.slug === r.slug)?.fit.why ?? t.summary}</p>
           <div className="xf-why" data-finder-why>
             <p className="xf-why-h">Why it is {r.tier === "match" ? "recommended" : "shown"}</p>
@@ -93,6 +106,13 @@ export function ExperienceFinder({ config, catalogue, labels, demos }: { config:
             </ul>
             {r.unknown.length > 0 && <p className="xf-unknown" data-finder-unknown>Not recorded: {r.unknown.join("; ").toLowerCase()}. Ask us and we will confirm.</p>}
           </div>
+          {r.space && (
+            <div className="xf-space" data-finder-space={r.space.state}>
+              <p className="xf-space-h">{r.space.state === "fit" ? "Space: meets the recorded minimum" : r.space.state === "confirm" ? "Space confirmation required" : "Space to check"}</p>
+              <p>{r.space.text}</p>
+              <p className="xf-space-min">{r.space.minimum}</p>
+            </div>
+          )}
           {r.pairsWith.length > 0 && <p className="xf-pairs" data-finder-pairs>Works well with {r.pairsWith.slice(0, 3).map((s, i) => <span key={s}>{i > 0 ? ", " : ""}<Link href={`/technologies/${s}`}>{techBySlug(s)?.name ?? s}</Link></span>)}</p>}
           {used.length > 0 && <p className="xf-used" data-finder-projects>Seen in {used.map((p, i) => <span key={p.slug}>{i > 0 ? " and " : ""}<Link href={`/work/${p.slug}`}>{p.title}</Link></span>)}</p>}
           <div className="xf-acts">
@@ -107,8 +127,17 @@ export function ExperienceFinder({ config, catalogue, labels, demos }: { config:
 
   if (step === "results") {
     const matches = res.results.filter((r) => r.tier === "match"), related = res.results.filter((r) => r.tier === "related");
-    const lead = matches.length ? matches : related;
+    // Confirmed matches first, then matches whose space still needs confirming; related ones lead only when nothing is confirmed.
+    const needsSpace = (r: Recommendation) => r.space?.state === "confirm";
+    const lead = matches.length ? [...matches.filter((r) => !needsSpace(r)), ...matches.filter(needsSpace)] : related;
     const shown = more ? lead : lead.slice(0, config.initial);
+    const group = (list: Recommendation[], key: string, title: string, note?: string) => list.length > 0 && (
+      <section className="xf-group" data-finder-group={key} aria-label={title}>
+        <h3 className="xf-group-h"><span>{title}</span> <small>{list.length}</small></h3>
+        {note && <p className="xf-group-note">{note}</p>}
+        <ul className="xf-list">{list.map(card)}</ul>
+      </section>
+    );
     return (
       <div className="xf" data-finder-step="results" data-finder-state={res.state}>
         <div className="xf-head" id="xf-top" tabIndex={-1}>
@@ -137,22 +166,35 @@ export function ExperienceFinder({ config, catalogue, labels, demos }: { config:
           </div>
         )}
 
+        {res.conflicts.length > 0 && (
+          <div className="xf-note" role="note" data-finder-conflicts>
+            <p><b>Worth checking in your brief</b></p>
+            <ul>{res.conflicts.map((x, i) => <li key={`${x.slug}${i}`}>{x.reason}</li>)}</ul>
+          </div>
+        )}
         {lead.length > 0 && (
           <>
             <p className="xf-rule">Nothing is added to your project brief unless you add it.</p>
-            <ul className="xf-list" data-finder-results>{shown.map(card)}</ul>
+            <div data-finder-results>
+              {matches.length > 0 ? (
+                <>
+                  {group(shown.filter((r) => !needsSpace(r)), "confirmed", "Confirmed matches")}
+                  {group(shown.filter(needsSpace), "space", "Space confirmation required", "These suit your other answers. Whether they fit your space cannot be confirmed from the dimensions given: each card says what is still needed.")}
+                </>
+              ) : group(shown, "related", "Relevant alternatives")}
+            </div>
             {lead.length > config.initial && <button type="button" className="btn xf-more" aria-expanded={more} onClick={() => setMore((v) => !v)} data-finder-more>{more ? "Show fewer" : `Show ${lead.length - config.initial} more`}</button>}
           </>
         )}
         {matches.length > 0 && related.length > 0 && (
           <details className="xf-fold" data-finder-related>
-            <summary>{techCount(related.length)} related, not confirmed for your answers</summary>
+            <summary>Relevant alternatives: {techCount(related.length)} related, not confirmed for your answers</summary>
             <ul className="xf-list">{related.map(card)}</ul>
           </details>
         )}
         {res.excluded.length > 0 && (
           <details className="xf-fold" data-finder-excluded>
-            <summary>Why {res.excluded.length === 1 ? "one technology is" : `${res.excluded.length} technologies are`} not suggested</summary>
+            <summary>Not suggested: {res.excluded.length === 1 ? "one technology" : `${res.excluded.length} technologies`}, and why</summary>
             <ul className="xf-out">{res.excluded.map((x) => <li key={x.slug}><Link href={`/technologies/${x.slug}`}>{x.name}</Link>: {x.reason}</li>)}</ul>
           </details>
         )}
@@ -194,15 +236,18 @@ export function ExperienceFinder({ config, catalogue, labels, demos }: { config:
 
           {step === "space" && (
             <>
-              <div className="xf-opts" role="radiogroup" aria-label={s.title}>{SPACE_OPTIONS.map((o) => <button key={o.key} type="button" role="radio" aria-checked={a.space === o.key} className="xf-opt" data-finder-option={o.key} onClick={() => set({ ...a, space: a.space === o.key ? undefined : (o.key as SpaceSize), dims: o.key === "custom" ? a.dims : undefined })}>{o.label}</button>)}</div>
-              {config.spaceNote && <p className="muted xf-hint">{config.spaceNote}</p>}
+              <div className="xf-opts xf-opts-space" role="radiogroup" aria-label={s.title}>{SPACE_OPTIONS.map((o) => { const what = o.key === "small" || o.key === "medium" || o.key === "large" ? config.spaces[o.key] : o.key === "custom" ? "Enter width, depth or height" : "We will not filter by space"; return (
+                <button key={o.key} type="button" role="radio" aria-checked={a.space === o.key} className="xf-opt xf-opt-space" data-finder-option={o.key} onClick={() => set({ ...a, space: a.space === o.key ? undefined : (o.key as SpaceSize), dims: o.key === "custom" ? a.dims : undefined })}>
+                  <Plan kind={o.key} /><span className="xf-opt-t"><b>{o.label}</b><small data-finder-space-range={o.key}>{what}</small></span>
+                </button>); })}</div>
+              <p className="muted xf-hint" data-finder-space-note>{config.spaceNote} The floor plans are illustrative.</p>
               {a.space === "custom" && (
                 <div className="xf-dims" data-finder-dims>
                   {(["width", "depth", "height"] as const).map((d) => (
                     <div className="field" key={d}><label htmlFor={`xf-${d}`}>{d[0].toUpperCase() + d.slice(1)} (metres, optional)</label>
                       <input id={`xf-${d}`} className="input" type="number" inputMode="decimal" min="0.1" max="1000" step="0.1" value={dimText[d]} onChange={(e) => { const t = { ...dimText, [d]: e.target.value }; setDims(t); set({ ...a, dims: { width: num(t.width), depth: num(t.depth), height: num(t.height) } }); }} /></div>
                   ))}
-                  <p className="muted xf-hint">Used only to leave out technologies whose confirmed minimum space is larger. Where no minimum is confirmed, we say so.</p>
+                  <p className="muted xf-hint">Give what you know. Where a technology has a confirmed minimum installation space we compare it with your figures (the floor plan may be turned) and tell you exactly what still needs confirming. Nothing is assumed for a figure you leave empty.</p>
                 </div>
               )}
             </>

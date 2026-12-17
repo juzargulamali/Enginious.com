@@ -331,10 +331,22 @@ The earlier application also works on the new schema (it ignores the new columns
 Before applying: a database backup (Supabase dashboard > Database > Backups, or `pg_dump`), and at minimum an export of `public.enquiries`. Store it privately; it contains personal data.
 
 ### 16.7 Rollback
-Usually unnecessary: redeploying the earlier application is a complete rollback. To return the schema itself: `supabase/rollback/phase5_rollback.sql` (run by hand, one transaction). It copies every structured value into `public.enquiries_phase5_backup` (closed to the API), rewrites structured enquiries into the earlier readable form, removes the columns and restores the twelve-entry rule. Limits, stated in the file: unchecked selections longer than twelve keep twelve in the column (the full list stays in the backup table); the content-type list is restored only when no `build_stage` or `finder` record exists; `cms_ref_fields()` is restored by re-running the Phase 3 statement. The migration can be applied again afterwards.
+Usually unnecessary: redeploying the earlier application is a complete rollback, with no SQL. To return the schema itself: `supabase/rollback/phase5_rollback.sql` (run by hand, one transaction, after a backup).
+
+**What the rollback backup keeps.** `public.enquiries_phase5_backup` (closed to the API: row level security on, no grants) receives, for every enquiry written in the structured form: all technologies in the visitor's order, the selections that were not published, the checked / unchecked flag, the reference project (id, slug, title, state), the brief answers (jsonb), the sent-from path, the storage version and the original message.
+
+**What the enquiry rows look like after a rollback.**
+- *Checked selection:* the first twelve technologies in the column, the rest and the confirmed reference project in `source_path`, exactly as the earlier application wrote them. Nothing is truncated; the earlier application and inbox read all of it.
+- *Unchecked selection (sent while the catalogue could not be read):* the technologies column is **emptied** and no reference is written to `source_path`, because the earlier form can only mean "checked". The whole selection and the requested reference are appended to the message as plain text labelled "NOT checked". An unchecked selection can therefore not appear verified after a rollback.
+- *Not-published selections, a not-published reference, and the existence of brief answers* are appended to the message the same way.
+- The note is appended only if the message stays within 5,000 characters; otherwise a one-line pointer to the backup table is appended; if that does not fit either, the message is left alone. The script reports each count as a NOTICE.
+
+**What needs manual recovery.** The brief answers are readable only in the backup table (jsonb) while the schema is rolled back, and so is the structured form of everything above. After the migration has been applied again, `supabase/rollback/phase5_restore_from_backup.sql` (run by hand) puts every backed-up enquiry back exactly as it was, including the original message, and prints a count to verify. Enquiries received while the schema was rolled back are in the earlier form and are not touched. The backup table contains personal data: drop it once the restore is verified, or when it is no longer needed.
+
+The rollback restores the twelve-entry rule, keeps the wider list of content types while any `build_stage` or `finder` record exists, and does not restore `cms_ref_fields()` (run the statement from the Phase 3 migration again for the 19-row list). No hosted SQL has been run.
 
 ### 16.8 Local tests
-`bash scripts/test/phase5-migration.sh` (throwaway database: preflight, migration twice, limits, rollback, migration again); `npm run test:db` (permissions); `bash scripts/test/e2e.sh phase5-e2e` (the application on the new schema, on the earlier schema, during a simulated catalogue outage on both, and across the switch).
+`bash scripts/test/phase5-migration.sh` (throwaway database: preflight, migration twice, limits, rollback including checked, unchecked and over-long cases, migration again, restore from the backup byte-identical); `npm run test:db` (permissions); `bash scripts/test/e2e.sh phase5-e2e` (the application on the new schema, on the earlier schema, during a simulated catalogue outage on both, and across the switch).
 
 ### 16.9 Operating notes
 - **Experience Finder:** CMS > Experience > Experience Finder (one record) holds the answers and the switch; CMS > Experience > Finder preview and suitability shows readiness, lets you try answers against working copies or published content, and records suitability for many technologies at once (working copies only; publish the technologies to make it public).

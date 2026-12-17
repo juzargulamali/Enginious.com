@@ -78,17 +78,20 @@ export function FinderLab({ work, live, workTechs, liveTechs, labels, rows }: { 
         <p className={`adm-alert ${res.state === "matches" ? "adm-alert-ok" : "adm-alert-info"}`} role="status" style={{ marginTop: 14 }} data-preview-state={res.state}>{STATE[res.state]} {res.results.length} recommended, {res.excluded.length} left out by a rule, {techs.length - res.results.length - res.excluded.length} not suggested (nothing recorded for these answers).</p>
         {res.results.length > 0 && (
           <div className="adm-tablewrap"><table className="adm-table" data-preview-results>
-            <thead><tr><th scope="col">#</th><th scope="col">Technology</th><th scope="col">Shown as</th><th scope="col">Why (shown to visitors)</th><th scope="col">Not recorded</th></tr></thead>
+            <thead><tr><th scope="col">#</th><th scope="col">Technology</th><th scope="col">Shown as</th><th scope="col">Why (shown to visitors)</th><th scope="col">Space</th><th scope="col">Works well with</th><th scope="col">Not recorded</th></tr></thead>
             <tbody>{res.results.map((r, i) => (
               <tr key={r.slug} data-preview-result={r.slug} data-tier={r.tier}>
                 <td className="num">{i + 1}{i === cfg.initial - 1 && res.results.length > cfg.initial ? " (fold)" : ""}</td>
                 <td>{r.name}</td>
                 <td><span className="adm-badge" data-s={r.tier === "match" ? "published" : "draft"}>{r.tier === "match" ? "Confirmed match" : "Related"}</span></td>
                 <td><ul style={{ margin: 0, paddingLeft: 16 }}>{r.reasons.map((x, n) => <li key={n}>{x.text} <span className="adm-help">({x.kind})</span></li>)}</ul></td>
+                <td className="adm-help" data-preview-space={r.space?.state}>{r.space ? <><b>{r.space.state === "fit" ? "Meets the minimum" : r.space.state === "confirm" ? "Confirmation required" : "To check"}</b><br />{r.space.text}<br />{r.space.minimum}</> : "No rule applies"}</td>
+                <td className="adm-help" data-preview-pairs={r.pairsWith.join(",")}>{r.pairsWith.map((x) => techs.find((t) => t.slug === x)?.name ?? x).join(", ") || "None"}</td>
                 <td className="adm-help">{r.unknown.join("; ") || "None"}</td>
               </tr>))}</tbody>
           </table></div>
         )}
+        {res.conflicts.length > 0 && <div className="adm-alert adm-alert-warn" role="note" style={{ marginTop: 10 }} data-preview-conflicts><b>Conflicts inside the brief (shown to the visitor, nothing is removed):</b><ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{res.conflicts.map((x, i) => <li key={i}>{x.reason}</li>)}</ul></div>}
         {res.excluded.length > 0 && <details style={{ marginTop: 10 }} data-preview-excluded><summary>Left out by a rule ({res.excluded.length})</summary><ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>{res.excluded.map((x) => <li key={x.slug} data-preview-excluded-item={x.slug}><b>{x.name}</b>: {x.reason}</li>)}</ul></details>}
       </section>
 

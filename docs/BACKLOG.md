@@ -94,9 +94,11 @@
 - [x] CMS: Finder record, technology suitability fields, bulk suitability matrix, recommendation preview on working copies, Inside the Build stages and switch, focused Content health checks.
 - [x] Enquiry storage: structured columns, 40 technologies, outage handling, one reading for inbox and email, earlier-schema compatibility; migration, read-only preflight and rollback prepared and tested locally.
 - [x] Inbox: structured brief, visitor-provided against verified, print layout.
+- [x] Final correction pass (17 December 2026, same draft PR): shared eligibility for every positive mention (an excluded partner no longer appears under "Works well with"); space as three outcomes (fit, incompatible, incomplete) with "Space confirmation required"; conflicts inside the visitor's brief explained, never removed; floor-plan drawings and proposed ranges on the space choices; grouped results; compact brief summary on every step; rollback no longer lets an unchecked selection look verified, plus a tested restore script.
 - [ ] **Owner:** review the draft PR and the preview; approve or reject the merge.
 - [ ] **Owner:** after the merge and a backup, approve and apply the Phase 5 migration, run the preflight before and after (`docs/cms-setup.md` section 16).
-- [ ] **Team:** record suitability, write the stages and supply real workshop media (`docs/content-todo.md`, "Phase 5"), then switch the two pages on.
+- [ ] **Team:** record suitability (all three minimum dimensions where they exist), write the stages and supply real workshop media (`docs/content-todo.md`, "Phase 5"). **Owner approves the content before either page is switched on.**
+- [ ] **Owner / operations:** confirm or change the proposed space ranges (9 m² / 36 m²).
 - [ ] Not verified: hosted behaviour, real devices, Safari and Firefox, real media. Limitations: `docs/HANDOVER.md` current state.
 ### Phase 6: regional SEO, launch, and separately approved Arabic / RTL
 

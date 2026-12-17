@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # LOCAL test of the Phase 5 migration, its read-only preflight and its manual rollback, in a throwaway database (enginious_p5).
 # Proves: historical enquiries are not rewritten (identical fingerprint); the migration can be run twice; 40 technologies are accepted
-# and 41 refused; the rollback keeps every structured value in a backup table, returns rows to the earlier readable form and restores
-# the earlier rules; the migration can then be applied again. Never touches a hosted project.
+# and 41 refused; the rollback keeps every structured value in a backup table, returns rows to the earlier readable form WITHOUT letting
+# an unchecked selection look verified, and restores the earlier rules; the migration can then be applied again and the restore script
+# brings every structured enquiry back byte-identical. Never touches a hosted project.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 export PGHOST=${PGHOST:-/var/tmp/pgtest} PGPORT=${PGPORT:-54329} PGUSER=postgres
@@ -44,14 +45,22 @@ check "41 technologies are refused" "$(Q "$INS ('ENQ-NEWAAAAB', gen_random_uuid(
 check "a title without a confirmed reference is refused" "$(Q "$INS ('ENQ-NEWAAAAC', gen_random_uuid(), 'uae', 'N', 'n@example.test', 'Hello there friend', 2, '{}', '{}', false, null, 'expo', 'Expo', 'unchecked', null, '/contact')" | grep -c "violates check constraint")" "1"
 check "a brief that is not an object is refused" "$(Q "$INS ('ENQ-NEWAAAAD', gen_random_uuid(), 'uae', 'N', 'n@example.test', 'Hello there friend', 2, '{}', '{}', true, null, null, null, null, '[1]', '/contact')" | grep -c "violates check constraint")" "1"
 Q "$INS ('ENQ-NEWAAAAE', gen_random_uuid(), 'uae', 'Fixture Unchecked', 'u@example.test', 'Stored during an outage.', 2, '$(slugs 14)', '{}', false, null, 'expo', null, 'unchecked', null, '/contact')" >/dev/null
+Q "$INS ('ENQ-NEWAAAAF', gen_random_uuid(), 'uae', 'Fixture Long', 'l@example.test', repeat('x', 4850), 2, '$(slugs 30)', '{}', false, null, null, null, null, null, '/contact')" >/dev/null
+FP_NEW="select md5(string_agg(reference || array_to_string(technologies, ',') || array_to_string(technologies_unmatched, ',') || coalesce(catalogue_checked::text, '') || coalesce(reference_project_id::text, '') || coalesce(reference_project_slug, '') || coalesce(reference_project_title, '') || coalesce(reference_project_state, '') || coalesce(brief::text, '') || coalesce(source_path, '') || message, '|' order by reference)) from public.enquiries where storage_version = 2"
+NEW_BEFORE=$(Q "$FP_NEW")
 check "the new content types are accepted" "$(Q "insert into public.content_items (type, slug, title, draft) values ('build_stage', 'fx-stage', 'Stage', '{}'), ('finder', 'experience-finder', 'Finder', '{}') returning 1" | grep -c 1)" "2"
 
 # ---- rollback
 RB=$($P -f supabase/rollback/phase5_rollback.sql 2>&1); check "the rollback runs" "$?" "0"
-check "the rollback reports the unchecked long selection" "$(echo "$RB" | grep -c "1 enquiries with an unchecked selection")" "1"
+check "the rollback reports the unchecked selection" "$(echo "$RB" | grep -c "2 enquiries with an UNCHECKED selection")" "1"
+check "UNCHECKED after rollback: nothing is left in the technologies column or in source_path that the earlier form would show as verified" "$(Q "select cardinality(technologies) || ' ' || source_path from public.enquiries where reference='ENQ-NEWAAAAE'")" "0 /contact"
+check "UNCHECKED after rollback: the whole selection of 14 and the reference are readable in the message, labelled as not checked" "$(Q "select count(*) from public.enquiries where reference='ENQ-NEWAAAAE' and message like 'Stored during an outage.%NOT verified%Selected technologies, NOT checked against the catalogue when sent: $(seq -f 't%g' 1 14 | paste -sd'|' | sed 's/|/, /g')%Reference project requested, NOT checked when sent: expo%'")" "1"
+check "UNCHECKED after rollback: the backup holds all 14 in order, the unchecked flag, the reference and the original message" "$(Q "select array_to_string(b.technologies, ',') || ' ' || b.catalogue_checked || ' ' || b.reference_project_slug || ' ' || b.reference_project_state || ' ' || b.message from public.enquiries_phase5_backup b join public.enquiries e on e.id=b.id where e.reference='ENQ-NEWAAAAE'")" "$(seq -f 't%g' 1 14 | paste -sd,) false expo unchecked Stored during an outage."
+check "CHECKED after rollback: the unmatched selection and the existence of brief answers are noted in the message" "$(Q "select count(*) from public.enquiries where reference='ENQ-NEWAAAAA' and message like 'A structured enquiry.%Selected but not published when sent (not confirmed): gone%Project brief answers were supplied%'")" "1"
+check "a message with no room for the note gets the one-line pointer and stays within the limit" "$(Q "select (char_length(message) <= 5000) || ' ' || (message like '%details the earlier form cannot hold are kept in the table enquiries_phase5_backup%') || ' ' || cardinality(technologies) from public.enquiries where reference='ENQ-NEWAAAAF'")" "true true 0"
 check "the rollback reports that the content type list was kept" "$(echo "$RB" | grep -c "build_stage / finder record")" "1"
 check "Phase 5 columns are gone" "$(Q "select count(*) from information_schema.columns where table_schema='public' and table_name='enquiries' and column_name in ('storage_version','brief','catalogue_checked')")" "0"
-check "every structured value is kept in the backup table" "$(Q "select count(*) || ':' || max(cardinality(technologies)) || ':' || count(brief) from public.enquiries_phase5_backup")" "2:40:1"
+check "every structured value is kept in the backup table" "$(Q "select count(*) || ':' || max(cardinality(technologies)) || ':' || count(brief) || ':' || count(message) from public.enquiries_phase5_backup")" "3:40:1:3"
 check "the backup table is closed to the API roles" "$(Q "select count(*) from information_schema.role_table_grants where table_name='enquiries_phase5_backup' and grantee in ('anon','authenticated')")" "0"
 check "the structured enquiry is back in the earlier readable form" "$(Q "select cardinality(technologies) || ' ' || source_path from public.enquiries where reference='ENQ-NEWAAAAA'")" "12 /contact?project=expo&id=11111111-2222-4333-8444-555555555555&title=Expo+2020+%26+more&also=$(seq -f 't%g' 13 40 | paste -sd, | sed 's/,/%2C/g')"
 check "historical enquiries are still untouched" "$(Q "$FP_OLD")" "$BEFORE"
@@ -60,6 +69,12 @@ check "a second rollback refuses and changes nothing" "$($P -f supabase/rollback
 Q "delete from public.content_items where type in ('build_stage','finder')" >/dev/null
 # ---- and forward again
 $P -f "$M" >/dev/null 2>&1; check "the migration applies again after a rollback" "$?" "0"
-check "…and the backup is still there" "$(Q "select count(*) from public.enquiries_phase5_backup")" "2"
+check "…and the backup is still there" "$(Q "select count(*) from public.enquiries_phase5_backup")" "3"
+check "re-applied, before the restore: rolled-back enquiries read as the earlier form, and the unchecked one shows no technology" "$(Q "select string_agg(storage_version || ':' || cardinality(technologies), ',' order by reference) from public.enquiries where reference like 'ENQ-NEW%'")" "1:12,1:0,1:0"
+RS=$($P -At -f supabase/rollback/phase5_restore_from_backup.sql 2>&1); check "the restore from the backup runs" "$?" "0"
+check "the restore reports every backed-up enquiry restored" "$(echo "$RS" | grep -c "^3|3$")" "1"
+check "after the restore every structured enquiry is byte-identical to before the rollback (selection, flags, reference, brief, path, message)" "$(Q "$FP_NEW")" "$NEW_BEFORE"
+check "historical enquiries are still untouched after the restore" "$(Q "$FP_OLD")" "$BEFORE"
+$P -f supabase/rollback/phase5_restore_from_backup.sql >/dev/null 2>&1; check "the restore can be run a second time" "$?" "0"
 psql -X -q -d postgres -c "drop database if exists $D with (force)" >/dev/null 2>&1
 echo "failed = $fails"; [ "$fails" = "0" ]

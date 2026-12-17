@@ -7,7 +7,12 @@
 //    RELATED when it follows from existing catalogue data through a mapping set on the Finder option (category, tag, "Suitable for").
 //  - Missing information is UNKNOWN. Unknown never counts for a technology and is never shown as a match.
 //  - A technology is LEFT OUT only by an explicit rule: marked "never recommend", recorded space sizes that exclude the chosen size,
-//    a confirmed minimum space larger than the dimensions given, or a recorded "do not recommend together" with something selected.
+//    a confirmed minimum space that the dimensions given cannot meet in any orientation, or a recorded "do not recommend together"
+//    with something selected. These HARD RULES are decided once per technology, before and apart from scoring, and every positive
+//    mention (result, "works well with", curated combination) reads that one decision.
+//  - Space has THREE outcomes (assessSpace): fit, incompatible, incomplete. Only a complete fit is a reason; a missing dimension is
+//    never inferred, earns nothing and excludes nothing.
+//  - The visitor's brief is never changed here: a chosen technology that breaks a hard rule is reported in `conflicts`.
 //  - No number is ever produced here: scores order the list and are not shown as a percentage or a rating.
 
 export type FinderQuestion = "event" | "objectives" | "preferences";
@@ -25,8 +30,10 @@ export interface FinderConfig {
   enabled: boolean;
   intro?: string;
   events: FinderOption[]; objectives: FinderOption[]; preferences: FinderOption[];
-  /** Owner's own description of small / medium / large. Shown under the space question when set; nothing is assumed when empty. */
-  spaceNote?: string;
+  /** What the three sizes mean, shown on each choice. Editorial descriptions (CMS-editable), NOT engineering limits: the rules never read them. */
+  spaces: Record<(typeof FIT_SPACES)[number], string>;
+  /** Shown under the space question. */
+  spaceNote: string;
   /** How many results are shown before "Show more". */
   initial: number;
   noMatch?: string;
@@ -36,6 +43,9 @@ export const SPACE_OPTIONS: { key: SpaceSize; label: string }[] = [
   { key: "small", label: "Small" }, { key: "medium", label: "Medium" }, { key: "large", label: "Large" }, { key: "custom", label: "Custom dimensions" }, { key: "unsure", label: "Not sure" },
 ];
 export const FIT_SPACES = ["small", "medium", "large"] as const;
+/** Proposed editorial defaults (owner, December 2026), pending operational confirmation. Editable on the Finder record. Never used by a rule. */
+export const SPACE_DEFAULTS: Record<(typeof FIT_SPACES)[number], string> = { small: "Up to 9 m²", medium: "Above 9 m² to 36 m²", large: "Above 36 m²" };
+export const SPACE_NOTE_DEFAULT = "The area is the space available for the installation itself, not the whole venue. A rough idea is enough.";
 /** The Finder is offered publicly only when at least this many published technologies carry suitability information. */
 export const FINDER_MIN_TECH = 5;
 
@@ -88,7 +98,8 @@ export function resolveFinder(data: D | null | undefined): FinderConfig {
   const d = data ?? {};
   const n = typeof d.initial_results === "number" && d.initial_results >= 3 && d.initial_results <= 12 ? Math.round(d.initial_results) : FINDER_DEFAULTS.initial;
   return {
-    enabled: d.enabled === true, intro: text(d.intro), spaceNote: text(d.space_note), noMatch: text(d.no_match_text), initial: n,
+    enabled: d.enabled === true, intro: text(d.intro), spaceNote: text(d.space_note) ?? SPACE_NOTE_DEFAULT,
+    spaces: { small: text(d.space_small) ?? SPACE_DEFAULTS.small, medium: text(d.space_medium) ?? SPACE_DEFAULTS.medium, large: text(d.space_large) ?? SPACE_DEFAULTS.large }, noMatch: text(d.no_match_text), initial: n,
     events: options(d.events, FINDER_DEFAULTS.events), objectives: options(d.objectives, FINDER_DEFAULTS.objectives), preferences: options(d.preferences, FINDER_DEFAULTS.preferences),
   };
 }
@@ -146,13 +157,24 @@ export function cleanAnswers(raw: unknown, config: FinderConfig): FinderAnswers 
 
 // ----------------------------------------------------------------------------------------------------------- recommendation
 export interface Reason { kind: "confirmed" | "related"; text: string }
+/** What can be said about the space for one technology. `fit` is the only state that counts as a reason. */
+export interface SpaceNote {
+  /** fit: every recorded minimum dimension is met by the dimensions given. confirm: nothing rules it out, but something is still missing. info: a size was chosen, not dimensions; the minimum is shown for the visitor to check. */
+  state: "fit" | "confirm" | "info";
+  /** Customer-facing sentence(s). */
+  text: string;
+  /** "Minimum installation space: 6 × 4 m, with 3 m clearance." */
+  minimum: string;
+}
 export interface Recommendation {
   slug: string; name: string;
   tier: "match" | "related";
   reasons: Reason[];
   /** What is not recorded for this technology, for the answers given. Shown as "not recorded", never as a match. */
   unknown: string[];
-  /** Curated combinations with other technologies in the catalogue passed in (slugs). */
+  /** Present when the technology has a confirmed minimum space and the visitor said something about space. */
+  space?: SpaceNote;
+  /** Curated combinations with other technologies that pass every hard rule for these answers and this brief (slugs). */
   pairsWith: string[];
   /** Ordering only. Never shown. */
   score: number;
@@ -163,6 +185,8 @@ export interface FinderResult {
   state: "unanswered" | "matches" | "related" | "none";
   results: Recommendation[];
   excluded: Excluded[];
+  /** Technologies ALREADY IN THE VISITOR'S BRIEF that break a hard rule (with each other, or with the space given). Explained, never removed. */
+  conflicts: Excluded[];
   /** How many criteria the answers contain (neutral answers and "not sure" add none). */
   criteria: number;
 }
@@ -173,22 +197,89 @@ export interface RecommendOptions {
   labels?: { categories?: Record<string, string>; tags?: Record<string, string>; projectTypes?: Record<string, string> };
 }
 const SIZE_WORD: Record<string, string> = { small: "small", medium: "medium", large: "large" };
-const m2 = (n: number) => `${n} m`;
-const minText = (m: MinSpace) => [m.width !== undefined ? `width ${m2(m.width)}` : "", m.depth !== undefined ? `depth ${m2(m.depth)}` : "", m.height !== undefined ? `height ${m2(m.height)}` : ""].filter(Boolean).join(", ");
-/** Whether given dimensions meet a confirmed minimum. A footprint may be turned: the longer side is compared with the longer side. Only dimensions present on both sides are compared. */
-export function fitsMinimum(given: MinSpace, min: MinSpace): boolean {
-  if (given.height !== undefined && min.height !== undefined && given.height < min.height) return false;
-  const g = [given.width, given.depth], n = [min.width, min.depth];
-  if (g[0] !== undefined && g[1] !== undefined && n[0] !== undefined && n[1] !== undefined) return Math.max(g[0], g[1]) >= Math.max(n[0], n[1]) && Math.min(g[0], g[1]) >= Math.min(n[0], n[1]);
-  if (g[0] !== undefined && n[0] !== undefined && g[0] < n[0]) return false;
-  if (g[1] !== undefined && n[1] !== undefined && g[1] < n[1]) return false;
-  return true;
+const num = (n: number) => String(Math.round(n * 100) / 100);
+/** "Minimum installation space: 6 × 4 m, with 3 m clearance." Only what is recorded is stated. */
+export function minimumText(m: MinSpace): string {
+  const floor = m.width !== undefined && m.depth !== undefined ? `${num(m.width)} × ${num(m.depth)} m` : m.width !== undefined ? `${num(m.width)} m wide` : m.depth !== undefined ? `${num(m.depth)} m deep` : "";
+  const h = m.height !== undefined ? `${num(m.height)} m clearance` : "";
+  return `Minimum installation space: ${floor && h ? `${floor}, with ${h}` : floor || h}.`;
 }
-const comparable = (given: MinSpace, min: MinSpace) => (["width", "depth", "height"] as const).some((k) => given[k] !== undefined && min[k] !== undefined);
 
+// ------------------------------------------------------------------------------------------------------- space: three outcomes
+// A confirmed minimum and the visitor's dimensions give exactly one of:
+//   fit           every dimension the record requires is met by a dimension the visitor gave, AND the record holds all three;
+//   incompatible  a dimension the visitor gave makes it impossible in every permitted orientation;
+//   incomplete    nothing rules it out, but a dimension is missing (from the visitor, from the record, or both).
+// Nothing is inferred: a missing dimension is never assumed to be large enough or too small. The footprint may be turned
+// (width and depth swap); height never swaps with anything.
+export type SpacePart = "floor" | "height";
+export interface SpaceAssessment {
+  state: "fit" | "incompatible" | "incomplete";
+  /** Parts the visitor's input fully satisfies. */
+  ok: SpacePart[];
+  /** Parts the record requires and the visitor has not (fully) given. "floor-other": one floor dimension was given and could work; the other is needed. */
+  needVisitor: (SpacePart | "floor-other")[];
+  /** Parts the technology's record does not state. */
+  needRecord: SpacePart[];
+  /** Which part failed, when incompatible. */
+  failed?: SpacePart;
+}
+export function assessSpace(given: MinSpace, min: MinSpace): SpaceAssessment {
+  const ok: SpacePart[] = [], needVisitor: SpaceAssessment["needVisitor"] = [], needRecord: SpacePart[] = [];
+  // Height: independent of the footprint.
+  if (min.height === undefined) needRecord.push("height");
+  else if (given.height === undefined) needVisitor.push("height");
+  else if (given.height < min.height) return { state: "incompatible", ok: [], needVisitor: [], needRecord: [], failed: "height" };
+  else ok.push("height");
+  // Footprint, in either orientation.
+  const g = [given.width, given.depth].filter((x): x is number => x !== undefined), n = [min.width, min.depth].filter((x): x is number => x !== undefined);
+  if (n.length === 2) {
+    const long = Math.max(n[0], n[1]), short = Math.min(n[0], n[1]);
+    if (g.length === 2) {
+      if (Math.max(g[0], g[1]) >= long && Math.min(g[0], g[1]) >= short) ok.push("floor");
+      else return { state: "incompatible", ok: [], needVisitor: [], needRecord: [], failed: "floor" };
+    } else if (g.length === 1) {
+      // One side: impossible only if it is shorter than the SHORTER required side (then no orientation works).
+      if (g[0] < short) return { state: "incompatible", ok: [], needVisitor: [], needRecord: [], failed: "floor" };
+      needVisitor.push("floor-other");
+    } else needVisitor.push("floor");
+  } else if (n.length === 1) {
+    // The record states one floor dimension only: it can be ruled out only when BOTH given sides are shorter than it.
+    if (g.length === 2 && Math.max(g[0], g[1]) < n[0]) return { state: "incompatible", ok: [], needVisitor: [], needRecord: [], failed: "floor" };
+    needRecord.push("floor");
+    if (g.length < 2) needVisitor.push(g.length ? "floor-other" : "floor");
+  } else needRecord.push("floor");
+  return { state: !needVisitor.length && !needRecord.length ? "fit" : "incomplete", ok, needVisitor, needRecord };
+}
+/** Whether given dimensions are NOT ruled out by a confirmed minimum (kept for callers that only need the hard rule). */
+export const fitsMinimum = (given: MinSpace, min: MinSpace): boolean => assessSpace(given, min).state !== "incompatible";
+
+/** The customer-facing note for an assessment that is not incompatible. Never a guarantee. */
+export function spaceNote(a: SpaceAssessment, min: MinSpace): SpaceNote {
+  const minimum = minimumText(min);
+  if (a.state === "fit") return { state: "fit", minimum, text: "The dimensions you gave meet the recorded minimum installation space. Our team confirms the final fit with you." };
+  const parts: string[] = [];
+  if (a.ok.includes("height")) parts.push("Your ceiling height is suitable.");
+  if (a.ok.includes("floor")) parts.push("Your floor dimensions are suitable.");
+  if (a.needVisitor.includes("floor-other")) parts.push("The floor dimension you gave could work.");
+  const need = [a.needVisitor.includes("floor") ? "the available floor dimensions" : a.needVisitor.includes("floor-other") ? "the other floor dimension" : "", a.needVisitor.includes("height") ? "the ceiling height" : ""].filter(Boolean);
+  if (need.length) parts.push(`We still need ${need.join(" and ")}.`);
+  if (a.needRecord.length) parts.push(`A minimum ${a.needRecord.map((x) => (x === "floor" ? "floor size" : "ceiling height")).join(" and ")} is not confirmed for this technology yet: ask us and we will confirm.`);
+  return { state: "confirm", minimum, text: parts.join(" ") };
+}
+
+/**
+ * Recommendations for a set of answers.
+ *
+ * HARD RULES ARE DECIDED FIRST, FOR EVERY TECHNOLOGY, INDEPENDENTLY OF SCORING (`hard` below). Everything positive (a result, a
+ * "works well with" partner, a curated-combination reason) reads that one decision, so a technology that is left out can never
+ * come back as a suggestion somewhere else.
+ */
 export function recommend(config: FinderConfig, catalogue: readonly FinderTech[], answers: FinderAnswers, opts: RecommendOptions = {}): FinderResult {
   const selected = new Set(opts.selected ?? []);
-  const nameOf = (slug: string) => catalogue.find((t) => t.slug === slug)?.name ?? slug;
+  const bySlug = new Map<string, FinderTech>();
+  for (const t of catalogue) if (!bySlug.has(t.slug)) bySlug.set(t.slug, t); // one entry per technology, whatever the caller passed
+  const nameOf = (slug: string) => bySlug.get(slug)?.name ?? slug;
   const opt = (q: FinderQuestion, key: string | undefined) => (key ? visibleOptions(config, q).find((x) => x.key === key && !x.neutral) : undefined);
   const event = opt("event", answers.event);
   const objectives = answers.objectives.map((k) => opt("objectives", k)).filter((x): x is FinderOption => !!x);
@@ -197,19 +288,42 @@ export function recommend(config: FinderConfig, catalogue: readonly FinderTech[]
   const dims = answers.space === "custom" && answers.dims && (answers.dims.width || answers.dims.depth || answers.dims.height) ? answers.dims : undefined;
   const criteria = (event ? 1 : 0) + objectives.length + preferences.length + (size || dims ? 1 : 0);
   const L = opts.labels ?? {};
-  const seen = new Set<string>();
-  const results: Recommendation[] = [], excluded: Excluded[] = [];
 
-  catalogue.forEach((t, index) => {
-    if (seen.has(t.slug)) return; // one entry per technology, whatever the caller passed
-    seen.add(t.slug);
-    const f = t.fit;
-    if (f.hidden) return; // an editorial choice, not something to explain to a visitor
-    // Explicit rules first.
-    const clash = [...selected].filter((s) => s !== t.slug && (f.avoid.includes(s) || catalogue.find((x) => x.slug === s)?.fit.avoid.includes(t.slug)));
-    if (clash.length) { excluded.push({ slug: t.slug, name: t.name, reason: `Not recommended together with ${clash.map(nameOf).join(", ")}, which ${clash.length === 1 ? "is" : "are"} in your brief.` }); return; }
-    if (size && f.spaces.length && !f.spaces.includes(size)) { excluded.push({ slug: t.slug, name: t.name, reason: `Recorded as suitable for ${f.spaces.join(" and ")} spaces, not ${SIZE_WORD[size]}.` }); return; }
-    if (dims && f.min && comparable(dims, f.min) && !fitsMinimum(dims, f.min)) { excluded.push({ slug: t.slug, name: t.name, reason: `Needs more space than the dimensions given (confirmed minimum: ${minText(f.min)}).` }); return; }
+  /** Recorded "do not recommend together", read from both records. */
+  const avoids = (a: FinderTech, slug: string) => a.slug !== slug && (a.fit.avoid.includes(slug) || !!bySlug.get(slug)?.fit.avoid.includes(a.slug));
+  const assessed = new Map<string, SpaceAssessment | undefined>();
+  const spaceOf = (t: FinderTech) => { if (!assessed.has(t.slug)) assessed.set(t.slug, dims && t.fit.min ? assessSpace(dims, t.fit.min) : undefined); return assessed.get(t.slug); };
+  /** The one hard decision per technology: "hidden" (silent, editorial), a reason it is left out, or null (eligible). */
+  type Hard = { kind: "hidden" } | { kind: "clash"; with: string[] } | { kind: "size" | "space"; reason: string } | null;
+  const decided = new Map<string, Hard>();
+  const hard = (t: FinderTech): Hard => {
+    if (decided.has(t.slug)) return decided.get(t.slug)!;
+    let h: Hard = null;
+    const clash = [...selected].filter((s) => avoids(t, s));
+    const sp = spaceOf(t);
+    if (t.fit.hidden) h = { kind: "hidden" };
+    else if (clash.length) h = { kind: "clash", with: clash };
+    else if (size && t.fit.spaces.length && !t.fit.spaces.includes(size)) h = { kind: "size", reason: `Recorded as suitable for ${t.fit.spaces.join(" and ")} spaces, not ${SIZE_WORD[size]}.` };
+    else if (sp?.state === "incompatible") h = { kind: "space", reason: `${sp.failed === "height" ? "The ceiling height you gave is below the recorded minimum" : "The floor dimensions you gave are below the recorded minimum, whichever way it is turned"}. ${minimumText(t.fit.min!)}` };
+    decided.set(t.slug, h);
+    return h;
+  };
+  const eligible = (slug: string) => { const t = bySlug.get(slug); return !!t && hard(t) === null; };
+
+  const results: Recommendation[] = [], excluded: Excluded[] = [], conflicts: Excluded[] = [];
+  const pairSeen = new Set<string>();
+  let index = -1;
+  for (const t of bySlug.values()) {
+    index++;
+    const f = t.fit, h = hard(t);
+    if (h?.kind === "hidden") continue; // an editorial choice, not something to explain to a visitor
+    if (h) {
+      if (!selected.has(t.slug)) { excluded.push({ slug: t.slug, name: t.name, reason: h.kind === "clash" ? `Not recommended together with ${h.with.map(nameOf).join(", ")}, which ${h.with.length === 1 ? "is" : "are"} in your brief.` : h.reason }); continue; }
+      // The visitor chose it: say what conflicts, change nothing.
+      if (h.kind === "clash") for (const s of h.with) { const k = [t.slug, s].sort().join("|"); if (!pairSeen.has(k)) { pairSeen.add(k); conflicts.push({ slug: t.slug, name: t.name, reason: `${t.name} and ${nameOf(s)} are both in your brief and are recorded as not recommended together. Nothing has been removed: tell us about the project and we will advise.` }); } }
+      else conflicts.push({ slug: t.slug, name: t.name, reason: `${t.name} is in your brief. ${h.reason} Nothing has been removed: tell us about the project and we will advise.` });
+      continue;
+    }
 
     const reasons: Reason[] = [], unknown: string[] = [];
     const judge = (o2: FinderOption, confirmed: boolean, related: string | undefined, recorded: boolean, what: string) => {
@@ -229,27 +343,43 @@ export function recommend(config: FinderConfig, catalogue: readonly FinderTech[]
       const cat = (pr.categories ?? []).includes(t.category) ? t.category : undefined, tag = (pr.tags ?? []).find((g) => t.tags.includes(g));
       judge(pr, f.preferences.includes(pr.key), cat ? `In the category: ${L.categories?.[cat] ?? cat}` : tag ? `Tagged: ${L.tags?.[tag] ?? tag}` : undefined, f.preferences.length > 0, "Experience preferences are not recorded");
     }
-    if (size) { if (f.spaces.includes(size)) reasons.push({ kind: "confirmed", text: `Recorded as suitable for a ${SIZE_WORD[size]} space` }); else unknown.push("Space suitability is not recorded"); }
-    if (dims) { if (f.min && comparable(dims, f.min)) reasons.push({ kind: "confirmed", text: `Fits the dimensions you gave (confirmed minimum: ${minText(f.min)})` }); else unknown.push("A minimum space is not confirmed"); }
+    let space: SpaceNote | undefined;
+    if (size) {
+      if (f.spaces.includes(size)) reasons.push({ kind: "confirmed", text: `Recorded as suitable for a ${SIZE_WORD[size]} space` }); else unknown.push("Space suitability is not recorded");
+      // A size is an approximate area: it never confirms or overrides a confirmed physical minimum. Show the minimum to check against.
+      if (f.min) space = { state: "info", minimum: minimumText(f.min), text: "Please check this against your space; our team confirms the final fit." };
+    }
+    if (dims) {
+      const sp = spaceOf(t);
+      if (!sp) unknown.push("A minimum installation space is not confirmed for this technology");
+      else {
+        space = spaceNote(sp, f.min!);
+        // Only a complete, satisfied comparison is a reason. Partial information earns nothing.
+        if (sp.state === "fit") reasons.push({ kind: "confirmed", text: "Your dimensions meet the recorded minimum installation space" });
+      }
+    }
     // Location adds a reason only where availability is confirmed on the record. It never removes a technology and is not a criterion on its own.
     const market = MARKET_OPTIONS.find((x) => x.key === answers.market);
     if (market && reasons.length && (t.markets ?? []).includes(market.key)) reasons.push({ kind: "confirmed", text: `Availability confirmed for: ${market.label}` });
-    const partners = [...selected].filter((s) => s !== t.slug && (f.pairs.includes(s) || catalogue.find((x) => x.slug === s)?.fit.pairs.includes(t.slug)));
+    const curated = (slug: string) => slug !== t.slug && (f.pairs.includes(slug) || !!bySlug.get(slug)?.fit.pairs.includes(t.slug));
     // A curated combination supports a result that already answers something; on its own it is not a reason to recommend.
-    if (reasons.length) for (const p of partners) reasons.push({ kind: "confirmed", text: `A curated combination with ${nameOf(p)}, which is in your brief` });
+    // The partner must itself pass every hard rule: a brief item that conflicts with the answers is not a reason for anything.
+    if (reasons.length) for (const p of selected) if (curated(p) && eligible(p)) reasons.push({ kind: "confirmed", text: `A curated combination with ${nameOf(p)}, which is in your brief` });
 
+    if (!reasons.length) continue;
     const confirmed = reasons.filter((r) => r.kind === "confirmed").length, related = reasons.length - confirmed;
-    if (!reasons.length) return;
     results.push({
-      slug: t.slug, name: t.name, tier: confirmed ? "match" : "related", reasons, unknown: [...new Set(unknown)],
-      pairsWith: [...new Set([...f.pairs, ...catalogue.filter((x) => x.fit.pairs.includes(t.slug)).map((x) => x.slug)])].filter((s) => s !== t.slug && catalogue.some((x) => x.slug === s && !x.fit.hidden) && !f.avoid.includes(s) && !catalogue.find((x) => x.slug === s)?.fit.avoid.includes(t.slug)),
+      slug: t.slug, name: t.name, tier: confirmed ? "match" : "related", reasons, unknown: [...new Set(unknown)], ...(space ? { space } : {}),
+      // A partner needs no score of its own, but must be eligible (published in this catalogue, not hidden, not left out by the
+      // answers, compatible with the whole brief) and compatible with this technology, read from both records.
+      pairsWith: [...bySlug.keys()].filter((s) => curated(s) && eligible(s) && !avoids(t, s)),
       score: confirmed * 3 + related - index / 100000, // catalogue order breaks ties, so the order never changes between visits
     });
-  });
+  }
 
   results.sort((a, b) => b.score - a.score);
   const state: FinderResult["state"] = criteria === 0 && !results.length ? "unanswered" : results.some((r) => r.tier === "match") ? "matches" : results.length ? "related" : "none";
-  return { state, results, excluded, criteria };
+  return { state, results, excluded, conflicts, criteria };
 }
 
 // -------------------------------------------------------------------------------------------------------------- readiness

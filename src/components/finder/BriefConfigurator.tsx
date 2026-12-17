@@ -209,6 +209,24 @@ export function BriefConfigurator({ config, finderLive }: { config: FinderConfig
         <p className="xf-count" role="status" data-brief-progress>Step {idx + 1} of {STEPS.length}: {STEPS[idx].title}</p>
       </div>
 
+      {step !== "review" && (
+        <details className="pb-summary" data-brief-summary>
+          <summary aria-label={`Brief so far: ${sc.selected.length === 0 ? "no technologies" : techCount(sc.selected.length)}${ref ? `, reference project ${ref.title}` : ""}, going to ${OFFICE[region]}, ${projectRows.length} project ${projectRows.length === 1 ? "answer" : "answers"}. Show or hide the details.`}>
+            <span data-brief-summary-count><b>{sc.selected.length}</b> {sc.selected.length === 1 ? "technology" : "technologies"}</span>
+            {ref && <span data-brief-summary-ref>Ref: {ref.title}</span>}
+            <span data-brief-summary-office>To: {OFFICE[region].split(":")[0]}</span>
+            <span data-brief-summary-answers>{projectRows.length} {projectRows.length === 1 ? "answer" : "answers"}</span>
+          </summary>
+          <div className="pb-summary-b">
+            <p><b>Technologies ({sc.selected.length})</b> {step !== "selection" && <button type="button" className="xf-link" onClick={() => go("selection")}>Edit</button>}</p>
+            {sc.selected.length > 0 ? <p className="pb-summary-list" data-brief-summary-list>{sc.selected.map(name).join(" · ")}</p> : <p className="muted">None chosen. Technologies are optional.</p>}
+            {ref && <p><b>Reference project</b> {ref.title}</p>}
+            <p><b>Goes to</b> {OFFICE[region]} {step !== "contact" && <button type="button" className="xf-link" onClick={() => go("contact")}>Change</button>}</p>
+            {projectRows.length > 0 && <><p><b>Project answers so far</b> {step !== "project" && <button type="button" className="xf-link" onClick={() => go("project")}>Edit</button>}</p><dl className="pb-summary-dl">{projectRows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></>}
+          </div>
+        </details>
+      )}
+
       <div className="xf-panel pb-panel">
         <h2 ref={top} tabIndex={-1} className="pb-h"><span className="xf-qn" aria-hidden="true">{String(idx + 1).padStart(2, "0")}</span>{STEPS[idx].title}</h2>
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EMPTY_ANSWERS, FINDER_DEFAULTS, cleanAnswers, finderReadiness, fitsMinimum, hasFitData, recommend, resolveFinder, techFit, type FinderTech, type TechFit } from "./finder.ts";
+import { EMPTY_ANSWERS, FINDER_DEFAULTS, cleanAnswers, finderReadiness, assessSpace, fitsMinimum, hasFitData, minimumText, recommend, resolveFinder, techFit, type FinderTech, type TechFit } from "./finder.ts";
 
 const config = { ...resolveFinder({ enabled: true }) };
 const fit = (o: Partial<TechFit> = {}): TechFit => ({ events: [], objectives: [], preferences: [], spaces: [], pairs: [], avoid: [], ...o });
@@ -60,12 +60,15 @@ test("custom dimensions exclude only against a CONFIRMED minimum; an unconfirmed
   const cat = [{ ...tech("c"), fit: confirmed }, { ...tech("u"), fit: unconfirmed }];
   const tooSmall = recommend(config, cat, A({ event: ev, space: "custom", dims: { width: 3, depth: 3 } }));
   assert.deepEqual(tooSmall.excluded.map((x) => x.slug), ["c"]);
-  assert.match(tooSmall.excluded[0].reason, /confirmed minimum: width 6 m, depth 4 m, height 3 m/);
+  assert.match(tooSmall.excluded[0].reason, /floor dimensions you gave are below the recorded minimum.*Minimum installation space: 6 × 4 m, with 3 m clearance\./);
   assert.deepEqual(tooSmall.results.map((x) => x.slug), ["u"]);
-  assert.ok(tooSmall.results[0].unknown.includes("A minimum space is not confirmed"));
+  assert.ok(tooSmall.results[0].unknown.includes("A minimum installation space is not confirmed for this technology"));
+  assert.equal(tooSmall.results[0].space, undefined, "no minimum on the record: nothing is said about space, nothing is confirmed");
   const turned = recommend(config, cat, A({ event: ev, space: "custom", dims: { width: 4, depth: 6 } }));
   assert.deepEqual(turned.excluded, [], "a footprint may be turned");
-  assert.ok(turned.results.find((x) => x.slug === "c")!.reasons.some((x) => /Fits the dimensions you gave/.test(x.text)));
+  const c = turned.results.find((x) => x.slug === "c")!;
+  assert.ok(!c.reasons.some((x) => /dimensions/i.test(x.text)), "the height was not given: the floor alone is not a confirmed fit");
+  assert.equal(c.space!.state, "confirm");
   assert.equal(fitsMinimum({ height: 2 }, { height: 3 }), false);
   assert.equal(fitsMinimum({ width: 2 }, { height: 3 }), true, "nothing comparable is never a failure");
 });
@@ -122,4 +125,127 @@ test("readiness: not offered until published, switched on and at least five tech
   const thin = resolveFinder({ enabled: true, events: [{ label: "Only" }, { label: "Not sure", neutral: true }] });
   assert.match(finderReadiness(thin, five).blockers.join(" "), /What are you planning\?" needs at least two visible options/);
   assert.equal(hasFitData(fit()), false);
+});
+
+// ---------------------------------------------------------------------------------------------- correction pass: regression tests
+const MIN = { width: 6, depth: 4, height: 3 };
+const withMin = (slug: string, o: Partial<TechFit> = {}) => tech(slug, { events: [ev], min: MIN, ...o });
+const custom = (dims: object, more: object = {}) => A({ event: ev, space: "custom", dims, ...more });
+
+test("space, three outcomes: assessSpace never infers a missing dimension", () => {
+  assert.deepEqual(assessSpace({ height: 4 }, MIN), { state: "incomplete", ok: ["height"], needVisitor: ["floor"], needRecord: [] });
+  assert.deepEqual(assessSpace({ width: 4 }, MIN), { state: "incomplete", ok: [], needVisitor: ["height", "floor-other"], needRecord: [] }, "4 m could be the short side once turned");
+  assert.equal(assessSpace({ width: 3.9 }, MIN).state, "incompatible", "shorter than the shorter side: no orientation works");
+  assert.equal(assessSpace({ depth: 5 }, MIN).state, "incomplete");
+  assert.equal(assessSpace({ width: 4, depth: 6, height: 3 }, MIN).state, "fit", "turned footprint, every dimension given");
+  assert.equal(assessSpace({ width: 6, depth: 4, height: 3 }, MIN).state, "fit");
+  assert.deepEqual(assessSpace({ width: 10, depth: 10, height: 2.9 }, MIN), { state: "incompatible", ok: [], needVisitor: [], needRecord: [], failed: "height" });
+  assert.equal(assessSpace({ height: 2 }, MIN).failed, "height", "a known height violation is enough on its own");
+  assert.equal(assessSpace({ width: 5, depth: 5, height: 5 }, MIN).failed, "floor", "5 × 5 cannot hold 6 × 4 either way");
+  assert.equal(assessSpace({ width: 8, depth: 3, height: 5 }, MIN).failed, "floor");
+  // The record itself is incomplete: never a confirmed fit, and said to be the record's gap, not the visitor's.
+  assert.deepEqual(assessSpace({ width: 8, depth: 8, height: 5 }, { width: 6, depth: 4 }), { state: "incomplete", ok: ["floor"], needVisitor: [], needRecord: ["height"] });
+  assert.deepEqual(assessSpace({ width: 8, depth: 8, height: 5 }, { height: 3 }), { state: "incomplete", ok: ["height"], needVisitor: [], needRecord: ["floor"] });
+  assert.equal(assessSpace({ width: 3, height: 5 }, { width: 6, height: 3 }).state, "incomplete", "one recorded floor side and one given side: the other side could be the long one");
+  assert.equal(assessSpace({ width: 3, depth: 5, height: 5 }, { width: 6, height: 3 }).state, "incompatible", "both sides given and both shorter than the one recorded side");
+  assert.equal(fitsMinimum({ width: 4 }, MIN), true); assert.equal(fitsMinimum({ height: 2 }, MIN), false);
+  assert.equal(minimumText(MIN), "Minimum installation space: 6 × 4 m, with 3 m clearance.");
+  assert.equal(minimumText({ height: 3 }), "Minimum installation space: 3 m clearance.");
+});
+
+test("REPRODUCED DEFECT 2a: height only is NOT a confirmed fit; the result says what is still needed", () => {
+  const r = recommend(config, [withMin("t")], custom({ height: 4 }));
+  const t = r.results[0];
+  assert.deepEqual(r.excluded, []);
+  assert.deepEqual(t.reasons.map((x) => x.text), [`Marked as suitable for: ${FINDER_DEFAULTS.events[0].label}`], "recommended for its other reason only");
+  assert.equal(t.space!.state, "confirm");
+  assert.equal(t.space!.text, "Your ceiling height is suitable. We still need the available floor dimensions.");
+  assert.equal(t.space!.minimum, "Minimum installation space: 6 × 4 m, with 3 m clearance.");
+  // Same score as the same technology with no space answer at all: partial information earns nothing.
+  assert.equal(t.score, recommend(config, [withMin("t")], A({ event: ev })).results[0].score);
+});
+
+test("REPRODUCED DEFECT 2b: width 4 m only is NOT excluded (the footprint may be turned), and is not confirmed either", () => {
+  const r = recommend(config, [withMin("t")], custom({ width: 4 }));
+  assert.deepEqual(r.excluded, []);
+  assert.equal(r.results[0].space!.state, "confirm");
+  assert.equal(r.results[0].space!.text, "The floor dimension you gave could work. We still need the other floor dimension and the ceiling height.");
+  assert.ok(!r.results[0].reasons.some((x) => /dimension/i.test(x.text)));
+});
+
+test("space: fully confirmed rotated dimensions are a reason; an insufficient height is a hard exclusion with the minimum stated", () => {
+  const fitR = recommend(config, [withMin("t")], custom({ width: 4, depth: 6, height: 3 }));
+  assert.ok(fitR.results[0].reasons.some((x) => x.kind === "confirmed" && x.text === "Your dimensions meet the recorded minimum installation space"));
+  assert.equal(fitR.results[0].space!.state, "fit");
+  assert.match(fitR.results[0].space!.text, /Our team confirms the final fit/, "never a guarantee");
+  const low = recommend(config, [withMin("t")], custom({ width: 10, depth: 10, height: 2.5 }));
+  assert.deepEqual(low.results, []);
+  assert.match(low.excluded[0].reason, /^The ceiling height you gave is below the recorded minimum\. Minimum installation space: 6 × 4 m, with 3 m clearance\.$/);
+});
+
+test("space: a missing CMS minimum is told apart from missing visitor dimensions, and behaves as before", () => {
+  const cat = [tech("none", { events: [ev] }), tech("floor-only", { events: [ev], min: { width: 6, depth: 4 } })];
+  const r = recommend(config, cat, custom({ width: 8, depth: 8, height: 5 }));
+  const none = r.results.find((x) => x.slug === "none")!, floor = r.results.find((x) => x.slug === "floor-only")!;
+  assert.equal(none.space, undefined); assert.ok(none.unknown.includes("A minimum installation space is not confirmed for this technology"));
+  assert.equal(floor.space!.state, "confirm");
+  assert.equal(floor.space!.text, "Your floor dimensions are suitable. A minimum ceiling height is not confirmed for this technology yet: ask us and we will confirm.");
+  assert.ok(!floor.reasons.some((x) => /dimension/i.test(x.text)), "an incomplete record never earns the confirmed-fit reason");
+  // Dimensions alone, nothing else answered, and nothing complete: no technology is recommended on space it cannot confirm.
+  assert.equal(recommend(config, [withMin("t")], A({ space: "custom", dims: { height: 4 } })).state, "none");
+});
+
+test("space: a chosen size never confirms or overrides a confirmed physical minimum", () => {
+  const r = recommend(config, [withMin("t", { spaces: ["small"] })], A({ event: ev, space: "small" }));
+  assert.equal(r.results[0].space!.state, "info");
+  assert.equal(r.results[0].space!.minimum, "Minimum installation space: 6 × 4 m, with 3 m clearance.");
+  assert.ok(r.results[0].reasons.some((x) => x.text === "Recorded as suitable for a small space"), "what the record says is still reported as recorded");
+});
+
+test("REPRODUCED DEFECT 1: a partner left out by the answers never appears in 'works well with'", () => {
+  const cat = [tech("a", { events: [ev], spaces: ["small"], pairs: ["b"] }), tech("b", { events: [ev], spaces: ["large"] })];
+  const r = recommend(config, cat, A({ event: ev, space: "small" }));
+  assert.deepEqual(r.excluded.map((x) => x.slug), ["b"]);
+  assert.deepEqual(r.results.find((x) => x.slug === "a")!.pairsWith, [], "B is excluded, so it is not suggested beside A");
+  // Without the space answer the combination is offered, from both sides.
+  const open = recommend(config, cat, A({ event: ev }));
+  assert.deepEqual(open.results.map((x) => [x.slug, x.pairsWith]), [["a", ["b"]], ["b", ["a"]]]);
+  // The same for a confirmed minimum the dimensions cannot meet, and for a hidden partner.
+  const cat2 = [tech("a", { events: [ev], pairs: ["b", "h"] }), withMin("b"), tech("h", { events: [ev], hidden: true })];
+  assert.deepEqual(recommend(config, cat2, custom({ height: 2 })).results.find((x) => x.slug === "a")!.pairsWith, []);
+  assert.deepEqual(recommend(config, cat2, custom({ height: 4 })).results.find((x) => x.slug === "a")!.pairsWith, ["b"], "incomplete space is not an exclusion");
+  // A partner that is not in the catalogue passed in (unpublished) is never named.
+  assert.deepEqual(recommend(config, [tech("a", { events: [ev], pairs: ["ghost"] })], A({ event: ev })).results[0].pairsWith, []);
+});
+
+test("a partner incompatible with ANOTHER technology in the brief is not suggested, in either direction", () => {
+  // a pairs with p; p avoids s (recorded on p). Then the same with the rule recorded on s.
+  for (const cat of [
+    [tech("a", { events: [ev], pairs: ["p"] }), tech("p", { avoid: ["s"] }), tech("s", { events: [ev] })],
+    [tech("a", { events: [ev], pairs: ["p"] }), tech("p"), tech("s", { events: [ev], avoid: ["p"] })],
+  ]) {
+    const r = recommend(config, cat, A({ event: ev }), { selected: ["s"] });
+    assert.deepEqual(r.results.find((x) => x.slug === "a")!.pairsWith, []);
+    assert.deepEqual(r.excluded.map((x) => x.slug), ["p"]);
+    assert.deepEqual(recommend(config, cat, A({ event: ev })).results.find((x) => x.slug === "a")!.pairsWith, ["p"], "a partner needs no score of its own, only to pass the hard rules");
+  }
+});
+
+test("the visitor's own selection is never removed: conflicts are explained instead", () => {
+  const cat = [tech("a", { events: [ev], avoid: ["b"] }), tech("b", { events: [ev], pairs: ["c"] }), tech("c", { events: [ev] }), tech("big", { events: [ev], spaces: ["large"], pairs: ["c"] })];
+  const r = recommend(config, cat, A({ event: ev, space: "small" }), { selected: ["a", "b", "big"] });
+  assert.deepEqual(r.conflicts.map((x) => x.slug), ["a", "big"], "one line per conflicting pair, one for the space conflict");
+  assert.match(r.conflicts[0].reason, /A and B are both in your brief and are recorded as not recommended together\. Nothing has been removed/);
+  assert.match(r.conflicts[1].reason, /BIG is in your brief\. Recorded as suitable for large spaces, not small\. Nothing has been removed/);
+  assert.deepEqual(r.excluded, [], "chosen technologies are not listed as left out");
+  assert.ok(!r.results.some((x) => ["a", "b", "big"].includes(x.slug)), "and are not recommended again while they conflict");
+  const c = r.results.find((x) => x.slug === "c")!;
+  assert.ok(!c.reasons.some((x) => /curated combination/.test(x.text)), "a brief item that conflicts is not a reason to recommend its partner");
+  assert.deepEqual(c.pairsWith, []);
+});
+
+test("CMS preview and public page: one function, so the same answers over the same records give the same result", () => {
+  const cat = [tech("a", { events: [ev], spaces: ["small"], pairs: ["b"] }), tech("b", { events: [ev], spaces: ["large"] }), withMin("m")];
+  const answers = custom({ width: 4 }, { objectives: [ob] });
+  assert.deepEqual(recommend(config, cat, answers, { selected: ["a"] }), recommend(config, structuredClone(cat), structuredClone(answers), { selected: ["a"] }));
 });

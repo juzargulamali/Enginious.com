@@ -169,8 +169,11 @@ const row = (ref, cols) => sql(`select ${cols} from enquiries where reference='$
   const dims = w.locator("[data-finder-dims] input"); await dims.nth(0).fill("3"); await dims.nth(1).fill("3");
   await w.goto(BASE + "/experience-finder?step=results", { waitUntil: "load" }); await w.waitForSelector("[data-finder-state]"); await sleep(500);
   const ex2 = await w.locator("[data-finder-excluded]").evaluate((e) => { e.open = true; return e.innerText; }).catch(() => "");
-  ok("an edited answer changes the results: 3 m × 3 m leaves Tri-Helix out, quoting its confirmed minimum", /Tri-Helix/.test(ex2) && /confirmed minimum: width 4 m, depth 3 m, height 4 m/.test(ex2), ex2);
-  ok("a technology with no confirmed minimum is not excluded by dimensions, and says so", (await w.locator("[data-finder-result='holofan']").count()) === 1 && /minimum space is not confirmed/i.test(await w.locator("[data-finder-result='holofan']").innerText()));
+  const cf2 = (await w.locator("[data-finder-conflicts]").innerText().catch(() => "")).replace(/\n/g, " ");
+  ok("an edited answer changes the results: with 3 m × 3 m Tri-Helix (already in the brief) is no longer recommended or listed as left out", (await w.locator("[data-finder-result='tri-helix']").count()) === 0 && !/^Tri-Helix:/m.test(ex2), `${await w.locator("[data-finder-result='tri-helix']").count()} | ${ex2}`);
+  ok("...the conflict with the brief is explained, quoting its minimum", /Tri-Helix is in your brief\. The floor dimensions you gave are below the recorded minimum, whichever way it is turned\. Minimum installation space: 4 × 3 m, with 4 m clearance\. Nothing has been removed/.test(cf2), cf2);
+  ok("...and nothing was removed from the brief", /tri-helix/.test(await w.evaluate(() => localStorage.getItem("enginious.brief.v1") || "")), await w.evaluate(() => localStorage.getItem("enginious.brief.v1")));
+  ok("a technology with no confirmed minimum is not excluded by dimensions, and says so", (await w.locator("[data-finder-result='holofan']").count()) === 1 && /minimum installation space is not confirmed/i.test(await w.locator("[data-finder-result='holofan']").innerText()) && (await w.locator("[data-finder-result='holofan'] [data-finder-space]").count()) === 0);
   // explicit incompatibility with something already in the brief
   await w.locator("[data-finder-restart]").first().click(); await sleep(400);
   ok("starting again clears the answers but not the brief", (await w.evaluate(() => sessionStorage.getItem("enginious.finder.v1"))) === null || !/exhibition/.test(await w.evaluate(() => sessionStorage.getItem("enginious.finder.v1") || "")), "");
@@ -193,6 +196,102 @@ const row = (ref, cols) => sql(`select ${cols} from enquiries where reference='$
   ok("when only related technologies exist, they are shown as related with a plain note, never as recommendations", (await w.locator("[data-finder-state]").getAttribute("data-finder-state")) === "related" && (await w.locator("[data-finder-related-note]").count()) === 1 && (await w.locator("[data-finder-result][data-tier='match']").count()) === 0 && (await w.locator("[data-finder-result='robotic-arm'][data-tier='related']").count()) === 1, await w.locator("[data-finder-state]").getAttribute("data-finder-state"));
   await shot(w, "finder-related-only");
   ok("browser Back returns to the previous step", await (async () => { await w.goBack(); await sleep(400); return /experience-finder/.test(w.url()); })());
+
+  // ===== 5b. Correction pass: shared eligibility, three space outcomes, clearer results (fixtures: Tri-Helix min 4 × 3 m, 4 m clearance,
+  //            medium/large, pairs with HoloFan (small/medium); Kinetic Wall is recorded as not recommended with Tri-Helix)
+  {
+    const at = async (pg, answers, brief = []) => {
+      await pg.goto(BASE + "/experience-finder", { waitUntil: "load" }); await pg.waitForSelector("[data-finder-step]");
+      await pg.evaluate(([a2, b2]) => { sessionStorage.setItem("enginious.finder.v1", JSON.stringify(a2)); localStorage.setItem("enginious.brief.v1", JSON.stringify(b2)); }, [answers, brief]);
+      await pg.goto(BASE + "/experience-finder?step=results", { waitUntil: "load" }); await pg.waitForSelector("[data-finder-state]"); await sleep(500);
+    };
+    const card = (pg, slug) => pg.locator(`[data-finder-result='${slug}']`).first();
+    const excludedText = (pg) => pg.locator("[data-finder-excluded]").evaluate((e) => { e.open = true; return e.innerText; }).catch(() => "");
+    const groupOf = (pg, slug) => pg.locator(`[data-finder-group]:has([data-finder-result='${slug}'])`).first().getAttribute("data-finder-group").catch(() => null);
+    const base = { event: "exhibition", objectives: [], preferences: [] };
+    const x = await fresh(1440, 1000);
+
+    // Space selection
+    await x.goto(BASE + "/experience-finder?step=space", { waitUntil: "load" }); await x.waitForSelector("[data-finder-step='space']"); await sleep(400);
+    const ranges = await x.locator("[data-finder-space-range]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-finder-space-range")}=${e.textContent}`).join("; "));
+    ok("space choices carry a floor-plan drawing and the proposed ranges; Custom dimensions and Not sure are kept", /small=Up to 9 m²; medium=Above 9 m² to 36 m²; large=Above 36 m²; custom=.+; unsure=.+/.test(ranges) && (await x.locator("[data-finder-option] svg.xf-plan").count()) === 5, ranges);
+    ok("the space question says the area is the installation space and that the plans are illustrative", /space available for the installation itself/.test(await x.locator("[data-finder-space-note]").innerText()) && /illustrative/.test(await x.locator("[data-finder-space-note]").innerText()));
+    await x.locator("[data-finder-option='small']").click(); await sleep(200); await shot(x, "c-space-selection");
+
+    // DEFECT 1: excluded partner
+    await at(x, { ...base, space: "small" });
+    const exS = await excludedText(x);
+    ok("DEFECT 1: with a small space Tri-Helix is left out, and HoloFan no longer says it works well with Tri-Helix", /Tri-Helix: Recorded as suitable for medium and large spaces, not small/.test(exS) && (await card(x, "holofan").count()) === 1 && !/Tri-Helix/.test(await card(x, "holofan").innerText()), (await card(x, "holofan").innerText()).slice(0, 300));
+    ok("DEFECT 1: no positive mention of a left-out technology anywhere in the recommendations", !(await x.locator("[data-finder-results], [data-finder-related]").allInnerTexts()).join(" ").includes("Tri-Helix"));
+    ok("results are grouped: confirmed matches, and the reasons for what is not suggested", (await groupOf(x, "holofan")) === "confirmed" && /Not suggested/.test(await x.locator("[data-finder-excluded] summary").innerText()));
+    await shot(x, "c-excluded-partner", true);
+    await at(x, { ...base, space: "medium" });
+    ok("...and with a medium space, where both are eligible, the combination is offered from both sides", /Works well with\s*Tri-Helix/.test(await card(x, "holofan").innerText()) && /Works well with\s*HoloFan/.test(await card(x, "tri-helix").innerText()));
+    ok("a chosen size never confirms a physical minimum: the minimum is shown to check", (await card(x, "tri-helix").locator("[data-finder-space='info']").count()) === 1 && /Minimum installation space: 4 × 3 m, with 4 m clearance\./.test(await card(x, "tri-helix").innerText()));
+
+    // DEFECT 2: partial dimensions
+    const custom = (dims) => ({ ...base, space: "custom", dims });
+    await at(x, custom({ height: 5 }));
+    const tH = await card(x, "tri-helix").innerText();
+    ok("DEFECT 2: height only is NOT a confirmed fit: 'Space confirmation required', what is suitable, what is still needed, and the minimum", (await groupOf(x, "tri-helix")) === "space" && /Space confirmation required/.test(tH) && /Your ceiling height is suitable\. We still need the available floor dimensions\./.test(tH) && /Minimum installation space: 4 × 3 m, with 4 m clearance\./.test(tH) && !/meet the recorded minimum/i.test(tH), tH.slice(0, 500));
+    ok("DEFECT 2: it is still recommended for its other, independent reason", /Marked as suitable for: Exhibition or trade show/.test(tH) && (await card(x, "tri-helix").getAttribute("data-tier")) === "match");
+    ok("a technology with no confirmed minimum says so and shows no space note (missing CMS data is not the visitor's gap)", /minimum installation space is not confirmed for this technology/i.test(await card(x, "holofan").innerText()) && (await card(x, "holofan").locator("[data-finder-space]").count()) === 0 && (await groupOf(x, "holofan")) === "confirmed");
+    await shot(x, "c-partial-dimensions", true);
+    await at(x, custom({ width: 3 }));
+    ok("DEFECT 2: one floor dimension that could be the short side once turned does NOT exclude", (await card(x, "tri-helix").count()) === 1 && !/Tri-Helix/.test(await excludedText(x)) && /The floor dimension you gave could work\. We still need the other floor dimension and the ceiling height\./.test(await card(x, "tri-helix").innerText()));
+    await at(x, custom({ width: 2.5 }));
+    ok("...but one shorter than the shorter required side does, whichever way it is turned", (await card(x, "tri-helix").count()) === 0 && /Tri-Helix: The floor dimensions you gave are below the recorded minimum, whichever way it is turned/.test(await excludedText(x)));
+    await at(x, custom({ width: 3, depth: 4, height: 4 }));
+    ok("fully given, turned dimensions are a confirmed fit, worded without a guarantee", (await groupOf(x, "tri-helix")) === "confirmed" && (await card(x, "tri-helix").locator("[data-finder-space='fit']").count()) === 1 && /Your dimensions meet the recorded minimum installation space/.test(await card(x, "tri-helix").innerText()) && /Our team confirms the final fit/.test(await card(x, "tri-helix").innerText()));
+    await at(x, custom({ width: 10, depth: 10, height: 3.5 }));
+    ok("a ceiling height below the minimum is a hard exclusion, and removes it from HoloFan's combinations too", /Tri-Helix: The ceiling height you gave is below the recorded minimum\. Minimum installation space: 4 × 3 m, with 4 m clearance\./.test(await excludedText(x)) && !/Tri-Helix/.test(await card(x, "holofan").innerText()));
+
+    // CMS preview = public page
+    await at(x, custom({ height: 5 }));
+    const pub = (await x.locator("[data-finder-result]").evaluateAll((els) => [...new Set(els.map((e) => `${e.getAttribute("data-finder-result")}:${e.getAttribute("data-tier")}:${e.querySelector("[data-finder-space]")?.getAttribute("data-finder-space") ?? "-"}`))].sort().join(",")));
+    await p.goto(BASE + "/admin/finder", { waitUntil: "load" }); await p.waitForSelector("[data-finder-preview]"); await p.locator("[data-preview-source='live']").click();
+    await p.selectOption("#pv-event", "exhibition"); await p.selectOption("#pv-space", "custom"); await p.locator("[data-preview-dim='height']").fill("5"); await sleep(400);
+    const adm = (await p.locator("[data-preview-result]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-preview-result")}:${e.getAttribute("data-tier")}:${e.querySelector("[data-preview-space]")?.getAttribute("data-preview-space") ?? "-"}`).sort().join(",")));
+    ok("the CMS preview (published) and the public Finder give the same technologies, tiers and space outcomes for the same answers", pub === adm && /tri-helix:match:confirm/.test(adm), `${pub} | ${adm}`);
+    await p.selectOption("#pv-space", "small"); await sleep(300);
+    ok("the CMS preview shows the same corrected combinations: HoloFan lists no partner when Tri-Helix is left out", (await p.locator("[data-preview-result='holofan'] [data-preview-pairs]").getAttribute("data-preview-pairs")) === "" && (await p.locator("[data-preview-excluded-item='tri-helix']").count()) === 1);
+
+    // The visitor's own selection is explained, never changed
+    await at(x, { ...base }, ["tri-helix", "kinetic-wall-ceiling"]);
+    const conf = await x.locator("[data-finder-conflicts]").innerText().catch(() => "");
+    ok("two chosen technologies recorded as not recommended together: the conflict is explained and nothing is removed from the brief", /Tri-Helix and Kinetic Wall.* are both in your brief and are recorded as not recommended together\. Nothing has been removed/.test(conf.replace(/\n/g, " ")) && (await x.evaluate(() => localStorage.getItem("enginious.brief.v1"))) === JSON.stringify(["tri-helix", "kinetic-wall-ceiling"]) && (await x.locator("[data-finder-brief-count]").innerText()) === "2", conf);
+    ok("...and neither is offered as a partner or recommended again while they conflict", !/Tri-Helix|Kinetic Wall/.test((await x.locator("[data-finder-results], [data-finder-related]").allInnerTexts()).join(" ")));
+
+    // Long selection: compact summary on every step before the review
+    await x.goto(`${BASE}/work/${GHE}`, { waitUntil: "load" }); await x.evaluate(() => localStorage.setItem("enginious.brief.v1", JSON.stringify(["holofan"]))); await x.locator("a[data-project-cta]").first().click(); await x.waitForURL(/\/contact/); await sleep(600);
+    await x.goto(BASE + "/project-brief?step=project", { waitUntil: "load" }); await x.waitForSelector("[data-brief-summary]"); await sleep(500);
+    const sum = x.locator("[data-brief-summary]");
+    ok("project brief: a compact summary shows the count, the reference project, the office and the answers on the current step", (await sum.locator("[data-brief-summary-count]").innerText()).replace(/\s+/g, " ") === "14 technologies" && /Global Health/.test(await sum.locator("[data-brief-summary-ref]").innerText()) && /To: Dubai/.test(await sum.locator("[data-brief-summary-office]").innerText()) && /1 answer/.test(await sum.locator("[data-brief-summary-answers]").innerText()) && (await sum.evaluate((e) => !e.open)));
+    await sum.locator("summary").focus(); await x.keyboard.press("Enter"); await sleep(200);
+    ok("...it opens from the keyboard, lists all fourteen, and the step is not lost", (await sum.evaluate((e) => e.open)) && (await sum.locator("[data-brief-summary-list]").innerText()).split(" · ").length === 14 && (await x.locator("[data-brief-step='project']").count()) === 1);
+    await shot(x, "c-brief-summary");
+    ok("...and it is not repeated on the review step, which already shows everything", await (async () => { await x.goto(BASE + "/project-brief?step=review", { waitUntil: "load" }); await sleep(600); return (await x.locator("[data-brief-summary]").count()) === 0 || (await x.locator("[data-brief-step]").getAttribute("data-brief-step")) !== "review"; })());
+    await x.context().close();
+
+    // Phone
+    const y = await fresh(390, 844, { hasTouch: true, isMobile: true });
+    await y.goto(BASE + "/experience-finder?step=space", { waitUntil: "load" }); await y.waitForSelector("[data-finder-step='space']"); await sleep(400);
+    const fits = (pg) => pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+    ok("phone: the space choices fit the screen and are at least 44 px tall", (await fits(y)) && (await y.locator("[data-finder-option]").evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44))));
+    await y.locator("[data-finder-option='medium']").tap(); await sleep(200); await shot(y, "c-m-space-selection");
+    await at(y, custom({ height: 5 })); ok("phone: the partial-dimension result fits the screen", (await fits(y)) && (await card(y, "tri-helix").locator("[data-finder-space='confirm']").count()) === 1);
+    await card(y, "tri-helix").scrollIntoViewIfNeeded(); await shot(y, "c-m-partial-dimensions", true);
+    await at(y, { ...base, space: "small" }); await y.locator("[data-finder-excluded] summary").tap(); await sleep(200); await shot(y, "c-m-excluded-partner", true);
+    await y.goto(`${BASE}/work/${GHE}`, { waitUntil: "load" }); await y.evaluate(() => localStorage.setItem("enginious.brief.v1", JSON.stringify(["holofan"]))); await y.locator("a[data-project-cta]").first().tap(); await y.waitForURL(/\/contact/); await sleep(600);
+    await y.goto(BASE + "/project-brief?step=project", { waitUntil: "load" }); await y.waitForSelector("[data-brief-summary]"); await sleep(500);
+    const closed = await y.locator("[data-brief-summary]").evaluate((e) => e.getBoundingClientRect().height);
+    ok("phone, long selection: the closed summary is compact and fits the screen", closed <= 110 && (await fits(y)), closed);
+    await shot(y, "c-m-brief-summary-closed");
+    await y.locator("[data-brief-summary] summary").tap(); await sleep(250);
+    ok("phone, long selection: opened, all fourteen are listed, the page still fits and the step is unchanged", (await y.locator("[data-brief-summary-list]").innerText()).split(" · ").length === 14 && (await fits(y)) && (await y.locator("[data-brief-step='project']").count()) === 1);
+    await shot(y, "c-m-brief-summary");
+    await y.context().close();
+  }
 
   // ===== 6. Project brief configurator: Finder answers + selection + reference project -> one stored enquiry
   await fetch(MAIL + "/__sent", { method: "DELETE" });

@@ -51,3 +51,23 @@ span.chip { cursor: default; }
   .pb-techs { grid-template-columns: 1fr; }
   .pb .two-fields { grid-template-columns: 1fr; }
 }
+
+/* ---- correction pass: compact brief summary, available on every step before the review ---- */
+.pb-summary { margin: 14px 0 0; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.025); }
+.pb-summary summary { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; min-height: 48px; padding: 8px 40px 8px 14px; cursor: pointer; list-style: none; position: relative; font-size: 0.88rem; color: #c9dade; }
+.pb-summary summary::-webkit-details-marker { display: none; }
+.pb-summary summary::after { content: ""; position: absolute; right: 16px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border-right: 2px solid var(--brand); border-bottom: 2px solid var(--brand); transform: rotate(45deg); transition: transform 0.18s; }
+.pb-summary[open] summary::after { transform: rotate(-135deg); margin-top: -2px; }
+.pb-summary summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 12px; }
+.pb-summary summary b { color: var(--brand); font-size: 1.02rem; }
+.pb-summary summary span + span { padding-left: 14px; border-left: 1px solid var(--line); }
+.pb-summary summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.pb-summary-b { padding: 4px 14px 14px; border-top: 1px solid var(--line); display: grid; gap: 6px; font-size: 0.9rem; }
+.pb-summary-b p { margin: 8px 0 0; }
+.pb-summary-list { color: #c9dade; max-height: 9.5em; overflow: auto; line-height: 1.6; }
+.pb-summary-dl { margin: 0; display: grid; gap: 4px; }
+.pb-summary-dl div { display: grid; grid-template-columns: minmax(110px, 34%) 1fr; gap: 10px; }
+.pb-summary-dl dt { color: var(--muted); }
+.pb-summary-dl dd { margin: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .pb-summary summary::after { transition: none; } }
+@media (max-width: 640px) { .pb-summary summary span + span { padding-left: 10px; } .pb-summary summary { gap: 4px 10px; } }
