@@ -56,7 +56,7 @@ def para(text, bold=False, size=None, style=None):
     if size: r.font.size = Pt(size)
     return q
 doc.add_heading("Enginious website: team checklist", 1)
-para(f"All phases. Current as of {D['updated']}. Website code is ready for review; the site is not launched.", size=11)
+para(f"All phases. Current as of {D['updated']}. The website code is complete and under a feature and code freeze; the site is not launched and none of the tasks below is done unless it says so.", size=11)
 para(INTRO)
 doc.add_heading("How to use this document", 2)
 for l in ["Find your role's table. Work from P1 downwards.", "Each row is one task. 'Where in the CMS' gives the menu path and the exact field name as it appears on screen.",

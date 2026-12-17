@@ -126,7 +126,7 @@ No real enquiry or email was sent: the checks use the local database and the loc
 | Not run | `admin-e2e`, `auth-e2e`, `media-e2e`, `cms-fixes-e2e`, `admin-visual` (areas not touched); anything hosted; real devices, Safari, Firefox; real YouTube |
 
 ## Final pre-launch pass (17 December 2026): LOCAL stand-in results only
-Branch `claude/final-prelaunch-179752137121473` (draft PR, not merged). Same stand-ins as above (real Postgres 16, mock auth and storage, fake mail server, production build). One suite at a time, each with a fresh database, via `bash scripts/test/final-regression.sh [outdir]` (suites that restart the app or the storage stand-in run alone). Nothing here is a hosted result.
+Branch `claude/final-prelaunch-179752137121473` (PR #22, squash-merged as `320b704`; the Vercel production deployment of that commit succeeded; the suites were not re-run after the merge because the merged tree is the reviewed `fbb36d3` tree). Same stand-ins as above (real Postgres 16, mock auth and storage, fake mail server, production build). One suite at a time, each with a fresh database, via `bash scripts/test/final-regression.sh [outdir]` (suites that restart the app or the storage stand-in run alone). Nothing here is a hosted result.
 
 | Check | Result |
 |---|---|

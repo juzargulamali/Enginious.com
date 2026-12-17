@@ -153,3 +153,6 @@ English at unprefixed URLs today. Add `next-intl` with `localePrefix: "as-needed
 
 ## Indexing
 Everything is `noindex` and `robots.txt` disallows all unless `ALLOW_INDEXING=true`. See `LAUNCH.md`.
+
+## Code freeze (17 December 2026)
+After PR #22 (`320b704`) the application is under a feature and code freeze. Only genuine defects, security issues, launch blockers found during hosted verification and separately approved enhancements may change `src/`. Hosted verification (the rehearsal, the real-device checks, the hosted enquiry test) is separate from engineering completion and is tracked in `LAUNCH.md` and the owner checklist.

@@ -2,7 +2,7 @@
 
 **Status, 17 December 2026.** The register holds a **provisional inventory**: the ten candidate addresses supplied by the owner, plus sixteen more that the old site's own sitemap lists. They are candidates: **not a complete export, not approved mappings, and not tested as redirects**. **No redirect has been created, loaded or enabled anywhere, on the old site or the new one, and DNS is untouched.**
 
-**Engineering status, 17 December 2026 (final pre-launch pass, on a branch awaiting review): the two mandatory engineering requirements are implemented and tested LOCALLY.** (S11) An old address reaches its destination in one redirect with or without the trailing slash. (S12) The company profile PDF is served at its historical address and at a stable address. Nothing is activated, no hosted setting has changed and the mappings below remain provisional and unapproved.
+**Engineering status, 17 December 2026 (final pre-launch pass, merged in PR #22 as `320b704`; code freeze): the two mandatory engineering requirements are implemented and tested LOCALLY.** (S11) An old address reaches its destination in one redirect with or without the trailing slash. (S12) The company profile PDF is served at its historical address and at a stable address. Nothing is activated, no hosted setting has changed and the mappings below remain provisional and unapproved.
 
 **Source validation (done 17 December 2026, after the owner allowed the host for the build session):** one read-only request per address. All ten owner-supplied addresses answer 200 on `https://enginious.ae`. `https://www.enginious.ae` redirects each page to the bare host in one hop (301), so **the old site's primary host today is `enginious.ae`, not `www`**; the PDF answers 200 on both hosts. Plain `http://` could not be checked from the build session. The old site publishes `sitemap_index.xml` with three parts (pages, posts, categories) and 21 addresses in total; the four `/new/...` addresses are not in it. Raw results: `old-site-validation.log` and `old-sitemap-urls.txt` in the evidence pack.
 
@@ -85,6 +85,9 @@ These are Vercel domain settings and DNS, not CMS redirect rows, and they are de
 3. Every download that is linked from outside (the company profile PDF is one): keep, replace with an approved file, or retire.
 4. The final public host (`enginious.ae` or `www.enginious.ae`). Today the old site answers on the bare host and redirects `www` to it; keeping that avoids changing addresses other sites already link to.
 5. Sign-off of each row (the `approval` column), including the `/services/` intent.
+
+## Editable register for the owner
+`docs/handover/Enginious-legacy-url-register.xlsx` holds all 26 addresses (current URL, recommended destination and action, reason, owner approval status, owner comments, hosted verification status). It is generated from `docs/url-migration/enginious-ae-url-map.csv` by `python3 scripts/handover/build_owner_deliverables.py`. Every row is `Pending` / `Not tested`; **none is approved**. Approvals are recorded in the workbook and then in the CSV by the developer, never assumed.
 
 ## Register columns
 `old_path`, `evidence`, `candidate_destination`, `proposed_disposition` (`keep`, `301 proposed`, `410`/`404` when there is no equivalent, `review`), `destination_checked_locally`, `source_validated` (did the old address answer, and with what), `approval` (`pending`, `approved`, `rejected`), `owner`, `tested_result` (date, hops and final status seen at the rehearsal), `notes`.
