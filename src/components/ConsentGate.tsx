@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { isAllowedAnalyticsSrc, readConsent, sanitizeEventProps, writeConsent, type Consent } from "@/lib/consent";
+import { eventPayload, isAllowedAnalyticsSrc, readConsent, writeConsent, type Consent, type EventName } from "@/lib/consent";
 
 /**
  * The analytics INTEGRATION POINT. It is inert unless NEXT_PUBLIC_ANALYTICS_SRC is set to an https script URL
@@ -17,10 +17,17 @@ const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listen
 const snapshot = (): Consent => readConsent();
 const server = (): Consent => "denied"; // render nothing on the server
 
-export function trackEvent(name: string, props?: Record<string, unknown>): void {
+/**
+ * Sends one event from the map in lib/consent.ts, only after the visitor accepted analytics, and only its allowed properties.
+ * With no provider configured (the state today) nothing listens and nothing leaves the browser. Withdrawal takes effect at once:
+ * consent is read on every call.
+ */
+export function trackEvent(name: EventName, props?: Record<string, unknown>): void {
   if (typeof window === "undefined" || readConsent() !== "granted") return;
+  const e = eventPayload(name, props);
+  if (!e) return;
   const w = window as unknown as { __enginiousTrack?: (n: string, p: Record<string, unknown>) => void };
-  w.__enginiousTrack?.(name, sanitizeEventProps(props));
+  w.__enginiousTrack?.(e.name, e.props);
 }
 
 export function ConsentGate() {

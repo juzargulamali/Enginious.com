@@ -12,7 +12,8 @@ import { EXCLUDED_PREFIXES } from "./indexing.ts";
  *   (c) crawlers that collect text to TRAIN models: AI_TRAINING_AGENTS.
  * (b) and (c) are Site settings in the CMS (default: allow AI search, disallow training).
  *
- * User-agent tokens, re-checked 16 December 2026 (robots.txt tokens are matched case-insensitively, RFC 9309). Three levels of evidence:
+ * User-agent tokens, re-checked 16 and 17 December 2026 (lists unchanged on the 17th; evidence table in docs/seo-crawlers.md;
+ * robots.txt tokens are matched case-insensitively, RFC 9309). Three levels of evidence:
  *   [A] the vendor's own page was fetched and read in the build session
  *   [B] the vendor's own page was found and summarised by a web search, but could not be opened (host not reachable from the session)
  *   [C] no vendor page could be found or read: NOT verified

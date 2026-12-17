@@ -28,3 +28,19 @@ test("event properties never carry personal data", () => {
   const clean = sanitizeEventProps({ technology: "tri-helix", region: "ksa", step: 2, email: "a@b.co", user_name: "Ann", message: "hello", contact: "someone@example.com", phone: "+971 4 251 5127", note: "call 0501234567", free: "x".repeat(80), reference: "ENQ-ABCDEFGH" });
   assert.deepEqual(clean, { technology: "tri-helix", region: "ksa", step: 2 });
 });
+
+test("event map: only mapped events and their allowed properties leave the browser", async () => {
+  const { eventPayload, EVENT_MAP, firstTime } = await import("./consent.ts");
+  assert.deepEqual(Object.keys(EVENT_MAP).sort(), ["brief_add", "brief_review", "enquiry_success", "finder_completed", "project_view", "regional_cta"]);
+  assert.equal(eventPayload("page_secret", { a: 1 }), null, "an event that is not on the map is not sent");
+  assert.deepEqual(eventPayload("regional_cta", { region: "ksa", email: "a@b.test", extra: "x" }), { name: "regional_cta", props: { region: "ksa" } });
+  assert.deepEqual(eventPayload("regional_cta", { region: "mars" })!.props, {}, "a value outside the allowed list is dropped");
+  assert.deepEqual(eventPayload("project_view", { project: "global-health-exhibition-2025" })!.props, { project: "global-health-exhibition-2025" });
+  assert.deepEqual(eventPayload("project_view", { project: "https://x.test/work/a?utm=1" })!.props, {}, "a raw URL is never a slug");
+  assert.deepEqual(eventPayload("project_view", { project: "Free text typed by a visitor" })!.props, {});
+  const ok = eventPayload("enquiry_success", { form: "project-brief", region: "uae", technologies: 14, with_project: true, reference: "ENQ-ABCDEFGH", name: "A Person", message: "hello", submissionId: "x" })!;
+  assert.deepEqual(ok.props, { form: "project-brief", region: "uae", technologies: 14, with_project: true }, "no reference number, name, message or submission id");
+  assert.deepEqual(eventPayload("enquiry_success", { technologies: 4000 })!.props, {}, "a count outside 0 to 100 is dropped");
+  assert.deepEqual(eventPayload("finder_completed", { state: "matches", results: 6, answers: "exhibition, 4 x 3 m" })!.props, { state: "matches", results: 6 }, "the visitor's answers are never sent");
+  assert.equal(firstTime("enquiry:1"), true); assert.equal(firstTime("enquiry:1"), false, "an enquiry is counted once");
+});

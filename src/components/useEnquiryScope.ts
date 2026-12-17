@@ -1,5 +1,6 @@
 "use client";
 
+import { trackEvent } from "./ConsentGate";
 import { useMemo, useSyncExternalStore } from "react";
 import { clearAllDismissed, clearRef, parseList, parseRef, readDismissed, readRefRaw, subscribeDismissed, subscribeRef, writeDismissed } from "@/lib/briefRef";
 import { enquiryScope } from "@/lib/briefScope";
@@ -41,7 +42,7 @@ export function useEnquiryScope(refProject: Ref | undefined) {
   /** Where a technology stands: in the visitor's own selection, included through the reference project, or not in the enquiry. */
   const stateOf = (s: string): "own" | "project" | "none" => (scope.own.includes(s) ? "own" : scope.chosen.includes(s) ? "project" : "none");
   /** The single add/remove used by catalogue and technology-page buttons. Adding is always an addition to the visitor's own selection. */
-  const toggle = (s: string) => { const st = stateOf(s); if (st === "own") removeOwn(s); else if (st === "project") toggleSuggested(s); else brief.toggle(s); };
+  const toggle = (s: string) => { const st = stateOf(s); if (st === "own") removeOwn(s); else if (st === "project") toggleSuggested(s); else { if (!brief.full) trackEvent("brief_add", { technology: s }); brief.toggle(s); } };
   /** Empty the visitor's own selection. Those the project also uses are recorded as left out, so they do not come back as suggestions. */
   const clearOwn = () => { setDismissed([...dismissed, ...scope.own.filter((x) => projectTech.includes(x))]); brief.clear(); };
   /** After an enquiry was stored: forget the selection, the reference project and what was left out (for every project looked at during

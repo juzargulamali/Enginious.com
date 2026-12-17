@@ -266,7 +266,7 @@ a { color: inherit; text-decoration: none; }
 .portrait[data-big="true"] { width: 180px; aspect-ratio: 3 / 4; height: auto; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); flex: none; }
 .profile { display: flex; gap: clamp(18px, 3vw, 36px); padding: clamp(18px, 3vw, 32px); margin-top: 28px; align-items: flex-start; }
 @media (max-width: 640px) { .profile { flex-direction: column; } }
-.tech-grid { grid-template-columns: repeat(auto-fill, minmax(var(--min, 260px), 1fr)); }
+.tech-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--min, 260px)), 1fr)); }
 .lead-grid { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
 @media (max-width: 860px) { .lead-grid { grid-template-columns: 1fr; } }
 .draft-badge { display: inline-block; font-family: var(--font-code), monospace; font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--warn); border: 1px dashed var(--warn); border-radius: 6px; padding: 2px 8px; }
@@ -331,3 +331,14 @@ a { color: inherit; text-decoration: none; }
 
 /* An image that failed to load leaves no broken-image icon or alt text behind: the component's designed fallback takes over (see Photo.tsx). */
 [data-media="failed"] .photo, [data-media="failed"] .photo-tag { display: none; }
+
+/* Phase 6: reflow at 320 CSS px (400% zoom). The header keeps its logo, brief button and menu button without sideways scrolling. */
+@media (max-width: 380px) {
+  .site-header .bar { gap: 0.4rem; }
+  .site-header .bar > a:first-child { flex: 0 1 auto; min-width: 0; margin-right: 0; }
+  .site-header .bar > a:first-child img, .site-header .bar > a:first-child svg { max-width: 100%; height: auto; }
+  .nav-cta { gap: 0.4rem; }
+  .menu-btn { padding-inline: 0.7rem; }
+}
+/* Breadcrumb links: a 24 px tall target on touch screens. */
+nav[aria-label="Breadcrumb"] a { display: inline-block; padding-block: 0.25rem; }

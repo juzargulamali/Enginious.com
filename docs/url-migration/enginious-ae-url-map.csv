@@ -1,3 +1,3 @@
-old_url,old_title,new_path,status,notes
-# Fill after the export described in docs/url-migration.md. Example (not real):,,,,
-# https://www.enginious.ae/about,About us,/company,301,
+old_url,evidence,old_title,new_path,action,status,owner,tested_result,notes
+# No rows yet: the old site could not be read and no export has been supplied (docs/url-migration.md). Example of the shape only (not a real address):,,,,,,,,
+# https://www.example.test/about-us,sitemap,About us,/company,301,proposed,Juzar,,

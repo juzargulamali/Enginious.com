@@ -10,7 +10,7 @@ import { finderPublic } from "@/lib/finder-public";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({ path: "/project-brief", title: "Your project brief", description: "Review the technologies you selected, add what you know about your event or installation, and send one clear brief to the Enginious team." });
+  return buildMetadata({ path: "/project-brief", noindex: true, title: "Your project brief", description: "Review the technologies you selected, add what you know about your event or installation, and send one clear brief to the Enginious team." });
 }
 
 /**

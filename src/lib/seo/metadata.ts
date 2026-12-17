@@ -1,7 +1,7 @@
 import "server-only";
 import type { Metadata } from "next";
 import { getContent } from "@/lib/content/load";
-import { indexingAllowed } from "./indexing";
+import { indexingAllowed, publicOrigin } from "./indexing";
 import type { ImageAsset } from "@/content/images";
 import type { SeoFields } from "@/lib/content/types";
 
@@ -19,8 +19,11 @@ export interface MetaInput {
   /** Media id(s) of images that represent the page (e.g. a project's card cover, then its first photo), used when no sharing image is set. */
   image?: string | (string | undefined)[];
   publishedTime?: string;
+  /** Transactional or personal pages (the project brief): never indexed, never given a canonical, whatever the launch settings. */
+  noindex?: boolean;
 }
 
+export const FALLBACK_SHARE_IMAGE = "/brand/enginious-share.png";
 const largest = (a: ImageAsset) => `${a.src}-${a.widths[a.widths.length - 1]}.webp`;
 
 /**
@@ -38,22 +41,29 @@ export async function buildMetadata(input: MetaInput): Promise<Metadata> {
   // page with no image at all: it falls through to the page's own picture, then to the site default.
   const imageId = [input.seo?.image, page?.image, ...(Array.isArray(input.image) ? input.image : [input.image]), def.image].find((id) => id && c.images[id]);
   const image = imageId ? c.images[imageId] : undefined;
-  const canonical = input.seo?.canonical ?? page?.canonical ?? input.path;
-  const noindex = input.seo?.noindex === true || page?.noindex === true;
+  // Last resort, so a shared link never arrives bare: the brand panel in /public (the logo on the site's background, no claims).
+  // It is used only when neither the page, its record nor Site settings provide a public picture.
+  const share = image ? { url: largest(image), width: image.width, height: image.height, alt: image.alt } : { url: FALLBACK_SHARE_IMAGE, width: 1200, height: 630, alt: c.settings.companyName };
+  const noindex = input.noindex === true || input.seo?.noindex === true || page?.noindex === true;
+  // A canonical is stated only when an approved public origin is configured (NEXT_PUBLIC_SITE_URL, https, not *.vercel.app). On a
+  // preview or local deployment metadataBase is the deployment's own host: naming it as canonical would advertise a Vercel alias.
+  // The address never carries the query string, so filters, tracking parameters and selections (?region=, ?project=, ?step=) are
+  // one page to a search engine while the visitor keeps their state.
+  const canonical = publicOrigin() && input.noindex !== true ? input.seo?.canonical ?? page?.canonical ?? input.path : undefined;
   return {
     ...(title ? { title } : {}),
     ...(description ? { description } : {}),
-    alternates: { canonical },
+    ...(canonical ? { alternates: { canonical } } : {}),
     openGraph: {
       siteName: c.settings.companyName,
       type: input.type ?? "website",
-      url: canonical,
+      ...(canonical ? { url: canonical } : {}),
       ...(title ? { title } : {}),
       ...(description ? { description } : {}),
-      ...(image ? { images: [{ url: largest(image), width: image.width, height: image.height, alt: image.alt }] } : {}),
+      images: [share],
       ...(input.publishedTime ? { publishedTime: input.publishedTime } : {}),
     },
-    twitter: { card: image ? "summary_large_image" : "summary", ...(title ? { title } : {}), ...(description ? { description } : {}), ...(image ? { images: [largest(image)] } : {}) },
+    twitter: { card: "summary_large_image", ...(title ? { title } : {}), ...(description ? { description } : {}), images: [share.url] },
     // Per-page noindex only ever ADDS restriction; the global preview/launch rules in the root layout still apply.
     ...(noindex || !indexingAllowed() ? { robots: { index: false, follow: false } } : {}),
   };

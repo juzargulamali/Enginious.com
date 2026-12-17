@@ -44,3 +44,42 @@ export function sanitizeEventProps(props: Record<string, unknown> | undefined): 
   }
   return out;
 }
+
+// ------------------------------------------------------------------------------------------------- the event map (Phase 6)
+// The ONLY events the site sends, and the only properties each may carry. Anything else is dropped before it reaches a provider.
+// Rules: no names, emails, free text, exact form inputs, attachments, raw URLs or enquiry reference numbers. A record is named by
+// its public slug only. Counts are plain numbers. docs/analytics.md holds the same table for the team.
+const SLUG_VALUE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const one = (...allowed: string[]) => (v: unknown) => typeof v === "string" && allowed.includes(v);
+const slug = (v: unknown) => typeof v === "string" && v.length <= 60 && SLUG_VALUE.test(v);
+const count = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100;
+const flag = (v: unknown) => typeof v === "boolean";
+const office = one("uae", "ksa", "europe");
+export const EVENT_MAP = {
+  /** "Start a project with ..." on a regional page. */
+  regional_cta: { region: office },
+  /** A published case study was opened. */
+  project_view: { project: slug },
+  /** The Finder showed its results. state: matches | related | none. */
+  finder_completed: { state: one("matches", "related", "none"), results: count },
+  /** A technology was added to the brief by the visitor. */
+  brief_add: { technology: slug },
+  /** The review step of the project brief was reached. */
+  brief_review: { technologies: count, with_project: flag },
+  /** An enquiry was STORED (the server confirmed it). Says nothing about email delivery. Sent once per enquiry. */
+  enquiry_success: { form: one("contact", "project-brief"), region: office, technologies: count, with_project: flag },
+} as const;
+export type EventName = keyof typeof EVENT_MAP;
+
+/** The payload that may leave the browser for one event, or null when the event is not on the map. Unknown and invalid properties are dropped. */
+export function eventPayload(name: string, props?: Record<string, unknown>): { name: EventName; props: Record<string, string | number | boolean> } | null {
+  if (!Object.prototype.hasOwnProperty.call(EVENT_MAP, name)) return null;
+  const rules = EVENT_MAP[name as EventName] as Record<string, (v: unknown) => boolean>;
+  const kept: Record<string, unknown> = {};
+  for (const [k, ok] of Object.entries(rules)) if (props && ok(props[k])) kept[k] = props[k];
+  return { name: name as EventName, props: sanitizeEventProps(kept) };
+}
+
+const sentOnce = new Set<string>();
+/** True the first time a key is seen in this page's lifetime. The key itself is never sent anywhere. */
+export function firstTime(key: string): boolean { if (sentOnce.has(key)) return false; sentOnce.add(key); return true; }
