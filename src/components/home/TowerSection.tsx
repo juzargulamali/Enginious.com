@@ -172,6 +172,7 @@ export function TowerSection() {
               <p className="tw-text">{s.body}</p>
               <ul>{s.list.map((l) => <li key={l}>{l}</li>)}</ul>
               <span className="tw-link">{s.cta} →</span>
+              {features.build && s.key === "engineering" && <span className="tw-link" style={{ marginLeft: 18 }}>Inside the build →</span>}
             </div>
           ))}
         </div>
