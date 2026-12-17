@@ -23,7 +23,7 @@
 
 .xf-q { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: clamp(18px, 3vw, 40px); margin-top: 26px; align-items: start; }
 .xf-panel { border: 1px solid var(--line); border-radius: 20px; padding: clamp(20px, 3.2vw, 40px); margin: 0; min-width: 0; background: linear-gradient(160deg, rgba(39, 205, 216, 0.06), rgba(2, 7, 11, 0.5) 46%); animation: xf-in 0.28s ease-out both; }
-.xf-panel legend { float: left; width: 100%; padding: 0; font-family: var(--font-display, inherit); font-size: clamp(1.5rem, 3vw, 2.3rem); font-weight: 600; line-height: 1.15; display: flex; gap: 16px; align-items: baseline; outline: none; }
+.xf-panel legend { float: left; width: 100%; padding: 0; font-family: var(--font-display, inherit); font-size: clamp(1.5rem, 3vw, 2.3rem); font-weight: 600; line-height: 1.15; display: flex; gap: 16px; align-items: baseline; outline: none; overflow-wrap: anywhere; } /* a long question word breaks inside the box at very large text instead of widening the page */
 .xf-panel legend + * { clear: both; }
 .xf-qn { font-family: var(--font-code), monospace; font-size: 0.9rem; color: var(--brand); letter-spacing: 0.08em; flex: none; }
 .xf-hint { margin: 10px 0 0; font-size: 0.9rem; }
