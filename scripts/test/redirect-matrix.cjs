@@ -43,6 +43,8 @@ function loadFixtures() {
   ins("/fixture-stored-with-slash/", "/careers");            // a rule saved with a trailing slash must still match both forms
   ins("/fixture-target-with-slash", "/company/");             // a destination written with a slash must not cost a second hop
   ins("/fixture-campaign", "/contact?source=legacy");         // a destination that carries its own query keeps it
+  ins("/fixture-qchain-a", "/fixture-qchain-b?x=1&k=A"); ins("/fixture-qchain-b", "/contact?y=2&k=B"); // parameters written on rules passed on the way are kept in a chain (last rule wins a clash)
+  try { ins("/fixture-frag", "/company?team=1#team"); } catch { /* the database may refuse a fragment; the unit tests cover it */ }
   ins("/fixture-chain-a", "/fixture-chain-b"); ins("/fixture-chain-b", "/fixture-chain-c"); ins("/fixture-chain-c", "/insights"); // a chain in the table is answered in one hop
   ins("/work/fixture-old-slug", "/work/cop30");               // what a slug change leaves behind (historical slug, deep dynamic route)
   ins("/technologies/fixture-old-tech", "/technologies/tri-helix");
@@ -124,7 +126,12 @@ async function check(group, p, want, opts = {}) {
   await check("B rule saved with a slash", "/fixture-stored-with-slash/", { dest: "/careers", final: 200, redirects: 1, first: 301 });
   await check("B destination written with a slash", "/fixture-target-with-slash", { dest: "/company", final: 200, redirects: 1, first: 301, firstLocation: "/company" });
   await check("B destination written with a slash", "/fixture-target-with-slash/", { dest: "/company", final: 200, redirects: 1, first: 301, firstLocation: "/company" });
-  await check("B destination with its own query", "/fixture-campaign/?utm_source=fixture", { dest: "/contact?source=legacy", final: 200, redirects: 1, first: 301 });
+  // Campaign parameters are MERGED into a destination that already has a query: destination values first (and they win a clash), then the visitor's, repeated values kept, encoding untouched.
+  const camp = await check("B destination with its own query: the visitor's campaign parameters are merged in", "/fixture-campaign/?utm_source=fixture&utm_campaign=gitex%202025&tag=a&tag=b&source=ignored&q=a%26b", { dest: "/contact?source=legacy&utm_source=fixture&utm_campaign=gitex%202025&tag=a&tag=b&q=a%26b", final: 200, redirects: 1, first: 301 });
+  ok(!/%25/.test(camp.hops[0].location || "") && /q=a%26b/.test(camp.hops[0].location || ""), "B no double encoding in the redirect address", camp.hops[0].location);
+  await check("B destination with its own query, nothing to merge", "/fixture-campaign/", { dest: "/contact?source=legacy", final: 200, redirects: 1, first: 301 });
+  await check("B chain with parameters: destination wins, earlier rule's kept, visitor's added, one hop", "/fixture-qchain-a/?utm_source=li&k=visitor", { dest: "/contact?y=2&k=B&x=1&utm_source=li", final: 200, redirects: 1, first: 301 });
+  if (psql("select count(*) from public.redirects where source_path = '/fixture-frag'") === "1") await check("B destination fragment kept with the merged query", "/fixture-frag/?utm_source=li", { dest: "/company?team=1&utm_source=li#team", final: 200, redirects: 1, first: 301 });
   for (const s of ["/fixture-chain-a", "/fixture-chain-a/", "/fixture-chain-b/"]) await check("B chain in the table", s, { dest: "/insights", final: 200, redirects: 1, first: 301, firstLocation: "/insights" });
   for (const s of ["/fixture-loop-a", "/fixture-loop-a/", "/fixture-loop-b", "/fixture-self-slash", "/fixture-self-slash/"]) await check("B loop forced into the table", s, { final: 404, maxRedirects: 1, label: "(a loop is never followed: 404)" });
   for (const s of ["/work/fixture-old-slug", "/work/fixture-old-slug/", "/work/fixture-old-slug/?ref=fixture"]) await check("B historical slug", s, { dest: "/work/cop30" + (s.includes("?") ? "?ref=fixture" : ""), final: 200, redirects: 1, first: 301 });

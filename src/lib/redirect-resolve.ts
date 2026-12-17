@@ -5,6 +5,9 @@
 //  - a rule that points at another rule is followed here, in memory, so visitors and crawlers never walk a chain;
 //  - an internal destination is written without a trailing slash (the site's canonical form), so the redirect cannot land on an
 //    address that then needs a second, slash-only redirect;
+//  - the query string is MERGED, never replaced: destination parameters first, then parameters of the rules passed on the way, then the
+//    visitor's own (campaign tags such as utm_*). On a key clash the destination wins; repeated values and the original encoding are kept;
+//    the destination's fragment is kept. Parameters are never forwarded to an external address;
 //  - loops, self-redirects (including "same path plus a slash") and over-long chains are ignored: the address is then handled
 //    as if no rule existed, which for an unknown address is an honest 404, never the homepage.
 export type Rule = { target: string; status: number };
@@ -24,9 +27,38 @@ export function cleanPath(pathname: string): string {
 }
 
 const isInternal = (target: string) => target.startsWith("/") && !target.startsWith("//") && !target.includes("\\");
-function splitTarget(target: string): { path: string; rest: string } {
-  const i = target.search(/[?#]/);
-  return i === -1 ? { path: target, rest: "" } : { path: target.slice(0, i), rest: target.slice(i) };
+type Parts = { path: string; query: string; fragment: string };
+function splitParts(target: string): Parts {
+  const h = target.indexOf("#"), withoutFragment = h === -1 ? target : target.slice(0, h), fragment = h === -1 ? "" : target.slice(h + 1);
+  const q = withoutFragment.indexOf("?");
+  return { path: q === -1 ? withoutFragment : withoutFragment.slice(0, q), query: q === -1 ? "" : withoutFragment.slice(q + 1), fragment };
+}
+const keyOf = (segment: string) => { const raw = segment.split("=")[0]; try { return decodeURIComponent(raw.replace(/\+/g, " ")); } catch { return raw; } };
+/**
+ * Merges query strings, highest precedence first. A parameter name that an earlier (higher) layer already has is dropped from the later layers;
+ * within one layer every value is kept, in order (a repeated name stays repeated). Segments are copied exactly as written, so an
+ * encoded value is never decoded and encoded again.
+ */
+export function mergeQueries(layers: string[]): string {
+  const out: string[] = [], seen = new Set<string>();
+  for (const layer of layers) {
+    const here = new Set<string>();
+    for (const segment of layer.replace(/^\?/, "").split("&")) {
+      if (!segment) continue;
+      const key = keyOf(segment);
+      if (seen.has(key)) continue;
+      out.push(segment); here.add(key);
+    }
+    for (const k of here) seen.add(k);
+  }
+  return out.join("&");
+}
+/** The address an INTERNAL rule sends a visitor to, with the visitor's own query string (as received, with or without "?") merged in. External targets are returned untouched. */
+export function withIncomingQuery(target: string, incomingSearch: string): string {
+  if (!isInternal(target)) return target;
+  const { path, query, fragment } = splitParts(target);
+  const merged = mergeQueries([query, incomingSearch]);
+  return path + (merged ? "?" + merged : "") + (fragment ? "#" + fragment : "");
 }
 
 /** Enabled rows from the table, keyed by the clean source path. Unsafe or meaningless rows are dropped here, not at request time. */
@@ -53,16 +85,22 @@ export function resolveRule(rules: Map<string, Rule>, pathname: string): Rule | 
   const seen = new Set([start]);
   let temporary: number | null = null;
   const first = rule.status;
+  const hops: Parts[] = []; // what each rule on the way says about the query and fragment
   for (let hop = 0; hop < MAX_HOPS; hop++) {
     if ((rule.status === 302 || rule.status === 307) && temporary === null) temporary = rule.status;
     // one temporary step makes the whole journey temporary: a browser must not remember it for ever
     const status = temporary ?? first;
     if (!isInternal(rule.target)) return /^https:\/\//i.test(rule.target) ? { target: rule.target, status } : null;
-    const { path, rest } = splitTarget(rule.target);
-    const next = cleanPath(path);
+    const parts = splitParts(rule.target); hops.push(parts);
+    const next = cleanPath(parts.path);
     if (seen.has(next) || RESERVED.test(next)) return null; // loop, self-redirect, or a rule aimed at the CMS or an API
     const onward = rules.get(next);
-    if (!onward) return { target: next + rest, status };
+    if (!onward) {
+      // the last rule's parameters win over the earlier rules'; the last fragment written wins
+      const query = mergeQueries(hops.map((h) => h.query).reverse());
+      const fragment = [...hops].reverse().find((h) => h.fragment)?.fragment ?? "";
+      return { target: next + (query ? "?" + query : "") + (fragment ? "#" + fragment : ""), status };
+    }
     seen.add(next);
     rule = onward;
   }

@@ -96,6 +96,19 @@ const ENQ = [
     if (touch) { await q.goto(BASE + "/admin", { waitUntil: "load" }); await q.locator("details.adm-top summary").click(); ok("mobile: the menu opens and lists the sections", await q.getByRole("link", { name: "Media library" }).first().isVisible()); await q.screenshot({ path: `${OUT}/mobile-menu.png` }); }
     await c.close();
   }
+  // Narrower phones as well (the media detail page used to be 3 px too wide at 390 and wider still at 320 and 360: its single column could not shrink below its widest content, and the file chooser was wider than a phone)
+  for (const w of [320, 360]) {
+    const c = await b.newContext({ viewport: { width: w, height: 800 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); const q = await c.newPage();
+    await q.goto(BASE + "/admin/login", { waitUntil: "load" }); await q.fill("#email", "admin@test.local"); await q.fill("#password", "correct-horse-battery"); await q.click('button[type="submit"]'); await q.waitForURL(/\/admin\/?$/);
+    const over = () => q.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, wide: [...document.querySelectorAll("body *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > document.documentElement.clientWidth + 0.5; }).length }));
+    await q.goto(BASE + "/admin/media", { waitUntil: "load" }); const lw = await over(); ok(`${w}px media library: no horizontal overflow`, lw.sw <= lw.cw + 1, JSON.stringify(lw));
+    await q.locator("a.adm-mcard").first().click(); await q.waitForSelector("#m-alt"); await sleep(500); const dw = await over();
+    ok(`${w}px media detail: no horizontal overflow and no element past the screen edge`, dw.sw <= dw.cw + 1 && dw.wide === 0, JSON.stringify(dw));
+    await q.screenshot({ path: `${OUT}/mobile-${w}-media-detail.png` });
+    await q.goto(BASE + "/admin/content/project?q=Dubai%20Airshow", { waitUntil: "load" }); await q.locator("table.adm-table a.t").first().click(); await q.waitForSelector("#ed-title"); await sleep(500); const ew = await over();
+    ok(`${w}px project editor: no horizontal overflow`, ew.sw <= ew.cw + 1, JSON.stringify(ew));
+    await c.close();
+  }
   await b.close();
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

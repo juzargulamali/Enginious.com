@@ -1,6 +1,6 @@
-import { test } from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
-import { cleanPath, normaliseRules, resolveRule, RESERVED, FILE_LIKE } from "./redirect-resolve";
+import { cleanPath, mergeQueries, normaliseRules, resolveRule, withIncomingQuery, RESERVED, FILE_LIKE } from "./redirect-resolve";
 
 const rows = (list: [string, string, number?][]) => normaliseRules(list.map(([source_path, target, status_code = 301]) => ({ source_path, target, status_code })));
 
@@ -93,4 +93,44 @@ test("nothing ever resolves to the homepage unless a rule says so", () => {
   assert.equal(resolveRule(rules, "/home-old/")?.target, "/");
   assert.equal(resolveRule(rules, "/anything-else"), null);
   assert.equal(resolveRule(rules, "/"), null);
+});
+
+// ---- campaign parameters: merged, never lost (final targeted correction)
+test("a destination's own query and the visitor's campaign parameters are both kept; the destination wins a clash", () => {
+  assert.equal(withIncomingQuery("/contact?source=legacy", "?utm_source=linkedin&utm_campaign=gitex"), "/contact?source=legacy&utm_source=linkedin&utm_campaign=gitex");
+  assert.equal(withIncomingQuery("/contact?source=legacy", "?source=linkedin&utm_source=li"), "/contact?source=legacy&utm_source=li");
+  assert.equal(withIncomingQuery("/contact", "?utm_source=li"), "/contact?utm_source=li");
+  assert.equal(withIncomingQuery("/contact?source=legacy", ""), "/contact?source=legacy");
+  assert.equal(withIncomingQuery("/contact", ""), "/contact");
+  assert.equal(withIncomingQuery("/contact", "?"), "/contact");
+});
+test("repeated visitor values stay repeated; encoded values are copied as written (no double encoding)", () => {
+  assert.equal(withIncomingQuery("/work?a=1", "?tag=a&tag=b&tag=c"), "/work?a=1&tag=a&tag=b&tag=c");
+  assert.equal(withIncomingQuery("/work", "?utm_campaign=gitex%202025&q=a%26b%3Dc&p=100%25&plus=a+b"), "/work?utm_campaign=gitex%202025&q=a%26b%3Dc&p=100%25&plus=a+b");
+  assert.equal(withIncomingQuery("/work?note=a%20b", "?utm_term=%E2%9C%93"), "/work?note=a%20b&utm_term=%E2%9C%93");
+  // a name written in encoded form still counts as the same name for the clash rule
+  assert.equal(withIncomingQuery("/work?utm%5Fsource=dest", "?utm_source=visitor&utm_medium=m"), "/work?utm%5Fsource=dest&utm_medium=m");
+  assert.equal(withIncomingQuery("/work?flag", "?flag=1&other"), "/work?flag&other");
+});
+test("a fragment on the destination is kept, after the merged query", () => {
+  assert.equal(withIncomingQuery("/contact?x=1#form", "?utm_source=li"), "/contact?x=1&utm_source=li#form");
+  assert.equal(withIncomingQuery("/contact#form", "?utm_source=li"), "/contact?utm_source=li#form");
+  assert.equal(withIncomingQuery("/contact#form", ""), "/contact#form");
+});
+test("an external destination never receives the visitor's parameters", () => {
+  assert.equal(withIncomingQuery("https://www.example.org/page?x=1", "?utm_source=li"), "https://www.example.org/page?x=1");
+  assert.equal(withIncomingQuery("//evil.example/x", "?a=1"), "//evil.example/x"); // not an internal address: left exactly as it is (the rule loader refuses it anyway)
+});
+test("parameters on rules passed on the way are kept in a chain: the last rule wins, then the earlier ones, then the visitor", () => {
+  const rules = rows([["/a", "/b?x=1&k=A"], ["/b", "/c?y=2&k=B#form"]]);
+  const r = resolveRule(rules, "/a/");
+  assert.equal(r?.target, "/c?y=2&k=B&x=1#form");
+  assert.equal(withIncomingQuery(r!.target, "?z=3&k=visitor&x=visitor"), "/c?y=2&k=B&x=1&z=3#form");
+  assert.equal(resolveRule(rows([["/a", "/b#one"], ["/b", "/c"]]), "/a")?.target, "/c#one");
+  assert.equal(resolveRule(rows([["/a", "/b?x=1"], ["/b", "/c"]]), "/a")?.target, "/c?x=1");
+});
+test("one hop is kept: merging adds parameters, never a second redirect, and a loop with queries is still ignored", () => {
+  const rules = rows([["/a", "/b?x=1"], ["/b", "/a?y=2"]]);
+  assert.equal(resolveRule(rules, "/a"), null);
+  assert.deepEqual(mergeQueries(["a=1&a=2", "a=3&b=4", "b=5&c=6"]), "a=1&a=2&b=4&c=6");
 });

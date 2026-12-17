@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { findRedirect } from "@/lib/redirect-map";
-import { cleanPath, FILE_LIKE, RESERVED } from "@/lib/redirect-resolve";
+import { cleanPath, FILE_LIKE, RESERVED, withIncomingQuery } from "@/lib/redirect-resolve";
 
 /**
  * Proxy (Next 16 "middleware"):
@@ -70,14 +70,13 @@ export async function proxy(request: NextRequest) {
     if (rule) {
       // Defence in depth (the database already refuses unsafe targets): an internal rule must stay on this origin, an external one must be plain https.
       const internal = rule.target.startsWith("/");
+      // The visitor's own parameters (campaign tags) are merged into an INTERNAL destination, destination values winning on a clash; an external
+      // destination never receives them. The merge works on the text as written, so nothing is encoded twice.
       let dest: URL | null = null;
-      try { dest = internal ? new URL(request.nextUrl.origin + rule.target) : new URL(rule.target); } catch { dest = null; }
+      try { dest = internal ? new URL(request.nextUrl.origin + withIncomingQuery(rule.target, search)) : new URL(rule.target); } catch { dest = null; }
       if (dest && internal && dest.origin !== request.nextUrl.origin) dest = null;
       if (dest && !internal && (dest.protocol !== "https:" || dest.username || dest.password)) dest = null;
-      if (dest) {
-        if (internal && !dest.search && search) dest.search = search;
-        return NextResponse.redirect(dest, rule.status as 301 | 302 | 307 | 308);
-      }
+      if (dest) return NextResponse.redirect(dest, rule.status as 301 | 302 | 307 | 308);
     }
   }
   return slashed ? dropSlash(request, clean, search) : NextResponse.next();

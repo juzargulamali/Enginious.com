@@ -23,16 +23,18 @@ fi
 if has build; then fresh; run production-build bash scripts/test/start-app.sh; fi
 if has e2e; then
   # the standard production build is reused; each suite gets a fresh database and an emptied content cache
-  for s in admin-e2e public-e2e auth-e2e enquiry-e2e media-e2e pdf-e2e health-e2e correction-e2e regions-e2e cms-fixes-e2e site-fixes-e2e video-region-e2e showroom-visual-e2e showroom-lifecycle-e2e phase3-e2e phase4-e2e phase4-fix-e2e phase5-e2e reference-e2e admin-visual hosted-rehearsal; do
+  for s in ${E2E_SUITES:-admin-e2e public-e2e auth-e2e enquiry-e2e media-e2e pdf-e2e health-e2e correction-e2e regions-e2e cms-fixes-e2e site-fixes-e2e video-region-e2e showroom-visual-e2e showroom-lifecycle-e2e phase3-e2e phase4-e2e phase4-fix-e2e phase5-e2e reference-e2e admin-visual hosted-rehearsal redirect-outage}; do
     run "$s" env REUSE_BUILD=1 bash scripts/test/e2e.sh "$s"
   done
   # PR #19 visual corrections: their own fixtures, loaded after a fresh database
-  run visual-fixes-e2e bash -c 'fresh() { bash scripts/test/db-reset.sh >/dev/null 2>&1; bash scripts/test/start-mock.sh >/dev/null; bash scripts/test/seed-users.sh >/dev/null; bash scripts/test/restart-app.sh; }; fresh && node scripts/test/visual-fixes-setup.cjs && node scripts/test/visual-fixes-e2e.cjs'
+  [[ " ${SKIP:-} " == *" visual-fixes-e2e "* ]] || run visual-fixes-e2e bash -c 'fresh() { bash scripts/test/db-reset.sh >/dev/null 2>&1; bash scripts/test/start-mock.sh >/dev/null; bash scripts/test/seed-users.sh >/dev/null; bash scripts/test/restart-app.sh; }; fresh && node scripts/test/visual-fixes-setup.cjs && node scripts/test/visual-fixes-e2e.cjs'
 fi
 if has redirects; then
   # closed build, standard fixtures (rules are loaded by the matrix itself), then with the database stand-in stopped
   run redirect-matrix-closed bash -c 'bash scripts/test/db-reset.sh >/dev/null 2>&1; bash scripts/test/start-mock.sh >/dev/null; bash scripts/test/seed-users.sh >/dev/null; bash scripts/test/restart-app.sh; OUT='"$O"'/redirects LABEL=final node scripts/test/redirect-matrix.cjs'
-  run redirect-matrix-outage bash -c 'fuser -k 54321/tcp >/dev/null 2>&1; sleep 1; bash scripts/test/restart-app.sh; OUTAGE=1 OUT='"$O"'/redirects LABEL=final node scripts/test/redirect-matrix.cjs; rc=$?; bash scripts/test/start-mock.sh >/dev/null; exit $rc'
+  # COLD START with the database stand-in unreachable: the keys are read while it runs, then it is stopped and a NEW app instance is started with them
+  # (restart-app.sh would start the app with no keys at all, which tests "not configured", not "unreachable"). The warm-cache scenario is redirect-outage.cjs.
+  run redirect-matrix-outage-cold bash -c 'K=$(curl -s localhost:54321/__mock/keys); AN=$(echo "$K" | node -e "process.stdin.on(\"data\",d=>console.log(JSON.parse(d).anon))"); SV=$(echo "$K" | node -e "process.stdin.on(\"data\",d=>console.log(JSON.parse(d).service))"); fuser -k 54321/tcp >/dev/null 2>&1; sleep 1; fuser -k 3300/tcp >/dev/null 2>&1; sleep 0.7; rm -rf .next/cache/fetch-cache; (NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=$AN SUPABASE_SERVICE_ROLE_KEY=$SV RATE_LIMIT_SALT=test-salt REDIRECT_MAP_TTL_MS=1000 nohup node node_modules/next/dist/bin/next start -p 3300 >/var/tmp/pgtest/app.log 2>&1 &); for i in $(seq 1 40); do sleep 0.5; curl -s -o /dev/null localhost:3300/privacy && break; done; sleep 1; OUTAGE=1 OUT='"$O"'/redirects LABEL=final node scripts/test/redirect-matrix.cjs; rc=$?; bash scripts/test/start-mock.sh >/dev/null; exit $rc'
 fi
 if has special; then
   run indexing-check bash scripts/test/indexing-check.sh
