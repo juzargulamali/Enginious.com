@@ -24,6 +24,10 @@ const ADMIN_ONLY = [
 ];
 
 const nextConfig: NextConfig = {
+  // Trailing slashes are normalised in src/proxy.ts AFTER the CMS redirect lookup, so an old address answers in one redirect whether
+  // or not it was typed with a slash. Do not remove this without moving that logic: the proxy is then the only thing that keeps
+  // "/page/" from being served as a second copy of "/page".
+  skipTrailingSlashRedirect: true,
   async headers() {
     const always = [
       { source: "/:path*", headers: SECURITY },

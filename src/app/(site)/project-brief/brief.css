@@ -48,8 +48,8 @@ span.chip { cursor: default; }
 @media (max-width: 640px) {
   .pb-ref { grid-template-columns: auto 1fr; }
   .pb-ref .btn { grid-column: 1 / -1; }
-  .pb-techs { grid-template-columns: 1fr; }
-  .pb .two-fields { grid-template-columns: 1fr; }
+  .pb-techs { grid-template-columns: minmax(0, 1fr); }
+  .pb .two-fields { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---- correction pass: compact brief summary, available on every step before the review ---- */

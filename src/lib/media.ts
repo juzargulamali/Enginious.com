@@ -7,6 +7,9 @@ const base = () => (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "
 /** Public URL of an object in a public bucket. */
 export const publicUrl = (bucket: "media" | "documents", path: string) => `${base()}/storage/v1/object/public/${bucket}/${path}`;
 
+/** The fixed public address of the company profile PDF (served by app/company-profile.pdf; the file itself is chosen in Site settings). */
+export const COMPANY_PROFILE_PATH = "/company-profile.pdf";
+
 export interface MediaLike { storage_path: string; variants?: number[] | null; kind?: string; visibility?: string }
 
 /** Responsive derivative URL (e.g. images/<uuid>/img-960.webp). Never the original. */

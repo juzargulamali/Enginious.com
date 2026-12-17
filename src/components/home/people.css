@@ -41,7 +41,7 @@
 .tg-msg { padding-left: clamp(16px, 2.4vw, 32px); border-left: 1px solid var(--line); }
 .tg-msg p { color: #cfe3e7; font-size: 1.05rem; }
 .tg-msg .soft { color: var(--muted); font-size: 0.95rem; }
-@media (max-width: 760px) { .tg-profile { grid-template-columns: 1fr; } .tg-msg { padding: 14px 0 0; border: 0; border-top: 1px solid var(--line); } .tg-stage { height: 520px; --step: 34vw; } .tg-card { width: 58vw; } }
+@media (max-width: 760px) { .tg-profile { grid-template-columns: minmax(0, 1fr); } .tg-msg { padding: 14px 0 0; border: 0; border-top: 1px solid var(--line); } .tg-stage { height: 520px; --step: 34vw; } .tg-card { width: 58vw; } }
 /* List view (simple alternative layout) */
 .tl { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
 .tl li { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: rgba(5, 16, 26, 0.6); }
@@ -59,3 +59,8 @@
 
 /* A supplied portrait replaces the monogram artwork; the monogram only shows if the image fails to load. */
 .tg-face[data-media="pending"] .tg-mono, .tg-face[data-media="loaded"] .tg-mono { display: none; }
+
+/* Enlarged text: the caption column may be narrower than a long name, and on a phone the card widens (up to 84% of the screen) as
+   the text grows, so a name is not cut by the card's edge. At ordinary text sizes the card is exactly as wide as before. */
+.tg-cap { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) { .tg-card { width: max(58vw, min(84vw, 11.6rem)); } }

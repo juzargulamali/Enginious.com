@@ -97,14 +97,14 @@
 @keyframes xf-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .xf-panel, .xf-card { animation: none; } .xf-opt, .xf-opt::after, .xf-progress button { transition: none; } }
 @media (max-width: 900px) {
-  .xf-q { grid-template-columns: 1fr; }
+  .xf-q { grid-template-columns: minmax(0, 1fr); }
   .xf-live { position: static; order: 2; }
-  .xf-card { grid-template-columns: 1fr; }
+  .xf-card { grid-template-columns: minmax(0, 1fr); }
   .xf-pic { aspect-ratio: 16 / 9; min-height: 0; align-self: auto; }
 }
 @media (max-width: 560px) {
-  .xf-opts { grid-template-columns: 1fr; }
-  .xf-dims { grid-template-columns: 1fr; }
+  .xf-opts { grid-template-columns: minmax(0, 1fr); }
+  .xf-dims { grid-template-columns: minmax(0, 1fr); }
   .xf-nav-r { width: 100%; justify-content: space-between; }
   .xf-dock { bottom: 8px; padding: 12px 14px; }
   .xf-answers .chip { min-height: 44px; }
