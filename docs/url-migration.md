@@ -55,6 +55,10 @@ These pages were not opened; only their presence in the old sitemap was read. Wh
 | Host variants (`enginious.ae`, `www.enginious.ae`, http) | not a per-path matter: at cutover the non-chosen host and http redirect to the chosen https host (Vercel domain settings), then the path rule applies. Whether that is one hop or two on the real domain is **not tested** and must be measured at the rehearsal (LAUNCH.md D5, D6) |
 | PDF | CMS redirects cannot serve it: the request filter skips addresses ending in `.pdf`. Needs the approved file at the same path, or a small developer change. Not done |
 
+## Mandatory before domain cutover (not done; stop/go rows S11 and S12 in LAUNCH.md)
+1. **One-hop redirects for trailing-slash addresses.** Engineering change in `src/proxy.ts`, then repeat the local test and the rehearsal test. Deliberately not changed in the Phase 6 corrections, because it alters slash handling for every address.
+2. **The company profile PDF.** Owner decides keep, replace or retire; if kept or replaced, the approved file must answer at its old address. CMS redirects cannot serve it.
+
 ## Still required from the owner before any activation
 1. A crawl or Search Console export to confirm the list is complete: the sitemap lists 21 addresses, but four of the owner's ten are not in it, so other unlisted pages may exist.
 2. The top landing pages by visits and any pages with links from other sites.

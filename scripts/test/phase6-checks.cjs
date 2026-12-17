@@ -10,14 +10,15 @@ const note = (m) => { lines.push("NOTE " + m); console.log("NOTE " + m); };
 const { execSync } = require("child_process");
 const sql = (q) => { try { execSync(`psql -h /var/tmp/pgtest -p 54329 -U postgres -d enginious_test -q -At -c "${q}"`, { stdio: "pipe" }); } catch { /* local stand-in only */ } };
 // Fixture analytics adapter (stands in for a provider script). Served from localhost only; counts how often it is requested.
-let hits = 0;
+let hits = 0, delayMs = 0; // delayMs holds the adapter response back, to test events that come before the provider has loaded
 const ADAPTER = `window.__adapterCalls = 0; window.__enginiousTrack = function (n, p) { window.__adapterCalls++; if (window.__adapterMode === "throw") throw new Error("fixture provider failure"); if (window.__adapterMode === "reject") return Promise.reject(new Error("fixture provider rejection")); if (window.__cap) window.__cap(n, p); };`;
-const srv = require("http").createServer((q, r) => { if (q.url.startsWith("/adapter.js")) { hits++; r.setHeader("Content-Type", "application/javascript"); r.end(ADAPTER); } else r.end(""); });
+const srv = require("http").createServer((q, r) => { if (q.url.startsWith("/adapter.js")) { hits++; r.setHeader("Content-Type", "application/javascript"); setTimeout(() => r.end(ADAPTER), delayMs); } else r.end(""); });
 (async () => {
   await new Promise((r) => srv.listen(54398, "127.0.0.1", r));
   const b = await chromium.launch();
   const html = await (await fetch(BASE + "/work")).text(); const slug = (html.match(/href="\/work\/([a-z0-9-]+)"/) || [])[1];
   const ROUTES = [["home", "/"], ["work", "/work"], ["case-study", "/work/" + slug], ["uae", "/uae"], ["contact", "/contact"], ["finder", "/experience-finder"], ["technologies", "/technologies"]];
+  if (process.env.ONLY_ANALYTICS) ROUTES.length = 0; // focused run: skip the accessibility pass
   for (const [name, path] of ROUTES) {
     // desktop: keyboard, focus, sticky, contrast
     const c = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, reducedMotion: "reduce" }); await c.addInitScript(() => localStorage.setItem("enginious-consent-v1", "denied")); const p = await c.newPage();
@@ -54,7 +55,7 @@ const srv = require("http").createServer((q, r) => { if (q.url.startsWith("/adap
     await m.close();
   }
   // form errors: empty contact submit
-  { const c = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await c.newPage(); await p.goto(BASE + "/contact", { waitUntil: "load" }); await sleep(900);
+  if (!process.env.ONLY_ANALYTICS) { const c = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await c.newPage(); await p.goto(BASE + "/contact", { waitUntil: "load" }); await sleep(900);
     await p.locator(".ct-form button[type=submit]").first().click().catch(() => {}); await sleep(700);
     const r = await p.evaluate(() => ({ invalid: document.querySelectorAll(".ct-form [aria-invalid=true], .ct-form :invalid").length, alert: !!document.querySelector(".ct-form [role=alert], .ct-form [aria-live]"), focus: document.activeElement ? document.activeElement.tagName : "" }));
     ok(r.invalid > 0 && /INPUT|TEXTAREA|SELECT/.test(r.focus), "contact: empty submit marks the invalid fields and moves focus to the first one", JSON.stringify(r)); await c.close(); }
@@ -105,6 +106,30 @@ const srv = require("http").createServer((q, r) => { if (q.url.startsWith("/adap
     await w.p.locator("[data-consent-toggle='granted']").click(); await sleep(300); const h1 = hits; await w.p.reload({ waitUntil: "load" }); await sleep(900);
     ok(hits === h1 && (await w.p.locator("script[data-enginious-analytics]").count()) === 0 && (await w.p.evaluate(() => typeof window.__enginiousTrack)) === "undefined", "withdrawal: after a full page load the provider script is neither requested nor present");
     await w.c.close(); }
+  // ---- events queued BEFORE the provider has loaded, across a withdrawal (the provider script is held back for 5 s)
+  const techLink = async (p) => { await p.evaluate(() => { const a = [...document.querySelectorAll("a[href='/technologies']")].find((x) => x.getClientRects().length); a && a.click(); }); await p.waitForURL(/\/technologies$/, { timeout: 8000 }).catch(() => {}); await p.waitForSelector(".tcard-brief", { timeout: 8000 }).catch(() => {}); await sleep(500); };
+  const loadedYet = (p) => p.evaluate(() => typeof window.__enginiousTrack === "function");
+  { delayMs = 5000; const q = await open("granted"); const h0 = hits; await q.p.goto(`${BASE}/work/${slug}`, { waitUntil: "domcontentloaded" }); await sleep(1200);
+    ok(!(await loadedYet(q.p)) && q.ev.length === 0, "queue: a project view before the provider has loaded is held back, not sent", `${q.ev.length} event(s)`);
+    await q.p.locator("[data-consent-toggle='granted']").click(); await sleep(250); await q.p.locator("[data-consent-toggle='denied']").click(); await sleep(250);
+    ok((await q.p.evaluate(() => localStorage.getItem("enginious-consent-v1"))) === "granted" && !(await loadedYet(q.p)), "queue: consent withdrawn and granted again while the provider is still loading");
+    await techLink(q.p); const btn = q.p.locator(".tcard-brief[data-brief-state='none']").first(); await btn.click(); await sleep(300); const still = !(await loadedYet(q.p));
+    ok((await q.p.locator(".tcard-brief[data-brief-state='own']").count()) >= 1, "queue: Add to brief works while the provider is still loading");
+    await q.p.waitForFunction(() => typeof window.__enginiousTrack === "function", null, { timeout: 15000 }).catch(() => {}); await sleep(600);
+    ok(still && JSON.stringify(names(q.ev)) === JSON.stringify(["brief_add"]), "queue: after re-grant only the NEW event is delivered when the provider loads; the one queued before the withdrawal is gone", `still loading at click: ${still}; delivered: ${names(q.ev).join(",") || "nothing"}`);
+    await sleep(800); ok(q.ev.length === 1 && hits === h0 + 1 && (await q.p.locator("script[data-enginious-analytics]").count()) === 1, "queue: one delivery, one provider script, one request (no duplicate registration)", `${q.ev.length} event(s), ${hits - h0} request(s)`);
+    fs.writeFileSync(`${OUT}/events-queue-regrant.json`, JSON.stringify(q.ev, null, 1)); ok(q.errs.length === 0, "queue: no page error", q.errs.join(" | ")); await q.c.close(); }
+  { delayMs = 4000; const q = await open("granted"); await q.p.goto(`${BASE}/work/${slug}`, { waitUntil: "domcontentloaded" }); await sleep(1000);
+    await q.p.locator("[data-consent-toggle='granted']").click(); await sleep(200);
+    await q.p.waitForFunction(() => typeof window.__enginiousTrack === "function", null, { timeout: 15000 }).catch(() => {}); await sleep(600);
+    ok(q.ev.length === 0, "queue: withdrawal while the provider loads is respected (nothing delivered when it arrives)", JSON.stringify(q.ev));
+    await techLink(q.p); await q.p.locator(".tcard-brief[data-brief-state='none']").first().click(); await sleep(400);
+    ok(q.ev.length === 0 && (await q.p.locator(".tcard-brief[data-brief-state='own']").count()) >= 1, "queue: still withdrawn after the provider loaded: the action works and nothing is sent"); await q.c.close(); }
+  { delayMs = 4000; const q = await open("granted", "throw"); await q.p.goto(`${BASE}/work/${slug}`, { waitUntil: "domcontentloaded" }); await sleep(800); await techLink(q.p);
+    const btn = q.p.locator(".tcard-brief[data-brief-state='none']").first(); await btn.click(); await sleep(300);
+    await q.p.waitForFunction(() => typeof window.__enginiousTrack === "function", null, { timeout: 15000 }).catch(() => {}); await sleep(600);
+    ok((await q.p.evaluate(() => window.__adapterCalls)) === 2 && q.errs.length === 0 && (await q.p.locator(".tcard-brief[data-brief-state='own']").count()) >= 1, "queue: a provider that throws on the queued events is offered each once, and neither the page nor the brief is affected", `adapter calls ${await q.p.evaluate(() => window.__adapterCalls)}, errors ${q.errs.length}`); await q.c.close(); }
+  delayMs = 0;
   // failed storage: no success event, the visitor sees the error, a retry stores once and counts once
   { const f = await open("granted"); await journey(f.p); const base = f.ev.length;
     await f.p.route("**/api/enquiries", (r) => r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "fixture storage failure" }) })); await send(f.p);

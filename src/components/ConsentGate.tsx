@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { dispatchEvent, isAllowedAnalyticsSrc, readConsent, writeConsent, type Consent, type EventName } from "@/lib/consent";
+import { CONSENT_KEY, createTracker, isAllowedAnalyticsSrc, readConsent, writeConsent, type Consent, type EventName } from "@/lib/consent";
 
 /**
  * The analytics INTEGRATION POINT. It is inert unless NEXT_PUBLIC_ANALYTICS_SRC is set to an https script URL
@@ -28,28 +28,16 @@ const MARK = "data-enginious-analytics";
  */
 export function trackEvent(name: EventName, props?: Record<string, unknown>): void {
   if (typeof window === "undefined" || !ENABLED) return;
-  let sink: unknown; let consent: Consent = "unset";
-  try { consent = readConsent(); sink = (window as unknown as { __enginiousTrack?: unknown }).__enginiousTrack; } catch { return; }
-  if (consent !== "granted") return;
-  // The provider script loads after the page is interactive, so an event from the first screen (a project view) can come before the
-  // provider's function exists. Such events wait in a short list and are handed over when the script has loaded (flushPending).
-  if (typeof sink !== "function") { if (pending.length < MAX_PENDING) pending.push([name, props]); return; }
-  dispatchEvent({ enabled: ENABLED, consent, sink, name, props });
+  tracker.track(name, props);
 }
 
-const MAX_PENDING = 20;
-let pending: [EventName, Record<string, unknown> | undefined][] = [];
-/** Called once the provider script has loaded (or failed). Consent is read again: events queued before a withdrawal are dropped. */
-function flushPending(loaded: boolean): void {
-  const queued = pending; pending = [];
-  if (!loaded) return;
-  try {
-    const sink = (window as unknown as { __enginiousTrack?: unknown }).__enginiousTrack;
-    for (const [name, props] of queued) dispatchEvent({ enabled: ENABLED, consent: readConsent(), sink, name, props });
-  } catch { /* analytics never interrupts the page */ }
-}
+// Queueing, withdrawal and delivery rules live in lib/consent.ts (createTracker) and are unit-tested there. An event that comes before
+// the provider script has loaded waits in a short list; withdrawing consent empties that list at once, so re-granting starts clean.
+const tracker = createTracker({ enabled: ENABLED, consent: () => readConsent(), sink: () => (window as unknown as { __enginiousTrack?: unknown }).__enginiousTrack });
 
-const choose = (v: Exclude<Consent, "unset">) => { writeConsent(v); listeners.forEach((l) => l()); };
+const choose = (v: Exclude<Consent, "unset">) => { writeConsent(v); tracker.consentChanged(v); listeners.forEach((l) => l()); };
+// A choice made in another tab of the same browser applies here too: a withdrawal there empties this page's queue.
+if (typeof window !== "undefined" && ENABLED) window.addEventListener("storage", (e) => { if (e.key === null || e.key === CONSENT_KEY) { tracker.consentChanged(readConsent()); listeners.forEach((l) => l()); } });
 
 /**
  * Footer control to change the analytics choice later. Rendered only when a provider is configured and a choice has been made (so it
@@ -73,7 +61,7 @@ export function ConsentGate() {
     const s = document.createElement("script");
     s.src = SRC!; s.defer = true; s.setAttribute(MARK, "");
     if (DOMAIN) s.setAttribute("data-domain", DOMAIN);
-    s.addEventListener("load", () => flushPending(true)); s.addEventListener("error", () => flushPending(false));
+    s.addEventListener("load", () => tracker.providerLoaded(true)); s.addEventListener("error", () => tracker.providerLoaded(false));
     document.head.appendChild(s);
   }, [enabled, consent]);
 

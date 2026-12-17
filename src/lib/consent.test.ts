@@ -66,3 +66,82 @@ test("dispatch boundary: needs a configured provider AND granted consent; a fail
   assert.equal(unhandled, 0, "a rejecting provider leaves no unhandled rejection");
   assert.doesNotThrow(() => dispatchEvent({ ...base, props: Object.create({ get technology() { throw new Error("hostile props"); } }) }));
 });
+
+// A small stand-in for the page: the visitor's choice, and a provider whose function appears when its script "loads".
+const model = async (opts: { enabled?: boolean } = {}) => {
+  const { createTracker } = await import("./consent");
+  const state: { consent: "granted" | "denied" | "unset"; sink: unknown } = { consent: "granted", sink: undefined };
+  const got: [string, unknown][] = [];
+  const t = createTracker({ enabled: opts.enabled ?? true, consent: () => state.consent, sink: () => state.sink });
+  const choose = (c: "granted" | "denied") => { state.consent = c; t.consentChanged(c); };
+  const load = (sink: unknown = (n: string, p: unknown) => { got.push([n, p]); }) => { state.sink = sink; t.providerLoaded(true); };
+  return { t, state, got, choose, load };
+};
+
+test("queue: the reviewer's sequence (grant, queue, withdraw, re-grant, provider loads) delivers nothing old", async () => {
+  const m = await model();
+  m.t.track("finder_completed", { state: "matches", results: 3 });
+  assert.equal(m.t.size(), 1, "queued while the provider is still loading");
+  m.choose("denied");
+  assert.equal(m.t.size(), 0, "withdrawal clears the queue immediately");
+  m.choose("granted");
+  assert.equal(m.t.size(), 0, "re-granting does not restore it");
+  m.load();
+  assert.deepEqual(m.got, [], "the event queued before the withdrawal is never delivered");
+});
+
+test("queue: new events after re-grant work normally, queued or direct, each delivered once", async () => {
+  const m = await model();
+  m.t.track("project_view", { project: "old-one" });
+  m.choose("denied"); m.choose("granted");
+  m.t.track("brief_add", { technology: "tri-helix" });        // provider still loading: queued in the new consent period
+  m.load();
+  assert.deepEqual(m.got, [["brief_add", { technology: "tri-helix" }]]);
+  m.t.track("brief_add", { technology: "holofan" });           // provider present: direct
+  assert.deepEqual(m.got.map((g) => g[0]), ["brief_add", "brief_add"]);
+  m.t.providerLoaded(true); m.t.providerLoaded(true);          // a second "load" must not replay anything
+  assert.equal(m.got.length, 2, "no duplicate delivery");
+});
+
+test("queue: withdrawal while the provider loads is respected, also when only storage changed (no consentChanged call)", async () => {
+  const a = await model();
+  a.t.track("project_view", { project: "p" }); a.choose("denied"); a.load();
+  assert.deepEqual(a.got, []);
+  a.t.track("brief_add", { technology: "x" });
+  assert.deepEqual(a.got, [], "still withdrawn: nothing is sent although the provider is now loaded");
+  const b = await model();
+  b.t.track("project_view", { project: "p" }); b.t.track("brief_add", { technology: "x" });
+  b.state.consent = "denied";                                  // changed elsewhere; this page was not told
+  b.load();
+  assert.deepEqual(b.got, [], "consent is read again at delivery");
+  b.state.consent = "granted"; b.t.providerLoaded(true);
+  assert.deepEqual(b.got, [], "and the dropped events do not come back");
+  const c = await model();
+  c.t.track("project_view", { project: "p" }); c.state.consent = "denied"; c.t.track("brief_add", { technology: "x" });
+  assert.equal(c.t.size(), 0, "any call that sees a withdrawal empties the queue");
+});
+
+test("queue: bounded, dropped when the script fails, inert without a provider, and failures never reach the caller", async () => {
+  const m = await model();
+  for (let i = 0; i < 50; i++) m.t.track("brief_add", { technology: "t" + i });
+  assert.equal(m.t.size(), 20);
+  m.t.providerLoaded(false);
+  assert.equal(m.t.size(), 0, "script failed to load: queue dropped");
+  m.load(); assert.deepEqual(m.got, []);
+  const off = await model({ enabled: false });
+  off.state.sink = () => { throw new Error("must never be called"); };
+  assert.doesNotThrow(() => off.t.track("brief_add", { technology: "x" })); assert.equal(off.t.size(), 0);
+  const bad = await model();
+  bad.t.track("brief_add", { technology: "a" }); bad.t.track("brief_add", { technology: "b" });
+  let calls = 0;
+  assert.doesNotThrow(() => bad.load(() => { calls++; throw new Error("provider failure"); }));
+  assert.equal(calls, 2, "each queued event was offered once; the failure of one did not stop or repeat the others");
+  assert.doesNotThrow(() => bad.t.track("brief_add", { technology: "c" }));
+  let unhandled = 0; const on = () => { unhandled++; }; process.on("unhandledRejection", on);
+  bad.state.sink = () => Promise.reject(new Error("provider rejected"));
+  assert.doesNotThrow(() => bad.t.track("brief_add", { technology: "d" }));
+  await new Promise((r) => setTimeout(r, 20)); process.off("unhandledRejection", on);
+  assert.equal(unhandled, 0);
+  const hostile = (await import("./consent")).createTracker({ enabled: true, consent: () => { throw new Error("storage blocked"); }, sink: () => undefined });
+  assert.doesNotThrow(() => { hostile.track("brief_add", { technology: "x" }); hostile.providerLoaded(true); });
+});

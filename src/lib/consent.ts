@@ -102,6 +102,41 @@ export function dispatchEvent(o: { enabled: boolean; consent: Consent; sink: unk
   }
 }
 
+/**
+ * The whole event path as one object, so its rules can be tested without a browser. `enabled` is fixed per build (a provider is
+ * configured); `consent` and `sink` are read fresh on every call (the visitor's choice now, and the provider's function if its script
+ * has defined one).
+ *
+ * Events that happen while consent is granted but before the provider's script has loaded wait in a short list. That list belongs to
+ * ONE period of consent: it is emptied the moment consent is anything other than "granted" (consentChanged, or any call that sees it),
+ * so an event queued before a withdrawal can never be delivered after a later re-grant. Nothing here throws.
+ */
+export function createTracker(o: { enabled: boolean; consent: () => Consent; sink: () => unknown; max?: number }) {
+  const max = o.max ?? 20;
+  let pending: [string, Record<string, unknown> | undefined][] = [];
+  const read = (): { consent: Consent; sink: unknown } => { try { return { consent: o.consent(), sink: o.sink() }; } catch { return { consent: "unset", sink: undefined }; } };
+  return {
+    /** One event. Sent now, queued until the provider loads, or dropped. */
+    track(name: string, props?: Record<string, unknown>): void {
+      if (!o.enabled) return;
+      const { consent, sink } = read();
+      if (consent !== "granted") { pending = []; return; }
+      if (typeof sink !== "function") { if (pending.length < max) pending.push([name, props]); return; }
+      dispatchEvent({ enabled: true, consent, sink, name, props });
+    },
+    /** Call whenever the visitor's choice changes (this tab or another). Withdrawal or refusal empties the queue at once. */
+    consentChanged(consent: Consent): void { if (consent !== "granted") pending = []; },
+    /** Call when the provider script has loaded (true) or failed to load (false). Each queued event is delivered at most once. */
+    providerLoaded(ok: boolean): void {
+      const queued = pending; pending = [];
+      if (!ok || !o.enabled) return;
+      for (const [name, props] of queued) { const { consent, sink } = read(); if (consent !== "granted") return; dispatchEvent({ enabled: true, consent, sink, name, props }); }
+    },
+    /** Number of waiting events (for tests). */
+    size: (): number => pending.length,
+  };
+}
+
 const sentOnce = new Set<string>();
 /** True the first time a key is seen in this page's lifetime. The key itself is never sent anywhere. */
 export function firstTime(key: string): boolean { if (sentOnce.has(key)) return false; sentOnce.add(key); return true; }
