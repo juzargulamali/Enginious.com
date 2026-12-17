@@ -14,6 +14,9 @@ import { techCount } from "@/lib/briefScope";
 import { MAX_ENQUIRY_TECH, spaceText } from "@/lib/enquiry";
 import { isOffice, readOffice, writeOffice } from "@/lib/enquiryRegion";
 import { submitEnquiry, type SubmitOutcome } from "@/lib/enquirySubmit";
+import { trackEvent } from "@/components/ConsentGate";
+import { firstTime } from "@/lib/consent";
+
 import { SPACE_OPTIONS, cleanAnswers, visibleOptions, type FinderAnswers, type FinderConfig, type SpaceSize } from "@/lib/finder";
 import { clearFinder, parseFinder, readFinderRaw, subscribeFinder, writeFinder } from "@/lib/finderStore";
 
@@ -44,6 +47,7 @@ export function BriefConfigurator({ config, finderLive }: { config: FinderConfig
     const url = new URL(window.location.href);
     if (k === "selection") url.searchParams.delete("step"); else url.searchParams.set("step", k);
     window.history.pushState(null, "", url);
+    if (k === "review") trackEvent("brief_review", { technologies: sc.selected.length, with_project: !!ref });
     requestAnimationFrame(() => top.current?.focus());
   };
 
@@ -116,7 +120,7 @@ export function BriefConfigurator({ config, finderLive }: { config: FinderConfig
     const r = await submitEnquiry({
       submissionId: (idRef.current ??= crypto.randomUUID()), region, name: f.name.trim(), email: f.email.trim(), company: f.company.trim(), country: f.country.trim(), projectType,
       eventDate: a.date ?? "", budget: f.budget, message: f.message.trim(), technologies: sc.selected, referenceProject: ref?.slug, referenceProjectId: ref?.id, website: f.website, sourcePath: window.location.pathname, brief,
-    }, files, email);
+    }, files, email, (i) => { if (firstTime(`enquiry:${idRef.current}`)) trackEvent("enquiry_success", { form: "project-brief", region: i.region, technologies: i.technologies, with_project: i.hasReference }); });
     if (r.kind === "done") {
       const lost = r.referenceKept === false ? ref?.title ?? "The reference project" : undefined;
       const omitted = r.omitted.map(name);

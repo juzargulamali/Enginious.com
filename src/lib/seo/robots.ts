@@ -12,27 +12,31 @@ import { EXCLUDED_PREFIXES } from "./indexing.ts";
  *   (c) crawlers that collect text to TRAIN models: AI_TRAINING_AGENTS.
  * (b) and (c) are Site settings in the CMS (default: allow AI search, disallow training).
  *
- * User-agent tokens, re-checked 16 December 2026 (robots.txt tokens are matched case-insensitively, RFC 9309). Three levels of evidence:
+ * User-agent tokens, re-checked 16 and 17 December 2026 (lists unchanged on the 17th; evidence table in docs/seo-crawlers.md;
+ * robots.txt tokens are matched case-insensitively, RFC 9309). Three levels of evidence:
  *   [A] the vendor's own page was fetched and read in the build session
  *   [B] the vendor's own page was found and summarised by a web search, but could not be opened (host not reachable from the session)
  *   [C] no vendor page could be found or read: NOT verified
  *   Anthropic [A]   ClaudeBot (collects content that may be used for training), Claude-SearchBot (search index), Claude-User (fetch for a
  *                   person's question). support.claude.com/en/articles/8896518. The page also names Claude-Agent (Anthropic-hosted browser
  *                   acting for a user); it is not listed here because its robots.txt behaviour is described in another article that was not read.
- *   OpenAI [B]      GPTBot (training), OAI-SearchBot (ChatGPT search), ChatGPT-User (user-triggered; robots.txt rules "may not apply").
+ *   OpenAI [A, read 17 December 2026]  GPTBot (training), OAI-SearchBot (ChatGPT search), ChatGPT-User (user-triggered; robots.txt rules "may not apply").
  *                   developers.openai.com/api/docs/bots. OAI-AdsBot (ad landing-page checks) is neither search nor training: not listed.
- *   Perplexity [B]  PerplexityBot (search index, not model training), Perplexity-User (user-triggered; "generally ignores robots.txt rules").
+ *   Perplexity [A, read 17 December 2026]  PerplexityBot (search index, not model training), Perplexity-User (user-triggered; "generally ignores robots.txt rules").
  *                   docs.perplexity.ai/docs/resources/perplexity-crawlers
  *   Google [B]      Google-Extended: a control token, not a crawler. Disallowing it limits Gemini model training AND grounding in Gemini Apps
  *                   and Vertex AI. It does not affect Google Search, AI Overviews or ranking: those follow Googlebot, group (a).
  *                   developers.google.com/crawling/docs/google-extended
  *   Meta [B]        meta-externalagent (training AI models and "improving products by indexing content directly").
  *                   developers.facebook.com/docs/sharing/webmasters/web-crawlers. meta-externalfetcher (user-triggered, may bypass robots.txt) is not listed.
- *   Apple [B]       Applebot-Extended: a control token for generative-model training; Applebot itself (Siri, Spotlight, Safari) is group (a).
+ *   Apple [A, read 17 December 2026]  Applebot-Extended: a control token for generative-model training (it does not crawl); Applebot itself
+ *                   (Siri, Spotlight, Safari) is group (a). Apple says Applebot's data may also train its models unless Applebot-Extended is disallowed.
  *                   support.apple.com/en-us/119829
  *   Amazon [B]      Amazonbot is deliberately NOT listed: one token serves both Amazon's answers and possible model training, so it cannot be
  *                   placed in one group. It follows group (a). developer.amazon.com/amazonbot
- *   [C]             CCBot (Common Crawl) and Bytespider (ByteDance): AI_TRAINING_AGENTS_UNVERIFIED below. Kept because naming a token that
+ *   Common Crawl [A, read 17 December 2026]  CCBot: commoncrawl.org/ccbot confirms the token and that `User-agent: CCBot / Disallow: /` stops
+ *                   its crawl. The page describes an open crawl repository and does not itself say "training": that placement is our choice.
+ *   [C]             Bytespider (ByteDance): no vendor page found. Both stay in AI_TRAINING_AGENTS_UNVERIFIED below (list unchanged). Kept because naming a token that
  *                   no crawler uses is harmless, and removing a correct one would silently allow it. Re-check before launch.
  * robots.txt is a request, not an access control: the user-triggered fetchers and some training crawlers may not follow it.
  */

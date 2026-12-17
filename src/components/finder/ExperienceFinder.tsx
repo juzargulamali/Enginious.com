@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { trackEvent } from "@/components/ConsentGate";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AddToBrief } from "@/components/AddToBrief";
 import { useContent } from "@/components/ContentProvider";
 import { TechPicture } from "@/components/TechPicture";
@@ -63,6 +64,15 @@ export function ExperienceFinder({ config, catalogue, labels, demos }: { config:
   const sc = useEnquiryScope(ref);
   const { techBySlug, projects } = useContent();
   const res = useMemo(() => recommend(config, catalogue, a, { selected: sc.selected, labels }), [config, catalogue, a, sc.selected, labels]);
+
+  // Measurement (inert without consent and a provider): once each time the results are opened, never the answers themselves.
+  const shown = step === "results" && res.state !== "unanswered", resultCount = res.results.length, resultState = res.state;
+  const reported = useRef(false);
+  useEffect(() => {
+    if (!shown) { reported.current = false; return; }
+    if (reported.current) return;
+    reported.current = true; trackEvent("finder_completed", { state: resultState, results: resultCount });
+  }, [shown, resultState, resultCount]);
 
   const idx = STEPS.findIndex((s) => s.key === step);
   const answered = (k: string) => (k === "event" ? !!a.event : k === "objectives" ? a.objectives.length > 0 : k === "space" ? !!a.space : k === "preferences" ? a.preferences.length > 0 : !!a.market || !!a.date);

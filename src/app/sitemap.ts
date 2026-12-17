@@ -3,7 +3,7 @@ import { getContent } from "@/lib/content/load";
 import { indexingAllowed, publicOrigin } from "@/lib/seo/indexing";
 import { PAGE_SEO_PATHS } from "@/lib/cms/schema";
 import { finderPublic } from "@/lib/finder-public";
-import type { SeoFields } from "@/lib/content/types";
+import { listedAt as listed } from "@/lib/seo/llms";
 
 /**
  * The sitemap lists only published, indexable public pages, on the configured PUBLIC origin. While indexing is off (previews,
@@ -15,7 +15,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = publicOrigin();
   if (!indexingAllowed() || !origin) return [];
   const c = await getContent();
-  const listed = (seo: SeoFields | undefined, path: string) => seo?.noindex !== true && (!seo?.canonical || seo.canonical === path);
   const fixed = Object.entries(PAGE_SEO_PATHS).filter(([key, path]) => key !== "privacy" && listed(c.pageSeo[key], path)).map(([, path]) => ({ url: `${origin}${path === "/" ? "" : path}` }));
   return [
     ...fixed,

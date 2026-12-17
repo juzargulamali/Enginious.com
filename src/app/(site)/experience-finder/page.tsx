@@ -21,6 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * Public only when the Finder record is published, switched on, and enough published technologies carry suitability information
  * (lib/finder.ts finderReadiness). Otherwise the page does not exist: no half-working finder is ever shown.
  */
+const visible = (xs: { label: string; hidden?: boolean }[]) => xs.filter((x) => !x.hidden).map((x) => x.label).join(", ") + ".";
+
 export default async function ExperienceFinderPage() {
   const c = await getContent();
   const { readiness, catalogue } = finderPublic(c);
@@ -38,7 +40,19 @@ export default async function ExperienceFinderPage() {
         <p className="eyebrow"><Link href="/technologies">Technologies</Link> / Experience Finder</p>
         <h1>Find the experience that fits <span className="accent">your project.</span></h1>
         <p className="lede">{c.finder.intro ?? "A few optional questions. We show which technologies are recorded as a fit and exactly why. No contact details needed."}</p>
-        <Suspense fallback={<div className="xf" aria-busy="true" />}>
+        {/* Until the interactive questions load (and for readers without scripts) the same questions and CMS-managed answers are plain text. */}
+        <Suspense fallback={
+          <div className="xf" aria-busy="true" data-finder-fallback>
+            <ol className="xf-plain">
+              <li><b>What are you planning?</b> {visible(c.finder.events)}</li>
+              <li><b>What do you want to achieve?</b> {visible(c.finder.objectives)}</li>
+              <li><b>How much space do you have?</b> Small ({c.finder.spaces.small}), medium ({c.finder.spaces.medium}), large ({c.finder.spaces.large}), or your own dimensions.</li>
+              <li><b>What kind of experience?</b> {visible(c.finder.preferences)}</li>
+              <li><b>Where and when?</b> So the right team can help.</li>
+            </ol>
+            <p className="muted">Every question is optional. Prefer to talk it through? <Link href="/contact">Contact the team</Link> or <Link href="/technologies">browse all technologies</Link>.</p>
+          </div>
+        }>
           <ExperienceFinder config={c.finder} catalogue={catalogue} labels={labels} demos={demos} />
         </Suspense>
       </div>

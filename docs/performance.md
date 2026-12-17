@@ -232,3 +232,27 @@ What the numbers say: no dependency was added and the JavaScript sent per page i
 - *Not measured.* The project brief has no option control on its first step, so no interaction was timed there. YouTube is blocked in the build session, so real video cost is unknown. No real phone was used.
 
 Reproduce: seed with the helpers in `scripts/test/lib-fixtures.cjs` and `scripts/test/lib-phase5.cjs`, serve each production build on the same database, and run the same measurement script against both.
+
+## Phase 6: controlled comparison (17 December 2026)
+**These are local lab measurements, not real-world Core Web Vitals.** Headless Chromium on a shared build machine, emulated phone (390 px, CPU slowed four times) and desktop (1440 px). No real phone, Safari or Firefox. Field data can only come from real visitors on the hosted site after launch. YouTube was unreachable from the build session, so no video was loaded in either run.
+
+**Method (identical for both builds):** production builds of `main` `83a3038` (before) and the Phase 6 branch (after), one after the other on the same machine, each on a freshly reset local database seeded by `scripts/test/seed-rich.cjs` (labelled fixtures). `scripts/test/perf-compare.cjs`, three runs per page and viewport, median reported. Each run loads the page, scrolls it to the end, then makes one interaction (Home: brief button; Work: a filter chip; Contact: a project-type chip; "not measured" where the script found no suitable control).
+
+| Page | LCP ms (main → candidate) | CLS | One interaction, ms | Script transferred, KB | All transferred, KB |
+|---|---|---|---|---|---|
+| Home, phone, CPU x4 | 316 → 280 | 0 → 0 | 112 → 104 | 269 → 278 | 619 → 647 |
+| Work listing, phone, CPU x4 | 360 → 280 | 0 → 0 | 32 → 24 | 277 → 278 | 644 → 649 |
+| Case study, phone, CPU x4 | 264 → 248 | 0 → 0 | not measured → not measured | 277 → 278 | 526 → 529 |
+| Region (UAE), phone, CPU x4 | 1516 → 1568 | 0 → 0 | not measured → not measured | 228 → 229 | 514 → 515 |
+| Enquiry (Contact), phone, CPU x4 | 1328 → 1280 | 0 → 0 | 16 → 24 | 261 → 262 | 592 → 594 |
+| Home, desktop | 220 → 208 | 0 → 0 | 112 → 136 | 277 → 278 | 675 → 671 |
+| Work listing, desktop | 120 → 140 | 0 → 0 | 16 → 16 | 277 → 278 | 646 → 650 |
+| Case study, desktop | 116 → 128 | 0 → 0 | 16 → 16 | 277 → 278 | 632 → 634 |
+| Region (UAE), desktop | 960 → 976 | 0 → 0 | not measured → not measured | 277 → 278 | 666 → 669 |
+| Enquiry (Contact), desktop | 132 → 140 | 0 → 0 | 16 → 16 | 261 → 262 | 592 → 594 |
+
+**Reading:** no page is slower or less stable in a way that exceeds run-to-run noise (differences of 10 to 80 ms at these durations are noise). Layout shift is 0 everywhere. Script weight grows by about 1 KB (the event map and the click listener). Targets are LCP 2.5 s or less, CLS 0.1 or less, INP 200 ms or less at the 75th percentile **in the field**; the lab numbers are inside them, which does not prove the field will be. The slowest lab LCP values are the regional page and Contact on the emulated phone (about 1.3 to 1.6 s, the same on `main`); the cause was not investigated because both are inside the target and unchanged.
+
+**Not changed in Phase 6:** no image, font, video or animation behaviour was altered; nothing here needed a performance fix. **Fixed for reflow (accessibility, not speed):** the header and the card grids no longer scroll sideways at 320 CSS px.
+
+**After launch (owner / operations):** read field Core Web Vitals from real visitors (Search Console's report once the site is indexed, or the analytics provider if one is approved) at 7 and 30 days, and compare with these targets. See `LAUNCH.md` section E.

@@ -140,3 +140,7 @@
 .xf-space-min { font-size: 0.84rem; color: var(--muted) !important; }
 .xf-note ul { margin: 6px 0 0; padding-left: 1.1rem; display: grid; gap: 6px; }
 .xf-note p { margin: 0; }
+
+/* Plain-text questions shown until the interactive Finder loads (and without scripts). */
+.xf-plain { margin: 1.4rem 0 1rem; padding-left: 1.2rem; display: grid; gap: .55rem; color: var(--muted, #9fb4c2); max-width: 70ch; }
+.xf-plain b { color: var(--ink, #e8f4f8); font-weight: 600; }

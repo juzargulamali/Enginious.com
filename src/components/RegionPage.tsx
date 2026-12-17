@@ -288,7 +288,7 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
                 {r.email === null && <p className="muted" style={{ fontSize: "0.86rem" }}>Enquiries for this office reach our general team, who connect you with the right people.</p>}
               </dl>
               <div className="rg-actions">
-                <Link href={`/contact?region=${regionKey}`} className="btn btn-primary btn-lg">Start a project with {name} →</Link>
+                <Link href={`/contact?region=${regionKey}`} className="btn btn-primary btn-lg" data-track="regional_cta" data-track-region={regionKey}>Start a project with {name} →</Link>
                 <Link href="/contact" className="btn">Not sure which office? Contact us</Link>
                 <p className="muted">Offices are in Dubai (headquarters), Riyadh and Poznań. Other places on our map are project locations, not offices. <Link href="/#global" className="accent">See the map →</Link></p>
               </div>

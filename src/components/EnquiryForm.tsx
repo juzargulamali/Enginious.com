@@ -14,6 +14,9 @@ import { techCount } from "@/lib/briefScope";
 import { useEnquiryScope } from "./useEnquiryScope";
 import { TechPicture } from "./TechPicture";
 import { submitEnquiry } from "@/lib/enquirySubmit";
+import { trackEvent } from "@/components/ConsentGate";
+import { firstTime } from "@/lib/consent";
+
 import { clearFinder } from "@/lib/finderStore";
 import { SentNotes } from "./SentNotes";
 import { isOffice, readOffice, writeOffice } from "@/lib/enquiryRegion";
@@ -136,7 +139,7 @@ export function EnquiryForm() {
     if (overLimit > 0) { setState({ s: "error", message: `Please deselect ${overLimit} technolog${overLimit === 1 ? "y" : "ies"}: an enquiry can list up to ${MAX_ENQUIRY_TECH}.` }); return; }
     setErrors({});
     setState({ s: "sending" });
-    const r = await submitEnquiry(body, files, email);
+    const r = await submitEnquiry(body, files, email, (i) => { if (firstTime(`enquiry:${body.submissionId}`)) trackEvent("enquiry_success", { form: "contact", region: i.region, technologies: i.technologies, with_project: i.hasReference }); });
     if (r.kind === "done") {
       setFiles([]);
       setState({ s: "done", reference: r.reference, attach: r.attach, omitted: r.omitted.map(name), checked: r.checked, referenceLost: r.referenceKept === false ? refProject?.title ?? "The reference project" : undefined });

@@ -1,3 +1,4 @@
+import { TrackClicks } from "./Track";
 import { BriefProvider } from "@/components/BriefProvider";
 import { ContentProvider } from "@/components/ContentProvider";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -19,6 +20,7 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
           <main id="main">{children}</main>
           <SiteFooter content={content} />
           <ConsentGate />
+          <TrackClicks />
           <AnchorSettle />
         </BriefProvider>
       </ContentProvider>

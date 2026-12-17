@@ -6,11 +6,16 @@ export type SubmitResult =
   | { kind: "fields"; errors: Record<string, string>; message: string }
   | { kind: "error"; message: string };
 
-export async function submitEnquiry(body: Record<string, unknown> & { submissionId: string }, files: File[], email: string): Promise<SubmitResult> {
+/** Called once the server has confirmed the enquiry is stored. `technologies` is a count; no identifier of the enquiry is passed on. */
+export type StoredNotice = (info: { region: unknown; technologies: number; hasReference: boolean }) => void;
+
+export async function submitEnquiry(body: Record<string, unknown> & { submissionId: string }, files: File[], email: string, onStored?: StoredNotice): Promise<SubmitResult> {
   try {
     const res = await fetch("/api/enquiries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.ok && data.reference) {
+      // Stored. Reported before attachments are tried and whatever happens to them; ENQ-00000000 is the silent answer to a bot.
+      if (data.reference !== "ENQ-00000000") try { onStored?.({ region: body.region, technologies: Array.isArray(body.technologies) ? body.technologies.length : 0, hasReference: !!body.referenceProject }); } catch { /* measurement never affects the enquiry */ }
       let attach: SubmitOutcome | undefined;
       if (files.length && data.reference !== "ENQ-00000000") {
         try {

@@ -1,3 +1,4 @@
+import { ConsentSettings } from "./ConsentGate";
 import Link from "next/link";
 import { Logo } from "./Logo";
 import { finderPublic } from "@/lib/finder-public";
@@ -26,7 +27,7 @@ export function SiteFooter({ content }: { content: SiteContent }) {
           )}
         </div>
         <div>
-          <h4>Explore</h4>
+          <h2>Explore</h2>
           <Link href="/work">Work</Link>
           <Link href="/technologies">Technologies</Link>
           <Link href="/solutions">Solutions</Link>
@@ -35,7 +36,7 @@ export function SiteFooter({ content }: { content: SiteContent }) {
           {finderOn && <Link href="/experience-finder" data-finder-entry="footer">Experience Finder</Link>}
         </div>
         <div>
-          <h4>Company</h4>
+          <h2>Company</h2>
           <Link href="/company">Our story</Link>
           <Link href="/company/team">Team &amp; leadership</Link>
           <Link href="/careers">Careers</Link>
@@ -44,13 +45,14 @@ export function SiteFooter({ content }: { content: SiteContent }) {
           {settings.companyProfileUrl && <a href={settings.companyProfileUrl} target="_blank" rel="noopener">Company profile (PDF)</a>}
         </div>
         <div>
-          <h4>Regions</h4>
+          <h2>Regions</h2>
           {Object.values(regions).map((r) => (
             <Link key={r.key} href={r.href}>
               {r.name} · {r.role}
             </Link>
           ))}
           <Link href="/privacy">Privacy notice</Link>
+          <ConsentSettings />
         </div>
       </div>
       <div className="container" style={{ marginTop: 32 }}>

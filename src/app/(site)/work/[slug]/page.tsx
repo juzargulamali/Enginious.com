@@ -1,3 +1,4 @@
+import { TrackView } from "@/components/Track";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -206,6 +207,7 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
     <article className="container section" style={{ paddingTop: "clamp(24px, 4vw, 56px)" }}>
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Work", path: "/work" }, { name: p.title, path: `/work/${p.slug}` }])} />
       <JsonLd data={projectLd(c, p)} />
+      <TrackView name="project_view" props={{ project: p.slug }} />
       <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: "0.85rem" }}>
         <Link href="/work">Work</Link> / <span aria-current="page" style={{ color: "#fff" }}>{p.title}</span>
       </nav>
