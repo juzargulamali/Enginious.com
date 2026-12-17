@@ -139,6 +139,19 @@
    "status": "Not started (by decision)"
   },
   {
+   "id": "OWN-11",
+   "p": "P1",
+   "role": "OWN",
+   "record": "Clients on the homepage (\"Connected through experience\")",
+   "path": "CMS > Clients (administrator): Review and publish imported content. Before that: each client record > Approvals (internal) and Projects",
+   "source": "Written client permissions (OWN-06, CON-04); the repaired working copies of the client records",
+   "steps": "The homepage still shows the built-in starter list of clients, not the client records in the CMS, because the Clients type has never been published. The starter list points at project addresses that have since changed, so only one name finds its project. Decide when the CMS records take over. Then: (1) on each client record tick the name permission only where written permission exists and check the linked projects; (2) an administrator presses Review and publish imported content, ticks the confirmation and publishes. From that moment the homepage shows ONLY published client records: a client without permission is not shown at all. Do not bulk-approve permissions to make names appear.",
+   "accept": "On the homepage, selecting a published client shows its published projects with location and year, and each link opens the case study. A client with no published project shows its name and the neutral line only. No name appears without recorded permission.",
+   "proof": "Homepage screenshots of three selected clients; the read-only check in docs/cms-setup.md section 17 run before and after",
+   "dep": "OWN-06, CON-04",
+   "status": "Open (owner decision; nothing was published by the developer)"
+  },
+  {
    "id": "CON-01",
    "p": "P1",
    "role": "CON",
@@ -293,6 +306,19 @@
    "proof": "Note of the source checked",
    "dep": "None",
    "status": "Verify (reported earlier by the owner; current hosted state not known to the build)"
+  },
+  {
+   "id": "CON-13",
+   "p": "P1",
+   "role": "CON",
+   "record": "Company page: How Enginious works (process steps)",
+   "path": "CMS > Company story, mission, vision and process > Creative, content, software, hardware and delivery: connected. > Steps",
+   "source": "Owner decision, 17 December 2026: seven stages ending with Support; the owner removes the duplicate personally",
+   "steps": "The list holds two entries headed Support, one with a shorter description and one with a fuller description. The page shows the list exactly as entered, so both appear until one is removed. Remove the SHORTER entry and keep the fuller description, then save and publish. Do not merge or rewrite the other stages.",
+   "accept": "The Steps list has seven entries and one Support entry, with the fuller description. The Company page shows seven stages in one row on a desktop screen, numbered 01 to 07, ending with Support.",
+   "proof": "Company page screenshot",
+   "dep": "None",
+   "status": "Open (until done, the Company page shows eight stages with Support twice)"
   },
   {
    "id": "MED-01",

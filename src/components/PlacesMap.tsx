@@ -300,11 +300,11 @@ export function PlacesMap() {
       <div className="pm-list">
         <div>
           <h4>Offices</h4>
-          <ul>{OFFICES.map((p) => <li key={p.id}><button type="button" className="pm-li" aria-pressed={sel === p.id} onClick={() => pick(p.id)}><i className="key-o" aria-hidden="true" /><b>{p.name}</b><span>{p.office!.label}</span></button></li>)}</ul>
+          <ul>{OFFICES.map((p) => <li key={p.id}><button type="button" className="pm-li" aria-pressed={sel === p.id} onClick={() => pick(p.id)}><i className="key-o" aria-hidden="true" /><span className="pm-nm"><b>{p.name}</b><span>{p.office!.label}</span></span></button></li>)}</ul>
         </div>
-        <div>
+        <div className="pm-dir">
           <h4>Delivery locations</h4>
-          <ul className="pm-cols">{PROJECT_PLACES.map((p) => <li key={p.id}><button type="button" className="pm-li" aria-pressed={sel === p.id} onClick={() => pick(p.id)}><i className={p.precision === "country" ? "key-pc" : p.evidence.length ? "key-p" : "key-d"} aria-hidden="true" /><b>{p.name}</b>{p.precision === "country" && <span>Country</span>}{p.evidence.length > 0 && <em className="pm-n" aria-label={plural(p.evidence.length, "published project", "published projects")}>{p.evidence.length}</em>}</button></li>)}</ul>
+          <ul className="pm-cols">{PROJECT_PLACES.map((p) => <li key={p.id}><button type="button" className="pm-li" aria-pressed={sel === p.id} onClick={() => pick(p.id)}><i className={p.precision === "country" ? "key-pc" : p.evidence.length ? "key-p" : "key-d"} aria-hidden="true" /><span className="pm-nm"><b>{p.name}</b>{p.precision === "country" && <span>Country level</span>}</span>{p.evidence.length > 0 && <em className="pm-n" aria-label={plural(p.evidence.length, "published project", "published projects")}>{p.evidence.length}</em>}</button></li>)}</ul>
         </div>
       </div>
     </div>

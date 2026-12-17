@@ -61,6 +61,17 @@
 /* The panel is a one-column grid: its rows must be allowed to shrink, or a long row pushes the count and the remove buttons out of sight. */
 .bm-panel { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
 .bm-panel > * { min-width: 0; }
+/* The panel sits inside the header's button group, which must never wrap (.nav-cta: white-space: nowrap). That is right for the header and
+   wrong for the panel: it inherited the rule and its sentences ran out through the right edge. The panel starts its own text flow here. */
+.bm-panel { white-space: normal; overflow-wrap: break-word; text-align: left; }
+.bm-head { flex-wrap: wrap; gap: 2px 12px; }
+.bm-title, .bm-ref-t, .bm-empty, .bm-full { min-width: 0; overflow-wrap: break-word; }
+.bm-empty { line-height: 1.5; }
+/* Actions share a row while each has room for its label on one line, and stack one above the other when it does not. */
+.bm-actions .btn { flex: 1 1 auto; min-width: min(100%, 9.5rem); max-width: 100%; white-space: normal; text-align: center; padding-block: 0.6rem; line-height: 1.25; }
+/* Small screens: the brief button is not at the right edge, so a panel hung from it would leave the screen on the left. It is placed against the
+   screen instead: 12 px from each side, directly under the header. */
+@media (max-width: 700px) { .bm-panel { position: fixed; left: 12px; right: 12px; top: var(--bm-top, 76px); width: auto; max-height: calc(100dvh - var(--bm-top, 76px) - 12px); } }
 /* The brief states what will be sent: a breakdown line, then one group per source. */
 .bm-n[data-ref] { min-width: 34px; padding: 0 6px; font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; }
 .bm-split { list-style: none; margin: 0; padding: 0; display: flex !important; flex-wrap: wrap; gap: 4px 14px; max-height: none !important; overflow: visible !important; font-size: 0.84rem; color: #cfe3e7; }

@@ -163,7 +163,8 @@ export default async function Home() {
         <section id="clients" className="scene home-sec home-band" aria-labelledby="cl-h">
           <div className="container">
             <SceneHead eyebrow="Clients" title="Connected through experience." id="cl-h">
-              {c.clients.some((x) => x.projects.length > 0) && <p className="lede" style={{ marginTop: "1.1rem" }}>Select a highlighted name to see the work we delivered together.</p>}
+              {/* "Our work together" is said only when every name shown is a confirmed direct client with published work; otherwise the neutral line. */}
+              {c.clients.some((x) => x.projects.length > 0) && <p className="lede" style={{ marginTop: "1.1rem" }}>{c.clients.every((x) => x.projects.length > 0 && x.relationship === "direct") ? "Select a client to explore our work together." : "Select a name to see the published work connected with it."}</p>}
             </SceneHead>
             <ClientsField />
           </div>

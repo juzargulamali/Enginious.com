@@ -278,15 +278,26 @@
 .bdg { display: inline-flex; align-items: center; gap: 8px; padding: 4px 11px; border-radius: 999px; font-size: 0.78rem; border: 1px solid var(--line-strong); }
 .bdg-o { color: #bff8fc; border-color: var(--neon); } .bdg-p { color: #dcecee; }
 .pm-note { font-size: 0.82rem; }
-.pm-related ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; border-top: 1px solid var(--line); }
-.pm-related li a { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 0.93rem; }
-.pm-related li a:hover { color: var(--neon); } .pm-related li span { color: var(--muted); }
+/* The panel holds two different lists: project links (.pm-projects) and technology chips (.pm-techs). Each is styled on its own class;
+   a rule on ".pm-related li a" would reach both (it once removed the side padding of every chip). */
+.pm-related ul { list-style: none; margin: 8px 0 0; padding: 0; }
 .pm-list { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2.4fr); gap: clamp(18px, 3vw, 44px); margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--line); }
 .pm-list h4 { margin: 0 0 10px; font-family: var(--font-code), monospace; font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--neon); font-weight: 500; }
 .pm-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.pm-cols { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.pm-li { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border-radius: 10px; border: 1px solid transparent; background: none; color: #cfe3e7; cursor: pointer; font: inherit; text-align: left; }
-.pm-li span { color: var(--muted); font-size: 0.78rem; }
+/* The directory: one row is [marker | name, with "Country level" beneath it where that is all we know | published-project count].
+   Every row has the same three columns and the same height, so markers, names and counts line up down each column. The number of
+   columns follows the width the directory actually has (a container query), never a fixed minimum that squeezes a name. */
+.pm-dir { container-type: inline-size; min-width: 0; }
+.pm-cols { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; gap: 4px 10px; }
+/* thresholds in rem, so enlarged browser text gets fewer, wider columns instead of squeezed names */
+@container (min-width: 18.75rem) { .pm-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 32.5rem) { .pm-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 45rem) { .pm-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pm-li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; width: 100%; height: 100%; min-height: 48px; padding: 6px 10px; border-radius: 10px; border: 1px solid transparent; background: none; color: #cfe3e7; cursor: pointer; font: inherit; text-align: left; }
+.pm-li > i { justify-self: center; margin: 0; }
+.pm-nm { display: grid; gap: 1px; min-width: 0; }
+.pm-nm b { line-height: 1.25; }
+.pm-nm span { color: var(--muted); font-size: 0.74rem; line-height: 1.2; }
 .pm-li:hover { border-color: var(--line); } .pm-li[aria-pressed="true"] { border-color: var(--neon); background: rgba(70, 233, 243, 0.1); color: #fff; }
 @media (max-width: 900px) { .pm-grid { grid-template-columns: 1fr; } .pm-list { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .pm-panel { animation: none; } }
@@ -325,8 +336,7 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 .cl-node { min-height: 46px; padding: 0 1.05rem; border-radius: 999px; border: 1px solid rgba(70, 233, 243, 0.2); background: rgba(3, 14, 22, 0.88); color: #cfe6ea; cursor: pointer; font: inherit; font-size: 0.9rem; transition: border-color 0.25s, color 0.25s, transform 0.25s, background 0.25s; }
 .cl-node:hover { border-color: rgba(70, 233, 243, 0.6); color: #fff; }
 /* a client with no published linked work: a plain name, not a control */
-.cl-node[data-static] { display: inline-flex; align-items: center; cursor: default; border-color: rgba(70, 233, 243, 0.1); background: rgba(3, 14, 22, 0.55); color: #9fb9be; }
-.cl-node[data-static]:hover { border-color: rgba(70, 233, 243, 0.1); color: #9fb9be; }
+.cl-node:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .cl-node[data-on] { border-color: var(--neon); background: rgba(70, 233, 243, 0.16); color: #fff; transform: scale(1.12); box-shadow: 0 0 28px rgba(70, 233, 243, 0.35); position: relative; z-index: 2; }
 .cl-node .logo { display: block; width: 110px; height: 30px; }
 .cl-node[data-rel="agency"], .cl-node[data-rel="partner"] { border-style: dashed; }
@@ -335,13 +345,19 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 .cl-legend i { width: 14px; height: 14px; border-radius: 999px; border: 1px solid var(--neon); display: inline-block; } .cl-legend i.a { border-style: dashed; } .cl-legend i + i, .cl-legend i.a:not(:first-child) { margin-left: 12px; }
 .cl-story { margin-top: 22px; padding: clamp(18px, 3vw, 30px); border-radius: 22px; background: linear-gradient(160deg, rgba(39, 205, 216, 0.1), rgba(5, 16, 26, 0.85)); border: 1px solid rgba(70, 233, 243, 0.3); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 12px 40px; align-items: start; animation: pmIn 0.35s ease-out; }
 .cl-story h3 { font-size: clamp(1.4rem, 2.4vw, 2rem); margin-top: 4px; }
-.cl-story ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); grid-column: 2; grid-row: 1 / span 2; }
+.cl-story ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.cl-story > div { min-width: 0; display: grid; gap: 6px; align-content: start; }
+/* A name with no published, linked project: the name and one way on to all projects, on one line. No empty list, no explanation. */
+.cl-story[data-plain] { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.cl-none { display: flex; justify-content: flex-end; }
+.cl-story li a b { overflow-wrap: break-word; min-width: 0; } .cl-story li a span { flex: none; max-width: 55%; text-align: right; }
 .cl-story li a { display: flex; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .cl-story li a:hover b { color: var(--neon); } .cl-story li span { color: var(--muted); font-size: 0.88rem; }
 @media (max-width: 760px) {
   .cl-nodes { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scroll-snap-type: x proximity; padding: 8px 4px 12px; scrollbar-width: none; }
   .cl-nodes li { flex: none; scroll-snap-align: center; }
-  .cl-story { grid-template-columns: 1fr; } .cl-story ul { grid-column: 1; grid-row: auto; }
+  .cl-story, .cl-story[data-plain] { grid-template-columns: 1fr; } .cl-none { justify-content: flex-start; margin-top: 8px; }
+  .cl-story li a { flex-direction: column; gap: 2px; } .cl-story li a span { max-width: none; text-align: left; }
 }
 /* ================================ TESTIMONIALS ================================ */
 .tm { margin-top: 30px; outline: none; }
@@ -391,22 +407,24 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 .pm-reset[disabled] { opacity: 0.45; cursor: default; }
 .pm-totals { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 14px 0 0; color: var(--muted); font-size: 0.9rem; }
 .pm-totals b { color: #fff; font-family: var(--font-display), sans-serif; font-size: 1.25rem; margin-right: 6px; }
-.pm-related ul.pm-projects { border-top: 0; gap: 8px; }
-.pm-related .pm-projects li a { display: grid; grid-template-columns: minmax(0, 1fr); padding: 9px 12px !important; }
-.pm-related .pm-projects li a[data-pic] { grid-template-columns: 64px minmax(0, 1fr); }
-.pm-related .pm-projects li a { grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 12px; justify-content: stretch; }
-.pm-related .pm-projects li a:hover, .pm-related .pm-projects li a:focus-visible { border-color: var(--neon); }
+.pm-projects { display: grid; gap: 8px; }
+.pm-projects li a { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; gap: 10px 12px; align-items: center; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 0.93rem; }
+.pm-projects li a[data-pic] { grid-template-columns: 64px minmax(0, 1fr); }
+.pm-projects li a:hover, .pm-projects li a:focus-visible { border-color: var(--neon); color: var(--neon); }
+.pm-projects li span { color: var(--muted); }
 .pm-thumb { grid-row: 1 / 3; position: relative; width: 64px; height: 48px; border-radius: 8px; overflow: hidden; background: linear-gradient(135deg, #0c3a45, #05141b); display: block; }
 .pm-thumb .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pm-projects b { font-weight: 600; align-self: end; overflow-wrap: anywhere; }
 .pm-projects span { align-self: start; font-size: 0.8rem; }
-.pm-techs ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; border: 0; }
-.pm-techs .chip { font-size: 0.78rem; min-height: 32px; }
-.pm-li .pm-n { margin-left: auto; font-style: normal; font-size: 0.72rem; min-width: 22px; text-align: center; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--neon); }
+.pm-techs ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.pm-techs li { min-width: 0; max-width: 100%; }
+/* A chip is as wide as its name plus 14 px each side; a name longer than the panel wraps inside it (the corner radius is half the
+   one-line height, so one line is a pill and two lines are a rounded box). */
+.pm-techs .chip { justify-content: center; text-align: center; min-height: 34px; max-width: 100%; padding: 7px 14px; border-radius: 17px; font-size: 0.78rem; line-height: 1.25; white-space: normal; overflow-wrap: break-word; }
+.pm-li .pm-n { font-style: normal; font-size: 0.72rem; line-height: 1.5; min-width: 26px; text-align: center; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--neon); font-variant-numeric: tabular-nums; }
 @media (max-width: 700px) {
   /* On a phone the list is the main way in: it sits directly under the bar, the map becomes a compact locator. */
   .pm-bar .pm-chips { overflow-x: auto; flex-wrap: nowrap; max-width: 100%; padding-bottom: 2px; }
-  .pm-li { min-height: 44px; }
 }
 
 /* ---- Phase 4: selected work is photography-led when a project has a public picture; widths vary so the row reads as an edit, not a grid ---- */
@@ -425,8 +443,8 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 @media (hover: none) { .pr .pr-go { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .pr .pr-photo, .pr .pr-go { transition: none; } .pr[data-pic]:hover .pr-photo { transform: none; } }
 .pm-li { min-width: 0; }
-.pm-li b { min-width: 0; overflow-wrap: anywhere; }
-.pm-li .pm-n { flex: none; }
+/* A name wraps between words only. (overflow-wrap: anywhere let the row shrink the name to nothing and split "Bahrain" letter by letter.) */
+.pm-li b { min-width: 0; overflow-wrap: break-word; hyphens: none; }
 .pm-thumb[data-media="failed"] { visibility: hidden; }
 
 
@@ -495,7 +513,6 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 .pm-lead:hover, .pm-lead:focus-visible { border-color: var(--neon); }
 .pm-lead:hover .photo { transform: scale(1.04); }
 .pm-lead[data-media="failed"] .pm-lead-shade { display: none; }
-.pm-related .pm-projects { margin-top: 8px; }
 .pm-more { justify-self: start; margin-top: 8px; min-height: 36px; padding: 0; background: none; border: 0; color: var(--neon); font: inherit; font-size: 0.86rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .pm-more:hover { color: #fff; }
 .pm-techs { margin-top: 14px; }

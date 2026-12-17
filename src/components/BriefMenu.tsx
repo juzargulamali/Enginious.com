@@ -26,6 +26,13 @@ export function BriefMenu() {
   const btn = useRef<HTMLButtonElement>(null);
   const ref = refProject ? { slug: refProject.slug, id: refProject.id } : null;
 
+  // On a small screen the panel is placed against the screen (visual.css); it needs to know where the header ends.
+  useEffect(() => {
+    if (!open || !btn.current || !root.current) return;
+    const header = btn.current.closest("header") ?? btn.current;
+    root.current.style.setProperty("--bm-top", `${Math.round(header.getBoundingClientRect().bottom + 8)}px`);
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); btn.current?.focus(); } };

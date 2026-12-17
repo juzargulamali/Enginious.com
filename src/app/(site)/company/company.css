@@ -7,18 +7,48 @@
 .co-card { position: relative; padding: clamp(24px, 3vw, 44px); border-radius: 22px; background: linear-gradient(165deg, rgba(39, 205, 216, 0.12), rgba(3, 16, 26, 0.9)); border: 1px solid rgba(39, 205, 216, 0.1); overflow: hidden; }
 .co-card h2 { font-size: clamp(1.6rem, 2.8vw, 2.4rem); margin-top: 10px; }
 .co-card p:not(.eyebrow) { margin-top: 12px; color: #cfe3e7; font-size: 1.1rem; }
-.co-life { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-top: 48px; }
-.co-life::before { content: ""; position: absolute; left: 4%; right: 4%; top: 36px; height: 2px; background: linear-gradient(90deg, var(--neon-soft), var(--neon-dim)); }
-.co-run { position: absolute; left: 4%; right: 4%; top: 33px; height: 8px; overflow: hidden; pointer-events: none; }
-.co-run em { position: absolute; left: 0; top: 0; width: 14%; height: 8px; border-radius: 4px; background: linear-gradient(90deg, transparent, rgba(184, 251, 255, 0.8) 60%, #fff); animation: coRun 7s linear infinite; }
-@keyframes coRun { from { transform: translateX(-110%); } to { transform: translateX(780%); } }
-.co-life[data-neon]:not([data-live]) em { animation-play-state: paused; }
-.co-step { position: relative; display: grid; justify-items: center; text-align: center; gap: 4px; }
-.co-step .ico { position: relative; z-index: 1; display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; background: radial-gradient(closest-side, rgba(70, 233, 243, 0.2), #02101a); border: 1.5px solid rgba(70, 233, 243, 0.55); color: var(--neon); }
+/* ---- The process: any number of CMS steps.
+   Layout by available width (a container query on the section, not the screen): ONE ROW when every step still gets a readable column,
+   otherwise TWO BALANCED ROWS (--half columns: 4 + 4 for eight steps), otherwise a vertical timeline.
+   Alignment: the list is one grid and every step is a SUBGRID of four rows (icon, number, heading, description), so in a row all icons share a
+   centre line, all numbers a line, all headings a top (the row is as tall as the longest heading) and all descriptions a top.
+   Connection: each step draws its own piece of the line through the centre of its icon (.co-track); the first and last step of a row stop at
+   their icon. One light travels the whole sequence: --t runs from 0 to --n and the light of step i crosses its piece while --t is between i and i + 1. */
+@property --t { syntax: "<number>"; inherits: true; initial-value: -1; }
+.co-how { container-type: inline-size; }
+.co-life { --gap: 14px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 48px; animation: coT calc(var(--n, 8) * 0.9s) linear infinite; }
+@keyframes coT { from { --t: 0; } to { --t: var(--n, 8); } }
+.co-life[data-neon]:not([data-live]) { animation-play-state: paused; }
+.co-step { position: relative; min-width: 0; display: grid; grid-template-columns: 74px minmax(0, 1fr); column-gap: 16px; align-content: start; justify-items: start; text-align: left; padding-bottom: 22px; }
+.co-step[data-last] { padding-bottom: 0; }
+.co-step .ico { grid-row: 1 / span 3; position: relative; z-index: 1; display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; background: radial-gradient(closest-side, rgba(70, 233, 243, 0.2), #02101a); border: 1.5px solid rgba(70, 233, 243, 0.55); color: var(--neon); }
 .co-step .ico svg { width: 46px; height: 46px; }
-.co-step .n { font-family: var(--font-code), monospace; font-size: 0.68rem; letter-spacing: 0.16em; color: var(--neon); margin-top: 8px; }
-.co-step h3 { font-size: 0.98rem; line-height: 1.2; }
-.co-step p { color: #9fb8be; font-size: 0.82rem; max-width: 16ch; }
+.co-step .n { font-family: var(--font-code), monospace; font-size: 0.68rem; line-height: 1.4; letter-spacing: 0.16em; color: var(--neon); margin-top: 6px; }
+.co-step h3 { font-size: 1rem; line-height: 1.2; overflow-wrap: break-word; min-width: 0; }
+.co-step p { color: #9fb8be; font-size: 0.86rem; line-height: 1.5; margin-top: 4px; min-width: 0; overflow-wrap: break-word; }
+/* timeline (default): the line runs down through the icon centres */
+.co-track { position: absolute; left: 36px; top: 0; bottom: 0; width: 2px; overflow: hidden; background: linear-gradient(180deg, var(--neon-soft), var(--neon-dim)); pointer-events: none; }
+.co-step[data-first] .co-track { top: 37px; } .co-step[data-last] .co-track { bottom: auto; height: 37px; } .co-step[data-first][data-last] .co-track { display: none; }
+.co-track em { position: absolute; left: 0; top: 0; width: 100%; height: 34%; border-radius: 4px; background: linear-gradient(180deg, transparent, rgba(184, 251, 255, 0.85) 60%, #fff); transform: translateY(calc(-100% + clamp(0, var(--t) - var(--i), 1) * 400%)); }
+/* side by side: shared rows through subgrid */
+@container (min-width: 38.75rem) {
+  .co-life { grid-template-columns: repeat(var(--half, 4), minmax(0, 1fr)); column-gap: var(--gap); row-gap: 40px; }
+  .co-step { grid-row: span 4; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); row-gap: 0; justify-items: center; text-align: center; padding: 0 6px; }
+  .co-step .ico { grid-row: auto; }
+  .co-step .n { margin-top: 14px; }
+  .co-step h3 { margin-top: 6px; align-self: start; }
+  .co-step p { margin-top: 8px; align-self: start; max-width: 24ch; }
+  .co-track { left: calc(var(--gap) / -2); right: calc(var(--gap) / -2); top: 36px; bottom: auto; width: auto; height: 2px; overflow: visible; background: linear-gradient(90deg, var(--neon-soft), var(--neon-dim)); }
+  .co-step[data-first] .co-track, .co-step[data-last] .co-track { top: 36px; height: 2px; }
+  .co-step[data-half-first] .co-track { left: 50%; } .co-step[data-half-last] .co-track { right: 50%; }
+  .co-step[data-half-first][data-half-last] .co-track { display: none; }
+  .co-track em { left: 0; top: -3px; width: 34%; height: 8px; background: linear-gradient(90deg, transparent, rgba(184, 251, 255, 0.8) 60%, #fff); transform: translateX(calc(-100% + clamp(0, var(--t) - var(--i), 1) * 400%)); clip-path: none; }
+  .co-track { clip-path: inset(-4px 0); }
+}
+/* one row, when each step keeps a readable column: up to 5 steps from 41.25rem, 6 to 8 steps from 70rem (8.75rem a step; rem, so enlarged text falls back to two rows); longer lists stay in two rows */
+@container (min-width: 41.25rem) { .co-life[data-size="s"] { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } .co-life[data-size="s"] .co-step:not([data-first]) .co-track { left: calc(var(--gap) / -2); } .co-life[data-size="s"] .co-step:not([data-last]) .co-track { right: calc(var(--gap) / -2); } }
+@container (min-width: 70rem) { .co-life[data-size="m"] { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } .co-life[data-size="m"] .co-step:not([data-first]) .co-track { left: calc(var(--gap) / -2); } .co-life[data-size="m"] .co-step:not([data-last]) .co-track { right: calc(var(--gap) / -2); } }
+@media (prefers-reduced-motion: reduce) { .co-life { animation: none; } .co-track em { display: none; } }
 .co-cap { list-style: none; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); }
 .co-cap li { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: center; padding: 18px 12px 18px 0; border-bottom: 1px solid var(--line); color: var(--neon); }
 .co-cap b { display: block; color: #fff; font-family: var(--font-display), sans-serif; } .co-cap span { color: var(--muted); font-size: 0.9rem; }
@@ -32,6 +62,4 @@
 .co-regions b { font-family: var(--font-display), sans-serif; font-size: 1.5rem; } .co-regions span { color: var(--muted); } .co-regions em { font-style: normal; color: var(--neon); margin-top: 8px; }
 @media (max-width: 960px) {
   .co-two, .co-mv, .co-lead, .co-regions, .co-cap { grid-template-columns: 1fr; }
-  .co-life { grid-template-columns: 1fr; gap: 0; } .co-life::before { left: 36px; right: auto; top: 36px; bottom: 36px; width: 2px; height: auto; background: linear-gradient(180deg, var(--neon-soft), var(--neon-dim)); } .co-run { display: none; }
-  .co-step { grid-template-columns: 74px 1fr; justify-items: start; text-align: left; column-gap: 16px; padding-bottom: 18px; align-items: center; } .co-step .ico { grid-row: 1 / span 3; } .co-step .n { margin: 0; } .co-step p { max-width: none; }
 }

@@ -43,7 +43,8 @@ const CAPS = [
   ["circular-dial", "Installation, operation & support", "On-site delivery, maintenance contracts and after-sales support."],
 ];
 
-const LIFE_FORMS = ["touch-and-throw", "holofan", "ar-vr", "robotic-arm", "tri-helix", "kinetic-wall-ceiling", "circular-dial"];
+// One drawing per step, in order. Ten distinct drawings, so a process of up to ten steps never repeats one; a longer list starts again.
+const LIFE_FORMS = ["touch-and-throw", "holofan", "ar-vr", "robotic-arm", "tri-helix", "kinetic-wall-ceiling", "circular-dial", "ai-assistant", "interactive-wall", "sliding-screen"];
 const DEFAULT_STORY = "Enginious is a tribe of engineers, creative artists and designers who push the boundaries of technology to captivate audiences, elevate brands and deliver transformative experiences.\n\nWe work with brands, agencies, corporate marketing teams, government organisations and teams developing permanent experience spaces, from kinetic displays and interactive installations to immersive environments, AI activations, AR and VR, and bespoke applications.\n\nOur global headquarters is in Dubai, with a branch in Saudi Arabia and a branch in Poland serving Europe.";
 
 export default async function CompanyPage() {
@@ -54,7 +55,7 @@ export default async function CompanyPage() {
   const story = (c.company.story?.body || DEFAULT_STORY).split(/\n\s*\n/).filter(Boolean);
   const mission = c.company.mission?.body || MISSION;
   const vision = c.company.vision?.body || VISION;
-  const steps = c.company.process?.steps ?? [];
+  const steps = c.company.process?.steps ?? []; // exactly the CMS list: its order, headings and descriptions, never merged or deduplicated here
   const life: [string, string, string][] = steps.length ? steps.map((s, i) => [s.title, s.body ?? "", LIFE_FORMS[i % LIFE_FORMS.length]]) : LIFE;
   return (
     <>
@@ -93,20 +94,26 @@ export default async function CompanyPage() {
         </section>
 
         <section className="scene" aria-labelledby="how-h">
-          <div className="container">
+          <div className="container co-how">
             <SceneHead eyebrow="How Enginious works" title="Creative, content, software, hardware and delivery: connected." id="how-h">
               <p className="lede" style={{ marginTop: "1.1rem" }}>One team, one sequence: developed together, tested together, then installed and supported by the people who made it.</p>
             </SceneHead>
-            <ol className="co-life" style={{ listStyle: "none", padding: 0 }} data-neon>
-              <span className="co-run" aria-hidden="true"><em /></span>
-              {life.map(([t, b, f], i) => (
-                <li key={t} className="co-step">
+            {/* The number of steps is whatever the CMS holds. --n drives the single row and the travelling light; --half is the column count of
+                the balanced two-row layout; data-size picks the width at which a single row is still readable (company.css).
+                Keys are positional: two steps may share a heading. */}
+            <ol className="co-life" data-neon data-size={life.length <= 5 ? "s" : life.length <= 8 ? "m" : "l"} style={{ listStyle: "none", padding: 0, ["--n" as string]: life.length, ["--half" as string]: Math.ceil(life.length / 2) }}>
+              {life.map(([t, b, f], i) => {
+                const half = Math.ceil(life.length / 2), last = life.length - 1;
+                return (
+                <li key={`${i}-${t}`} className="co-step" style={{ ["--i" as string]: i }} data-first={i === 0 || undefined} data-last={i === last || undefined} data-half-first={i % half === 0 || undefined} data-half-last={i % half === half - 1 || i === last || undefined}>
+                  <span className="co-track" aria-hidden="true"><em /></span>
                   <span className="ico"><TechForm slug={f} size={64} /></span>
                   <span className="n">{String(i + 1).padStart(2, "0")}</span>
                   <h3>{t}</h3>
                   <p>{b}</p>
                 </li>
-              ))}
+                );
+              })}
             </ol>
             {c.build.live && <div style={{ marginTop: 28 }}><Link href="/inside-the-build" className="btn" data-build-entry="company">Go inside the build →</Link></div>}
           </div>

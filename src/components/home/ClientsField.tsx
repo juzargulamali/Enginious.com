@@ -7,12 +7,13 @@ import { useContent } from "@/components/ContentProvider";
 import type { Client } from "@/content/clients";
 
 /**
- * "Connected through experience": a field of client nodes joined by restrained neon paths. Selecting a node brings it into
- * focus and reveals its published related work, location and a project link. A client without published linked work is a plain,
- * non-interactive name, and the story panel is absent when no client has any. Logos are shown only when an approved logo
- * file is registered (natural proportions, never cropped or approximated); until then the node is the client's name in plain type.
+ * "Connected through experience": a field of client nodes joined by restrained neon paths. EVERY displayed name can be selected (click, tap,
+ * arrow keys); one is active at a time and the panel underneath follows it. The panel shows the client's published related work (title,
+ * location, year, link). For a name with no published, linked project it shows the name and one way on to all projects: no empty list, no apology, no
+ * invented association, nothing from a working copy. Whether a link exists is decided upstream by the public resolver (lib/content/assemble.ts),
+ * never here. Logos are shown only when an approved logo file is registered (natural proportions, never cropped or approximated).
  * Direct clients and agency partners are distinguished only for entries whose relationship is confirmed.
- * Phones: a swipeable strip with the story underneath.
+ * Phones: a swipeable strip with the panel underneath.
  */
 export function ClientsField() {
   const { clients: ALL, projectBySlug, imageById } = useContent();
@@ -20,24 +21,26 @@ export function ClientsField() {
   const CLIENTS = [...ALL.filter((c) => c.featured), ...ALL.filter((c) => !c.featured)];
   // The legend only names relationship kinds that are confirmed AND present, so nothing is implied about anyone else.
   const has = (...r: Client["relationship"][]) => CLIENTS.some((c) => r.includes(c.relationship));
-  // Only clients with at least one published, linked project can be selected. The others are shown as plain names: no button, no empty panel.
-  const linked = CLIENTS.map((c, i) => ({ i, related: c.projects.map(projectBySlug).filter((p) => !!p) })).filter((x) => x.related.length > 0);
+  const related = CLIENTS.map((c) => c.projects.map(projectBySlug).filter((p) => !!p));
   const [picked, setSel] = useState<number | null>(null);
   const strip = useRef<HTMLUListElement>(null);
   if (CLIENTS.length === 0) return null;
-  const preferred = linked.find((x) => CLIENTS[x.i].id === "etihad") ?? linked[0];
-  const current = linked.find((x) => x.i === picked) ?? preferred; // starts on a client that has work to show
-  const sel = current?.i ?? -1;
+  // Starts on a client that has work to show (Etihad Airways when it does); with no linked work anywhere, nothing is selected until the visitor chooses.
+  const firstLinked = related.findIndex((r) => r.length > 0);
+  const etihad = CLIENTS.findIndex((c, i) => c.id === "etihad" && related[i].length > 0);
+  const sel = picked !== null && picked < CLIENTS.length ? picked : etihad >= 0 ? etihad : firstLinked;
+  const stop = sel >= 0 ? sel : 0; // the one tab stop of the group
   const pick = (i: number) => setSel(i);
   const step = (d: number) => {
-    if (!linked.length) return;
-    const next = linked[(linked.findIndex((x) => x.i === sel) + d + linked.length) % linked.length].i;
+    const next = (stop + d + CLIENTS.length) % CLIENTS.length;
     setSel(next);
     strip.current?.querySelector<HTMLElement>(`[data-i="${next}"]`)?.focus();
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); step(1); }
     else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); step(-1); }
+    else if (e.key === "Home") { e.preventDefault(); step(-stop); }
+    else if (e.key === "End") { e.preventDefault(); step(CLIENTS.length - 1 - stop); }
   };
   const node = (x: Client) => { const logo = (x.logoDark ? imageById(x.logoDark) : undefined) ?? (x.logo ? imageById(x.logo) : undefined); return logo ? <span className="logo"><Photo id={logo.id} sizes="140px" label={false} style={{ objectFit: "contain" }} /><span className="sr-only">{x.name}</span></span> : <span className="nm">{x.name}</span>; };
 
@@ -55,33 +58,37 @@ export function ClientsField() {
         <ul ref={strip} className="cl-nodes" aria-label="Clients" onKeyDown={onKey}>
           {CLIENTS.map((x, i) => (
             <li key={x.id}>
-              {linked.some((l) => l.i === i) ? (
-                <button type="button" aria-pressed={i === sel} tabIndex={i === sel ? 0 : -1} data-i={i} className="cl-node" data-on={i === sel || undefined} data-rel={x.relationship} onClick={() => pick(i)} onFocus={() => pick(i)}>
-                  {node(x)}
-                </button>
-              ) : (
-                <span className="cl-node" data-static data-rel={x.relationship}>{node(x)}</span>
-              )}
+              <button type="button" aria-pressed={i === sel} tabIndex={i === stop ? 0 : -1} data-i={i} className="cl-node" data-on={i === sel || undefined} data-rel={x.relationship} data-linked={related[i].length > 0 || undefined} onClick={() => pick(i)} onFocus={() => pick(i)}>
+                {node(x)}
+              </button>
             </li>
           ))}
         </ul>
       </div>
 
-      {current && (
-      <div className="cl-story" aria-live="polite" key={CLIENTS[sel].id}>
-        <p className="eyebrow">Selected client</p>
-        <h3>{CLIENTS[sel].name}</h3>
-        {CLIENTS[sel].relationship !== "unconfirmed" && CLIENTS[sel].attribution && <p className="muted">{CLIENTS[sel].attribution}</p>}
-        <ul>
-          {current.related.map((p) => (
-            <li key={p!.slug}>
-              <Link href={`/work/${p!.slug}`}>
-                <b>{p!.title}</b>
-                <span>{p!.location} · {p!.year}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+      {sel >= 0 && (
+      <div className="cl-story" aria-live="polite" key={CLIENTS[sel].id} data-plain={related[sel].length === 0 || undefined}>
+        <div>
+          <p className="eyebrow">Selected client</p>
+          <h3>{CLIENTS[sel].name}</h3>
+          {CLIENTS[sel].relationship !== "unconfirmed" && CLIENTS[sel].attribution && <p className="muted">{CLIENTS[sel].attribution}</p>}
+        </div>
+        {related[sel].length > 0 ? (
+          <ul>
+            {related[sel].map((p) => (
+              <li key={p!.slug}>
+                <Link href={`/work/${p!.slug}`}>
+                  <b>{p!.title}</b>
+                  <span>{[p!.location, p!.year].filter(Boolean).join(" · ")}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="cl-none">
+            <Link href="/work" className="btn btn-primary">Explore all projects →</Link>
+          </div>
+        )}
       </div>
       )}
     </div>
