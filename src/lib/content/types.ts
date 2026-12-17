@@ -26,7 +26,7 @@ export interface SiteSettings {
   defaultSeo: SeoFields;
   /** Media id of the approved company-profile PDF. The download shows only when set. */
   companyProfile?: string;
-  /** Public URL of the profile PDF, resolved from the media library. */
+  /** Storage address of the published profile PDF, resolved from the media library. Server-side only: pages link to COMPANY_PROFILE_PATH, which streams it. */
   companyProfileUrl?: string;
   showreelYoutubeId?: string;
   filmYoutubeId?: string;

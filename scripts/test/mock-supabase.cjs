@@ -294,11 +294,20 @@ async function storage(req, res, url) {
   const claims = claimsFrom(req) || { role: "anon" };
   const parts = decodeURIComponent(url.pathname.replace(/^\/storage\/v1\//, "")).split("/");
   try {
-    if (parts[0] === "object" && parts[1] === "public" && req.method === "GET") {
+    if (parts[0] === "object" && parts[1] === "public" && (req.method === "GET" || req.method === "HEAD")) {
       const [bucket, ...rest] = parts.slice(2); const name = rest.join("/");
       const b = (await pool.query("select public from storage.buckets where id = $1", [bucket])).rows[0];
       if (!b || !b.public || !fs.existsSync(filePath(bucket, name))) return send(res, 404, { error: "not_found", message: "Object not found" });
-      return send(res, 200, fs.readFileSync(filePath(bucket, name)), { "Content-Type": mime(name) });
+      // Like real storage: an ETag, Last-Modified, and single byte ranges (206 / 416), so resumed downloads and PDF viewers can be tested.
+      const data = fs.readFileSync(filePath(bucket, name)), st = fs.statSync(filePath(bucket, name));
+      const meta = { "Content-Type": mime(name), "Accept-Ranges": "bytes", ETag: `"${crypto.createHash("md5").update(data).digest("hex")}"`, "Last-Modified": st.mtime.toUTCString() };
+      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
+      if (m && (m[1] || m[2])) {
+        let from = m[1] ? +m[1] : Math.max(0, data.length - +m[2]), to = m[1] && m[2] ? Math.min(+m[2], data.length - 1) : data.length - 1;
+        if (from >= data.length || from > to) { res.writeHead(416, { "Content-Range": `bytes */${data.length}` }); return res.end(); }
+        res.writeHead(206, { ...meta, "Content-Range": `bytes ${from}-${to}/${data.length}`, "Content-Length": to - from + 1 }); return res.end(req.method === "HEAD" ? undefined : data.subarray(from, to + 1));
+      }
+      res.writeHead(200, { ...meta, "Content-Length": data.length }); return res.end(req.method === "HEAD" ? undefined : data);
     }
     if (parts[0] === "object" && parts[1] === "sign" && req.method === "POST") {
       const [bucket, ...rest] = parts.slice(2); const name = rest.join("/");

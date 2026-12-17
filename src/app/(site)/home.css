@@ -69,7 +69,7 @@
   .rh-copy { margin-top: 22px; padding-block: 0 56px; }
   .rh-cta .btn { flex: 1 1 auto; }
   .rs { position: absolute; top: calc(62svh - 98px); bottom: auto; left: 12px; right: 12px; width: auto; transform: none; padding: 10px 10px; gap: 0; grid-template-columns: 1fr auto 1fr auto 1fr; border-radius: 14px; }
-  .rs-n { grid-template-columns: 1fr; row-gap: 1px; justify-items: start; padding: 2px 2px; }
+  .rs-n { grid-template-columns: minmax(0, 1fr); row-gap: 1px; justify-items: start; padding: 2px 2px; }
   .rs-n i { grid-row: auto; width: 10px; height: 10px; margin: 0 0 6px 3px; }
   .rs-n b { font-size: 0.95rem; } .rs-n span { font-size: 0.64rem; letter-spacing: 0; line-height: 1.2; }
   .rs-l { margin: 0 4px; width: 14px; } .rs-l em { display: none; }
@@ -118,7 +118,7 @@
 .cap-more li + li { padding-left: 24px; border-left: 1px solid var(--line); }
 .cap-more span { color: var(--muted); font-size: 0.92rem; }
 .cap-more b { display: block; color: #fff; font-family: var(--font-display), sans-serif; font-size: 1.02rem; }
-@media (max-width: 900px) { .cap-grid { grid-template-columns: 1fr; } .pc2:nth-child(n) { margin-top: 0; } .pc2-in { min-height: 470px; } .pc2-art { top: 9%; width: 46%; margin-left: -23%; } .pc2-floor { bottom: 40%; } .cap-more { grid-template-columns: 1fr; } .cap-more li + li { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); } }
+@media (max-width: 900px) { .cap-grid { grid-template-columns: minmax(0, 1fr); } .pc2:nth-child(n) { margin-top: 0; } .pc2-in { min-height: 470px; } .pc2-art { top: 9%; width: 46%; margin-left: -23%; } .pc2-floor { bottom: 40%; } .cap-more { grid-template-columns: minmax(0, 1fr); } .cap-more li + li { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); } }
 
 /* ================================ 2. ENGINEERING EXPERIENCES (tower) ================================ */
 .tower-scene { background: radial-gradient(1100px 700px at 72% 55%, rgba(39, 205, 216, 0.1), transparent 65%); }
@@ -139,7 +139,7 @@
 .tw-head[data-on="true"] { background: rgba(39, 205, 216, 0.16); border-color: rgba(70, 233, 243, 0.65); box-shadow: inset 0 -2px 0 var(--neon); }
 .tw-head .n { font-family: var(--font-code), monospace; font-size: 0.72rem; letter-spacing: 0.18em; color: var(--neon); }
 .tw-head .l { font-family: var(--font-display), sans-serif; font-size: clamp(0.9rem, 1.15vw, 1.02rem); font-weight: 600; }
-@media (max-width: 900px) { .tw-steps { grid-template-columns: 1fr; gap: 6px; } .tw-head { display: flex; align-items: baseline; gap: 14px; min-height: 48px; padding: 12px 16px; } .tw-head .l { font-size: 1.05rem; } .tw-head[data-on="true"] { box-shadow: inset 3px 0 0 var(--neon); } }
+@media (max-width: 900px) { .tw-steps { grid-template-columns: minmax(0, 1fr); gap: 6px; } .tw-head { display: flex; align-items: baseline; gap: 14px; min-height: 48px; padding: 12px 16px; } .tw-head .l { font-size: 1.05rem; } .tw-head[data-on="true"] { box-shadow: inset 3px 0 0 var(--neon); } }
 .tw-body { display: grid; padding: 22px; }
 .tw-copy { grid-area: 1 / 1; min-width: 0; }
 .tw-size { visibility: hidden; pointer-events: none; }
@@ -177,7 +177,7 @@
 .t2 { left: -3%; top: 64%; padding-left: 36px; } .t2::before { left: 0; }
 .hint { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 0.78rem; color: #7f979d; letter-spacing: 0.04em; }
 .dragicon { color: var(--neon); margin-right: 6px; }
-@media (max-width: 900px) { .tw { grid-template-columns: 1fr; } .tw-scene { --side: clamp(150px, 46vw, 230px); min-height: 440px; order: -1; } .t2 { display: none; } .tag { font-size: 0.62rem; } }
+@media (max-width: 900px) { .tw { grid-template-columns: minmax(0, 1fr); } .tw-scene { --side: clamp(150px, 46vw, 230px); min-height: 440px; order: -1; } .t2 { display: none; } .tag { font-size: 0.62rem; } }
 @media (prefers-reduced-motion: reduce) { .tower { animation: none; transform: rotateY(-22deg); } .glow, .annots li, .face, .orbit, .turntable { transition: none; } }
 
 /* ================================ 3. TECHNOLOGY SHOWROOM ================================ */
@@ -185,7 +185,7 @@
 /* ================================ 4. PROJECTS ================================ */
 .proj-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(20px, 4vw, 64px); align-items: center; margin-top: 40px; }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px; }
-@media (max-width: 700px) { .stats { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .stats { grid-template-columns: minmax(0, 1fr); } }
 .film-full { margin-top: 36px; }
 .stat b { display: block; font-family: var(--font-display), sans-serif; font-size: clamp(4rem, 9vw, 8rem); line-height: 0.9; letter-spacing: -0.04em; color: transparent; -webkit-text-stroke: 1.5px var(--neon); }
 .stat span { display: block; margin-top: 10px; color: #c3d6da; max-width: 36ch; }
@@ -213,7 +213,7 @@
 .pr .client { position: relative; color: #aac1c6; font-size: 0.86rem; }
 .pr .tags { position: relative; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .pr .tags span { font-size: 0.72rem; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(70, 233, 243, 0.35); color: #cfe9ec; }
-@media (max-width: 900px) { .proj-top { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .proj-top { grid-template-columns: minmax(0, 1fr); } }
 
 /* ================================ 5. PEOPLE ================================ */
 .ps-stage { --ps-step: clamp(120px, 19vw, 250px); position: relative; height: clamp(440px, 52vw, 600px); margin-top: 40px; perspective: 1400px; display: grid; place-items: center; touch-action: pan-y; user-select: none; }
@@ -252,11 +252,12 @@
 .rg span { color: var(--muted); }
 .rg-go { color: var(--neon); font-size: 0.9rem; }
 .also { margin-top: 18px; color: var(--muted); font-size: 0.9rem; }
-@media (max-width: 900px) { .glob { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .glob { grid-template-columns: minmax(0, 1fr); } }
 
 /* ================================ 7. CLOSE ================================ */
 .final-box { position: relative; text-align: center; padding: clamp(48px, 8vw, 110px) clamp(20px, 5vw, 80px); border-radius: 28px; background: radial-gradient(800px 360px at 50% 0%, rgba(39, 205, 216, 0.18), transparent 65%), linear-gradient(180deg, rgba(5, 16, 26, 0.8), rgba(2, 7, 11, 0.9)); border: 1px solid rgba(39, 205, 216, 0.12); }
 .final-box h2 { font-size: clamp(2.2rem, 5.6vw, 4.8rem); max-width: 16ch; margin-inline: auto; }
+@media (max-width: 351px) { .final-box h2 { font-size: clamp(1.7rem, 9vw, 2.2rem); } } /* the longest word of the heading ("experiencing.") is wider than the box at 320px and spilled out of it */
 .final-box .lede { margin: 1.2rem auto 2rem; }
 
 /* ================================ PLACES MAP (offices + project locations) ================================ */
@@ -299,7 +300,7 @@
 .pm-nm b { line-height: 1.25; }
 .pm-nm span { color: var(--muted); font-size: 0.74rem; line-height: 1.2; }
 .pm-li:hover { border-color: var(--line); } .pm-li[aria-pressed="true"] { border-color: var(--neon); background: rgba(70, 233, 243, 0.1); color: #fff; }
-@media (max-width: 900px) { .pm-grid { grid-template-columns: 1fr; } .pm-list { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .pm-grid { grid-template-columns: minmax(0, 1fr); } .pm-list { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .pm-panel { animation: none; } }
 
 /* ===== scroll choreography states (only applied once the page is running; no-JS shows everything) ===== */
@@ -356,7 +357,7 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 @media (max-width: 760px) {
   .cl-nodes { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scroll-snap-type: x proximity; padding: 8px 4px 12px; scrollbar-width: none; }
   .cl-nodes li { flex: none; scroll-snap-align: center; }
-  .cl-story, .cl-story[data-plain] { grid-template-columns: 1fr; } .cl-none { justify-content: flex-start; margin-top: 8px; }
+  .cl-story, .cl-story[data-plain] { grid-template-columns: minmax(0, 1fr); } .cl-none { justify-content: flex-start; margin-top: 8px; }
   .cl-story li a { flex-direction: column; gap: 2px; } .cl-story li a span { max-width: none; text-align: left; }
 }
 /* ================================ TESTIMONIALS ================================ */
@@ -375,7 +376,7 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 .tm-sample { justify-self: start; padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--warn); color: var(--warn); font-family: var(--font-code), monospace; font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; }
 .tm-ctrl { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 18px; }
 .tm-count { color: var(--muted); font-family: var(--font-code), monospace; font-size: 0.8rem; }
-@media (max-width: 800px) { .tm-frame { grid-template-columns: 1fr; } .tm-media { min-height: 200px; } }
+@media (max-width: 800px) { .tm-frame { grid-template-columns: minmax(0, 1fr); } .tm-media { min-height: 200px; } }
 @media (prefers-reduced-motion: reduce) { .tm-frame, .cl-story { animation: none; } }
 
 /* Light paths branch from the spine to each capability, then the card lights up */
@@ -527,3 +528,18 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
   .pm-mk[data-on]::after { animation: none; opacity: 0.6; transform: none; }
   .pm-lead:hover .photo { transform: none; }
 }
+
+/* ---- Enlarged text and narrow screens (final pre-launch pass). Root causes, not page-level clipping:
+   a column must be allowed to be narrower than its longest word (minmax(0, 1fr), min-width: 0), a row of items must be allowed to
+   wrap, and a strip that grows must grow away from the text beneath it. Nothing here changes the layout at ordinary text sizes. */
+/* Regional strip in the phone hero: three places side by side while they fit, wrapping to rows when the text is larger. It sits
+   where it always did; once it is taller than the 98px the design leaves for it, it rises over the film instead of covering the headline. */
+@media (max-width: 820px) {
+  .rs { display: flex; flex-wrap: wrap; align-items: center; transform: translateY(min(0px, 98px - 100%)); }
+  .rs-n { flex: 1 1 4.5rem; min-width: 0; }
+  .rs-l { flex: none; }
+}
+.film-ui > span:last-child { min-width: 0; }
+.tm-quote { grid-template-columns: minmax(0, 1fr); } .tm-who { min-width: 0; }
+.cap-more li > span, .cap-more li > div { min-width: 0; }
+@media (max-width: 900px) { .tw-head { flex-wrap: wrap; } .tw-head .l { min-width: 0; } } /* a long step name drops under its number instead of leaving the button */

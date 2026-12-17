@@ -154,7 +154,7 @@ Until you complete the reviewed step for a content type, **the public site keeps
 Import never copies the fictional sample testimonials or unapproved leadership messages.
 
 ## 9. Then
-- Site settings: add confirmed social links, choose the company-profile PDF (upload it in Media first), and review the privacy-notice status.
+- Site settings: add confirmed social links, choose the company-profile PDF (upload it in Media first; the replacement steps are in section 18) and review the privacy-notice status.
 - Regions: add the notification recipients (internal field) for each region, and the Poland contact when confirmed.
 - Invite the marketing team as **Editors** (Users and access), after SMTP is configured.
 - Run the hosted checks in `docs/hosted-verification.md`.
@@ -423,3 +423,20 @@ Reading the result:
 - **A has no `client` row and B shows no live record:** the homepage is showing the starter list in `src/content/clients.ts`. Its links are plain project addresses written before the projects were renamed; only an address that still exists in C can resolve (on 17 December 2026 that was `cop30`, Global Biofuels Alliance). Editing working copies does not change the homepage until the type is published (task OWN-11).
 - **D lists `NOT PUBLIC` rows:** that link will show nothing after publishing. Repair it in the record (Clients > record > Projects) or in the repair queue.
 - The starter list is not corrected in code: the current project addresses live only in the hosted CMS, and matching by title is not allowed.
+
+## 18. The company profile PDF: how to replace it (final pre-launch pass, no migration, no code change)
+The website serves the company profile at one stable address, **`/company-profile.pdf`**, and at the one historical address of the old WordPress site, **`/wp-content/uploads/2023/12/Company-profile_web.pdf`** (old links and printed material still use it). Both return the file directly (no redirect, no storage address), and the footer link "Company profile (PDF)" points at the stable address. **Which file they serve is decided only by the PUBLISHED Site settings record.** Replacing the PDF is a CMS action; nothing is redeployed.
+
+**To publish or replace the profile (administrator or editor):**
+1. **Media > Upload.** Kind: **Document**. Status: **Real**. Visibility: **Public** (a private file is never served). Choose the PDF (PDF only, up to the size limit shown) and give it a plain description, for example "Enginious company profile 2027". Upload. Uploads never overwrite an older file, so the previous profile is still there if you need it back.
+2. **Site settings > Company profile (PDF) > Choose**, pick the file you just uploaded.
+3. **Save and publish** Site settings. A draft is not enough: until you publish, both addresses keep serving the previous file.
+4. **Check** (no login needed): open `/company-profile.pdf` and `/wp-content/uploads/2023/12/Company-profile_web.pdf` on the site. Both must show the new file. Refresh once if the browser still shows the old one (the files are always revalidated, so a refresh is enough).
+
+**To retire the profile:** Site settings > Company profile (PDF) > **Clear**, then publish. Both addresses then answer a plain "not available" 404 and the footer link disappears. They never redirect to the home page.
+
+**What visitors and tools see:** the stable address opens in the browser (add `?download=1` to force a download); resumed downloads and in-browser viewers work (byte ranges); a search engine is told to index the stable address only (after launch). If the CMS or storage cannot be reached the address answers 503 "try again shortly", not "removed".
+
+**Never:** put a private file, a draft upload or a file from another bucket here (it will not be served), or link to the storage address by hand (it is not a stable address).
+
+**Not covered by this:** any other file under `/wp-content/`. Only the one historical address is kept; all other old file addresses are ordinary 404s unless the owner decides otherwise.

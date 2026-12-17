@@ -22,7 +22,7 @@
 .wk-clear { background: none; border: 0; padding: 0.3rem 0.2rem; font: inherit; font-size: 0.85rem; color: var(--brand); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .wk-count { margin: 0 0 14px; font-size: 0.9rem; }
 .wk-filters :is(button, select, input):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-@media (max-width: 900px) { .wk-bar { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .wk-bar { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   /* Phones: region chips scroll sideways inside their own row (the page never does); the dropdowns sit behind one "Filters" button. */
   .wk-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter, 20px) * -1); padding-inline: var(--gutter, 20px); scroll-padding-inline: var(--gutter, 20px); }
@@ -32,7 +32,7 @@
   .wk-selects { grid-template-columns: 1fr 1fr; margin-top: 10px; }
   .wk-selects[data-open="0"] { display: none; }
 }
-@media (max-width: 340px) { .wk-selects { grid-template-columns: 1fr; } }
+@media (max-width: 340px) { .wk-selects { grid-template-columns: minmax(0, 1fr); } }
 
 /* ----- /work/[slug] */
 .pj-credit { margin-top: 14px; color: #b9cdd2; font-size: 0.95rem; }

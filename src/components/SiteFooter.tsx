@@ -2,6 +2,7 @@ import { ConsentSettings } from "./ConsentGate";
 import Link from "next/link";
 import { Logo } from "./Logo";
 import { finderPublic } from "@/lib/finder-public";
+import { COMPANY_PROFILE_PATH } from "@/lib/media";
 import type { SiteContent } from "@/lib/content/types";
 
 export function SiteFooter({ content }: { content: SiteContent }) {
@@ -42,7 +43,7 @@ export function SiteFooter({ content }: { content: SiteContent }) {
           <Link href="/careers">Careers</Link>
           <Link href="/contact">Start a project</Link>
           <Link href="/project-brief">Project brief</Link>
-          {settings.companyProfileUrl && <a href={settings.companyProfileUrl} target="_blank" rel="noopener">Company profile (PDF)</a>}
+          {settings.companyProfileUrl && <a href={COMPANY_PROFILE_PATH} target="_blank" rel="noopener">Company profile (PDF)</a>}
         </div>
         <div>
           <h2>Regions</h2>

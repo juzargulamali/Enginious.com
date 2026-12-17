@@ -173,9 +173,12 @@ const sql = (q) => require("child_process").execFileSync("psql", ["-h", "/var/tm
   await p.waitForFunction(() => /Published\. The public page/.test(document.body.innerText), null, { timeout: 20000 });
   await sleep(800);
   const home = await (await fetch(BASE + "/")).text();
-  const profileLink = /href="([^"]*\/documents\/docs\/[^"]+\.pdf)"/.exec(home);
-  ok("the footer offers the company profile download only once a PDF is chosen", !!profileLink && /Company profile \(PDF\)/.test(home));
-  ok("the profile link serves the PDF", profileLink && (await fetch(profileLink[1])).headers.get("content-type") === "application/pdf");
+  // The footer link is the stable public address of the profile (the website serves the chosen file there); it never shows a storage address.
+  const profileLink = /<a[^>]*href="(\/company-profile\.pdf)"[^>]*>Company profile \(PDF\)<\/a>/.exec(home);
+  ok("the footer offers the company profile download only once a PDF is chosen, at the stable address", !!profileLink);
+  const served = profileLink ? await fetch(BASE + profileLink[1]) : null; const servedBytes = served ? Buffer.from(await served.arrayBuffer()) : Buffer.alloc(0);
+  ok("the profile link serves exactly the chosen PDF (application/pdf, same bytes)", !!served && served.status === 200 && served.headers.get("content-type") === "application/pdf" && servedBytes.equals(pdfOk), served ? `${served.status} ${served.headers.get("content-type")} ${servedBytes.length} bytes` : "no link");
+  ok("the page never shows the storage address of the profile", !/\/storage\/v1\/object\/public\/documents\//.test(home));
   ok("the capability card shows the chosen image with srcset and an 'Illustrative image' label", /srcSet="[^"]*-480\.webp 480w[^"]*-960\.webp 960w/i.test(home.replace(/srcset=/g, "srcSet=")) && /Illustrative image/.test(home));
 
   // ---- where it is used; delete protection with the records named

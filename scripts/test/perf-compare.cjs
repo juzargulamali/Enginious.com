@@ -1,40 +1,33 @@
-// Phase 6 comparison. usage: node scripts/test/perf-compare.cjs <out.json> [runs]   (app on :3300, fixtures from seed-rich.cjs; run once per build)
-// Same local database and fixtures, same viewport, same CPU throttle (4x on mobile), same script for both builds.
-// Local lab numbers from headless Chromium on a shared container: not field Core Web Vitals, not real devices.
-const { chromium } = require("playwright");
-const BASE = "http://localhost:3300", OUT = process.argv[2], RUNS = Number(process.argv[3] || 3);
-const med = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
-const init = () => { window.__lcp = 0; window.__cls = 0; window.__ev = [];
-  new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
-  new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: "layout-shift", buffered: true });
-  new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.interactionId) window.__ev.push(e.duration); }).observe({ type: "event", buffered: true, durationThreshold: 16 }); };
+// Page-load comparison of two builds served from the same local content (default: unchanged main on :3301 and this branch on :3300).
+// Cold-cache loads in desktop Chromium, animations on, median of N runs per page: time to first byte, DOMContentLoaded, load event, transferred bytes
+// of the HTML and of all responses, and request count. Local stand-in numbers for a before/after comparison only, not field performance.
+//   BEFORE=http://localhost:3301 AFTER=http://localhost:3300 RUNS=5 OUT=file.md node scripts/test/perf-compare.cjs
+const { chromium } = require("playwright"); const fs = require("fs");
+const BEFORE = process.env.BEFORE || "http://localhost:3301", AFTER = process.env.AFTER || "http://localhost:3300", RUNS = Number(process.env.RUNS || 5);
+const PAGES = (process.env.PAGES || "/,/technologies,/work,/company,/contact,/uae").split(",");
+const med = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 (async () => {
-  const b = await chromium.launch(); const res = {};
-  const sm = await (await fetch(BASE + "/work")).text();
-  const slug = (sm.match(/href="\/work\/([a-z0-9-]+)"/) || [])[1];
-  const SCEN = [["home", "/", ".bm-btn"], ["listing", "/work", "[data-filter] button, .chip"], ["case-study", "/work/" + slug, "a.btn, .btn"], ["region", "/uae", "summary, .faq summary"], ["enquiry", "/contact", ".ct-form .chip"]];
-  for (const [vw, vh, tag, mobile] of [[390, 844, "mobile", true], [1440, 900, "desktop", false]]) {
-    for (const [name, path, sel] of SCEN) {
-      const runs = [];
-      for (let i = 0; i < RUNS; i++) {
-        const c = await b.newContext({ viewport: { width: vw, height: vh }, ...(mobile ? { isMobile: true, hasTouch: true } : {}) });
-        const p = await c.newPage(); const cdp = await c.newCDPSession(p);
-        if (mobile) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-        await p.addInitScript(init);
-        const r = await p.goto(BASE + path, { waitUntil: "load" }); await p.waitForTimeout(1200);
-        await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); } });
-        await p.waitForTimeout(300);
-        let inter = null; const t = p.locator(sel).first();
-        if (await t.count()) { await t.scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(300); await p.evaluate(() => { window.__ev = []; });
-          await (mobile ? t.tap({ timeout: 3000, trial: false }) : t.click({ timeout: 3000 })).catch(() => {}); await p.waitForTimeout(600);
-          inter = await p.evaluate(() => (window.__ev.length ? Math.max(...window.__ev) : null)); }
-        const m = await p.evaluate(() => ({ lcp: window.__lcp, cls: window.__cls, bytes: performance.getEntriesByType("resource").reduce((s, e) => s + (e.transferSize || 0), 0), js: performance.getEntriesByType("resource").filter((e) => /\.js/.test(e.name)).reduce((s, e) => s + (e.transferSize || 0), 0) }));
-        runs.push({ ...m, inter, status: r.status() }); await c.close();
+  const b = await chromium.launch(); const rows = [];
+  for (const page of PAGES) {
+    const res = {};
+    for (const [label, base] of [["before", BEFORE], ["after", AFTER]]) {
+      const m = { ttfb: [], dcl: [], load: [], html: [], bytes: [], reqs: [] };
+      for (let i = 0; i < RUNS + 1; i++) {
+        const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }); const p = await ctx.newPage(); let bytes = 0, reqs = 0, html = 0;
+        p.on("response", async (r) => { try { const len = Number(r.headers()["content-length"] || 0) || (await r.body().catch(() => Buffer.alloc(0))).length; bytes += len; reqs++; if (r.url() === base + page) html = len; } catch {} });
+        await p.goto(base + page, { waitUntil: "load" }); await p.waitForTimeout(500);
+        const t = await p.evaluate(() => { const n = performance.getEntriesByType("navigation")[0]; return { ttfb: n.responseStart, dcl: n.domContentLoadedEventEnd, load: n.loadEventEnd }; });
+        if (i > 0) { m.ttfb.push(t.ttfb); m.dcl.push(t.dcl); m.load.push(t.load); m.html.push(html); m.bytes.push(bytes); m.reqs.push(reqs); } // the first run warms the server and is not counted
+        await ctx.close();
       }
-      const iv = runs.map((r) => r.inter).filter((x) => x != null);
-      res[`${name}-${tag}`] = { path, status: runs[0].status, lcpMs: Math.round(med(runs.map((r) => r.lcp))), cls: +med(runs.map((r) => r.cls)).toFixed(3), interactionMs: iv.length ? Math.round(med(iv)) : null, jsKB: Math.round(med(runs.map((r) => r.js)) / 1024), totalKB: Math.round(med(runs.map((r) => r.bytes)) / 1024) };
-      console.log(name, tag, JSON.stringify(res[`${name}-${tag}`]));
+      res[label] = Object.fromEntries(Object.entries(m).map(([k, v]) => [k, med(v)]));
     }
+    rows.push({ page, ...res });
   }
-  require("fs").writeFileSync(OUT, JSON.stringify(res, null, 1)); await b.close();
-})();
+  await b.close();
+  const f = (x) => Math.round(x), d = (a, c) => (c - a >= 0 ? "+" : "") + f(c - a);
+  const md = ["# Page-load comparison (local stand-in, same content, median of " + RUNS + " runs)", "", "| Page | TTFB ms (before / after) | DOMContentLoaded ms | Load ms | HTML bytes | All bytes | Requests |", "|---|---|---|---|---|---|---|",
+    ...rows.map((r) => `| ${r.page} | ${f(r.before.ttfb)} / ${f(r.after.ttfb)} (${d(r.before.ttfb, r.after.ttfb)}) | ${f(r.before.dcl)} / ${f(r.after.dcl)} (${d(r.before.dcl, r.after.dcl)}) | ${f(r.before.load)} / ${f(r.after.load)} (${d(r.before.load, r.after.load)}) | ${r.before.html} / ${r.after.html} (${d(r.before.html, r.after.html)}) | ${r.before.bytes} / ${r.after.bytes} (${d(r.before.bytes, r.after.bytes)}) | ${r.before.reqs} / ${r.after.reqs} |`), "",
+    "Local timings vary by a few milliseconds between runs; differences of that size are noise. Byte differences are real (a different build). Third-party hosts are blocked in this environment."];
+  console.log(md.join("\n")); if (process.env.OUT) fs.writeFileSync(process.env.OUT, md.join("\n") + "\n");
+})().catch((e) => { console.error(e); process.exit(1); });

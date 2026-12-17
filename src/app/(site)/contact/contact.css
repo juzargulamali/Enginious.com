@@ -41,8 +41,8 @@
 .ct-opt summary { cursor: pointer; padding: 10px 0; color: #cfe3e7; }
 @media (max-width: 960px) {
   .ct-regions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .ct-reg { grid-template-columns: 1fr; min-height: 92px; padding: 12px; justify-items: start; gap: 6px; } .ct-reg .t b { font-size: 1rem; } .ct-reg .t span { font-size: 0.7rem; } .ct-reg svg { width: 60%; opacity: 0.2; }
-  .ct-main { grid-template-columns: 1fr; } .ct-side { position: static; } .ct-side-d { display: none; } .ct-acc { display: block; }
+  .ct-reg { grid-template-columns: minmax(0, 1fr); min-height: 92px; padding: 12px; justify-items: start; gap: 6px; } .ct-reg .t b { font-size: 1rem; } .ct-reg .t span { font-size: 0.7rem; } .ct-reg svg { width: 60%; opacity: 0.2; }
+  .ct-main { grid-template-columns: minmax(0, 1fr); } .ct-side { position: static; } .ct-side-d { display: none; } .ct-acc { display: block; }
 }
 
 /* ---- regional cards with a photograph: a taller landscape composition, label in a readable lower area ---- */
@@ -61,7 +61,7 @@
   .ct-reg[data-media="pending"], .ct-reg[data-media="loaded"] { padding: 0 12px 12px; }
 }
 @media (max-width: 760px) {
-  .ct-regions { grid-template-columns: 1fr; gap: 12px; }
+  .ct-regions { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .ct-reg[data-media="pending"], .ct-reg[data-media="loaded"] { grid-template-columns: auto 1fr; padding: 0 16px 14px; justify-items: stretch; gap: 0 12px; }
   .ct-reg[data-media="pending"] .t b, .ct-reg[data-media="loaded"] .t b { font-size: 1.25rem; } .ct-reg[data-media="pending"] .t span, .ct-reg[data-media="loaded"] .t span { font-size: 0.82rem; }
 }
@@ -97,3 +97,8 @@
 /* What will be sent, stated once above the two groups (the same figures as the header brief). */
 .ct-total { margin: 8px 0 0; font-size: 0.92rem; color: #cfe3e7; overflow-wrap: anywhere; }
 .ct-total b { color: #fff; }
+
+/* Enlarged text: form and side-panel columns may be narrower than their longest word, and a long address wraps inside its card. */
+.ct-form, .ct-dest, .ct-exp, .ct-side { grid-template-columns: minmax(0, 1fr); }
+.ct-form > *, .ct-side > *, .ct-main > * { min-width: 0; }
+.ct-card .row > a, .ct-card .row > span { min-width: 0; }

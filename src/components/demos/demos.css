@@ -1,6 +1,6 @@
 /* Interactive demonstrations (DemoFrame + TriHelix, SlidingScreen, KineticWall). Transform and opacity only; nothing moves off screen. */
 .demo { position: relative; border: 1px solid var(--line); border-radius: 18px; background: radial-gradient(120% 90% at 50% 0%, rgba(39, 205, 216, 0.1), transparent 62%), linear-gradient(180deg, #06141c, #02070b); padding: clamp(14px, 2.4vw, 26px); overflow: hidden; }
-.demo-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.demo-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .demo-top > :first-child { min-width: 0; } /* the title may be narrower than its longest word, so the Reset button is never pushed out of the panel */
 .demo-reset { font: inherit; font-size: 0.85rem; min-height: 40px; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
 .demo-reset:hover:not([disabled]) { border-color: var(--brand); }
 .demo-reset[disabled] { opacity: 0.4; cursor: default; }
@@ -47,7 +47,7 @@
 
 /* ---- Sliding Screen: a screen on a rail in front of a wall. The wall is a quiet outline; the screen shows the lit version of the part
    it stands in front of, casts a shadow and spills light on the wall, and its carriage runs along the rail. */
-.dss { display: grid; align-content: center; min-width: 0; }
+.dss { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-width: 0; }
 .dth, .dkw { min-width: 0; }
 .dss-track { --sw: 28%; --t: 0.55s; --ease: cubic-bezier(0.3, 0.7, 0.2, 1); position: relative; width: 100%; aspect-ratio: 10 / 3.6; min-height: 190px; margin-top: 30px; touch-action: pan-y; }
 .dss-wall { position: absolute; inset: 9% 0 12%; border-radius: 6px; overflow: hidden; border: 1px solid rgba(39, 205, 216, 0.16); }

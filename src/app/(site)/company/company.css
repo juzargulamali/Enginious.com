@@ -50,7 +50,7 @@
 @container (min-width: 70rem) { .co-life[data-size="m"] { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } .co-life[data-size="m"] .co-step:not([data-first]) .co-track { left: calc(var(--gap) / -2); } .co-life[data-size="m"] .co-step:not([data-last]) .co-track { right: calc(var(--gap) / -2); } }
 @media (prefers-reduced-motion: reduce) { .co-life { animation: none; } .co-track em { display: none; } }
 .co-cap { list-style: none; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); }
-.co-cap li { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: center; padding: 18px 12px 18px 0; border-bottom: 1px solid var(--line); color: var(--neon); }
+.co-cap li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: center; padding: 18px 12px 18px 0; border-bottom: 1px solid var(--line); color: var(--neon); }
 .co-cap b { display: block; color: #fff; font-family: var(--font-display), sans-serif; } .co-cap span { color: var(--muted); font-size: 0.9rem; }
 .co-lead { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 36px; }
 .co-lead a { position: relative; display: flex; gap: 20px; align-items: center; padding: 22px; border-radius: 20px; background: rgba(5, 16, 26, 0.7); border: 1px solid var(--line); overflow: hidden; }
@@ -61,5 +61,11 @@
 .co-regions a:hover { border-color: var(--neon); }
 .co-regions b { font-family: var(--font-display), sans-serif; font-size: 1.5rem; } .co-regions span { color: var(--muted); } .co-regions em { font-style: normal; color: var(--neon); margin-top: 8px; }
 @media (max-width: 960px) {
-  .co-two, .co-mv, .co-lead, .co-regions, .co-cap { grid-template-columns: 1fr; }
+  .co-two, .co-mv, .co-lead, .co-regions, .co-cap { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Enlarged text. A step heading is placed at the start of its column, so it must also be told it may not be wider than the column. */
+.co-step h3, .co-step p { max-width: 100%; }
+/* Leadership cards: the name sits beside the portrait while it fits and moves under it when the text is larger; it is never cut. */
+.co-lead a { flex-wrap: wrap; }
+.co-lead a > span:last-child { flex: 1 1 5.5rem; min-width: 0; }
