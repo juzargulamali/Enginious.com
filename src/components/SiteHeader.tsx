@@ -35,7 +35,8 @@ export function SiteHeader() {
 
   return (
     <header className="site-header" data-home={home || undefined} data-solid={solid || undefined}>
-      <div className="container bar">
+      {/* .hdr-wrap is the size container the header layout is chosen from (globals.css); the bar inside it is what gets laid out. */}
+      <div className="container hdr-wrap"><div className="bar">
         <Logo />
         <nav className="nav-links" aria-label="Primary">
           {NAV.map((n) => <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}>{n.label}</Link>)}
@@ -48,7 +49,7 @@ export function SiteHeader() {
           <Link href="/contact" className="btn btn-primary nav-start">Start a project →</Link>
           <button ref={btn} type="button" className="btn menu-btn" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpenFor(open ? null : pathname)}>{open ? "Close" : "Menu"}</button>
         </div>
-      </div>
+      </div></div>
       {open && (
         <nav id="mobile-menu" className="mobile-menu" aria-label="Mobile">
           {NAV.map((n) => <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}>{n.label}</Link>)}

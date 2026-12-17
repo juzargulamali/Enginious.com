@@ -71,10 +71,10 @@ a { color: inherit; text-decoration: none; }
 /* Focus + a11y */
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 6px; }
 .skip-link {
-  position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--brand); color: #00181b;
+  position: absolute; left: 12px; top: 0; transform: translateY(calc(-100% - 12px)); z-index: 100; background: var(--brand); color: #00181b;
   padding: 10px 14px; border-radius: 8px; font-weight: 600;
-}
-.skip-link:focus { top: 12px; }
+} /* hidden by its own height, not by a fixed 60 px: with enlarged text it is taller than that and used to show at the top of the page */
+.skip-link:focus { top: 12px; transform: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Buttons */
@@ -134,12 +134,18 @@ a { color: inherit; text-decoration: none; }
 .nav-regions a { padding: 0.4rem 0.55rem; color: #9fc3c9; }
 .nav-cta { display: flex; align-items: center; gap: 0.75rem; }
 .menu-btn { display: none; }
-@media (max-width: 1180px) {
+/* The header chooses its layout from the width of its bar measured in rem, not from the screen width in px, so the full navigation is
+   shown only when it fits at the visitor's text size. At the default text size every threshold falls exactly where the px breakpoints
+   used to be (bar content 68.8rem = a 1181 px screen, 29.93rem = 520 px, 21.78rem = 380 px); with enlarged text the compact header and
+   the Menu button take over earlier instead of the links running off the screen. The bar is capped at --maxw (px), which is why the
+   bar (through its wrapper, .hdr-wrap) and not the screen is measured. */
+.site-header .hdr-wrap { container: hdr / inline-size; }
+@container hdr (max-width: 68.78rem) {
   .nav-links, .nav-regions, .nav-start { display: none; }
   .nav-cta { margin-left: auto; }
   .menu-btn { display: inline-flex; }
 }
-.mobile-menu { border-top: 1px solid var(--line); background: #02070bf5; padding: 1rem var(--gutter) 1.5rem; }
+.mobile-menu { max-height: calc(100dvh - 68px); overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); background: #02070bf5; padding: 1rem var(--gutter) 1.5rem; }
 .mobile-menu a { display: block; padding: 0.85rem 0; border-bottom: 1px solid rgba(39, 205, 216, 0.12); font-size: 1.1rem; }
 
 .brief-pill { position: relative; }
@@ -151,7 +157,12 @@ a { color: inherit; text-decoration: none; }
 .footer-grid h2 { line-height: inherit; margin: 0 0 0.75rem; color: #fff; font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; font-family: var(--font-code), monospace; font-weight: 500; }
 .footer-grid > div:not(:first-child) a { display: block; padding: 0.2rem 0; }
 .footer-grid a:hover { color: #fff; }
-@media (max-width: 800px) { .footer-grid { grid-template-columns: 1fr 1fr; } }
+/* minmax(0, 1fr) and wrapping: with enlarged text a long link shrinks its column and wraps instead of widening the page. */
+@media (max-width: 800px) { .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.footer-grid > div { min-width: 0; overflow-wrap: break-word; }
+/* Under 20rem of footer width (only reached with enlarged text; a 320 px screen at the default size is exactly 20rem) the columns stack. */
+.site-footer { container: ftr / inline-size; }
+@container ftr (max-width: 19.9rem) { .footer-grid { grid-template-columns: minmax(0, 1fr); } .footer-grid a:has(.logo-word) { flex-wrap: wrap; } }
 
 /* Forms */
 .field { display: grid; gap: 0.4rem; }
@@ -313,7 +324,7 @@ a { color: inherit; text-decoration: none; }
 .bm-panel li button:hover { color: #fff; }
 .bm-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .bm-clear { justify-self: start; background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; font-size: 0.82rem; text-decoration: underline; padding: 0; }
-@media (max-width: 520px) { .bm-lbl { display: none; } .bm-btn { padding: 0 0.7rem; } }
+@container hdr (max-width: 29.93rem) { .bm-lbl { display: none; } .bm-btn { padding: 0 0.7rem; } }
 
 /* Light beams: a pre-rendered SVG trapezoid instead of clip-path + gradient (clip-path needs a mask render surface, which is costly to composite). */
 :root { --beam-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2346e9f3' stop-opacity='.26'/%3E%3Cstop offset='.85' stop-color='%2346e9f3' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpolygon points='40,0 60,0 100,100 0,100' fill='url(%23g)'/%3E%3C/svg%3E"); }
@@ -327,19 +338,24 @@ a { color: inherit; text-decoration: none; }
 .nav-regions { padding-left: 0.8rem; margin-left: 0; font-size: 0.8rem; }
 .nav-regions a { padding: 0.4rem 0.4rem; }
 .nav-start { padding-inline: 1rem; }
-@media (min-width: 1181px) and (max-width: 1500px) { .bm-lbl { display: none; } }
+/* Full navigation: the brief button keeps its label only from 1501 px, as before, and never when enlarged text leaves no room for it. */
+@media (max-width: 1500px) { @container hdr (min-width: 68.781rem) { .bm-lbl { display: none; } } }
+@container hdr (min-width: 68.781rem) and (max-width: 72.4rem) { .bm-lbl { display: none; } }
 
 /* An image that failed to load leaves no broken-image icon or alt text behind: the component's designed fallback takes over (see Photo.tsx). */
 [data-media="failed"] .photo, [data-media="failed"] .photo-tag { display: none; }
 
 /* Phase 6: reflow at 320 CSS px (400% zoom). The header keeps its logo, brief button and menu button without sideways scrolling. */
-@media (max-width: 380px) {
+@container hdr (max-width: 21.78rem) {
   .site-header .bar { gap: 0.4rem; }
   .site-header .bar > a:first-child { flex: 0 1 auto; min-width: 0; margin-right: 0; }
   .site-header .bar > a:first-child img, .site-header .bar > a:first-child svg { max-width: 100%; height: auto; }
   .nav-cta { gap: 0.4rem; }
   .menu-btn { padding-inline: 0.7rem; }
 }
+/* When the bar has less than 20rem (a screen under about 350 px at the default text size, or a phone with enlarged text) the wordmark no
+   longer fits beside the two buttons: the mark alone stays, and the link keeps its accessible name ("Enginious home"). */
+@container hdr (max-width: 19.99rem) { .site-header .logo-word { display: none; } }
 /* Breadcrumb links: a 24 px tall target on touch screens. */
 nav[aria-label="Breadcrumb"] a { display: inline-block; padding-block: 0.25rem; }
 /* Footer analytics choice: looks like the neighbouring footer links. Only rendered when an analytics provider is configured. */

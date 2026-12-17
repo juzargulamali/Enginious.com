@@ -1,9 +1,12 @@
 // LOCAL FIXTURES ONLY (never run against a hosted project). Reproduces the state reported on the deployed site for the targeted visual
 // corrections: projects and technologies published from the CMS, project addresses changed since the starter list was written (no redirect),
-// CLIENTS STILL THE BUILT-IN STARTER LIST, and a Company process with eight steps of which two are headed "Support" (shown as seven: a repeated heading appears once).
+// CLIENTS STILL THE BUILT-IN STARTER LIST, and the approved Company process of seven stages ending with Support. The page shows the CMS list exactly as entered.
 // Usage: node scripts/test/visual-fixes-setup.cjs            -> the reported state
 //        node scripts/test/visual-fixes-setup.cjs clients    -> additionally: client records published from the CMS with corrected links
-//        node scripts/test/visual-fixes-setup.cjs eight      -> additionally: one more fixture step, so eight are shown (layout check; run the suite with STEPS=8 ONLY=company)
+//        node scripts/test/visual-fixes-setup.cjs eight      -> the process with eight different stages (run the suite with STEPS=8 ONLY=company)
+//        node scripts/test/visual-fixes-setup.cjs shared     -> the process with eight stages, two of which share the heading "Support" with different descriptions:
+//                                                              both must be shown (run the suite with STEPS=8 SHARED=1 ONLY=company)
+//        node scripts/test/visual-fixes-setup.cjs seven      -> back to the seven approved stages
 const { chromium } = require("playwright");
 const R = __dirname + "/";
 const { adoptAll, importDrafts, reviewAndPublish } = require(R + "lib-adopt.cjs");
@@ -18,18 +21,19 @@ const STEPS = [
   ["Hardware & engineering", "Mechanisms, electronics, sensors and enclosures are designed and built in-house."],
   ["Integration & testing", "Software, content and hardware are brought together and tested as one system before anything ships."],
   ["Installation", "Our team installs, calibrates and commissions everything on site, on schedule."],
-  ["Support", "Operation and maintenance."],
   ["Support", "We operate, maintain and update what we built, for one event or for years."],
 ];
-// Layout check only (never site content): one more, different step, so that eight steps are shown and the eight-in-a-row layout stays covered.
-const EXTRA = ["Eighth step (FIXTURE, layout check only)", "FIXTURE text. Not site content: it exists so the layout for eight steps stays tested."];
+// Checks only (never site content): an eighth, different stage; and a second stage that legitimately shares a heading with another.
+const EXTRA = ["Eighth stage (FIXTURE, layout check only)", "FIXTURE text. Not site content: it exists so the layout for eight stages stays tested."];
+const SHARED = ["Support", "FIXTURE text. A second stage that shares the heading of another: it must be shown, in its own place, with this description."];
+const MODE = process.argv[2];
 const q = (o) => JSON.stringify(o).replace(/'/g, "''");
 (async () => {
   const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
   await p.goto(BASE + "/admin/login", { waitUntil: "load" }); await p.fill("#email", "admin@test.local"); await p.fill("#password", "correct-horse-battery");
   await p.getByRole("button", { name: /sign in/i }).click(); await p.waitForURL(/\/admin\/?$/, { timeout: 20000 }).catch(() => {});
-  if (process.argv[2] === "eight") {
-    const steps = { steps: [...STEPS, EXTRA].map(([title, body]) => ({ title, body })) };
+  if (MODE === "eight" || MODE === "shared" || MODE === "seven") {
+    const steps = { steps: [...STEPS, ...(MODE === "eight" ? [EXTRA] : MODE === "shared" ? [SHARED] : [])].map(([title, body]) => ({ title, body })) };
     sql(`update content_items set draft = draft || '${q(steps)}'::jsonb where type='company_section' and slug='process'`);
     sql(`update content_published set data = data || '${q(steps)}'::jsonb where type='company_section' and slug='process'`);
   } else if (process.argv[2] !== "clients") {

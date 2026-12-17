@@ -11,6 +11,7 @@ export function Logo({ className = "" }: { className?: string }) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/brand/enginious-mark.svg" alt="" width={46} height={32} style={{ height: 32, width: "auto" }} />
       <span
+        className="logo-word"
         style={{
           fontFamily: "var(--font-display)",
           fontWeight: 600,

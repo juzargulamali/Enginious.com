@@ -4,6 +4,7 @@
 const { chromium } = require("playwright");
 const { importDrafts, reviewAndPublish } = require("./lib-adopt.cjs");
 const BASE = process.argv[2] || "http://localhost:3300";
+const PUBLIC_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "") || null; // what the app under test was built with (see the canonical check)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = "") => { if (cond) { pass++; console.log("  PASS " + name); } else { fail++; console.log("  FAIL " + name + (extra ? "  -> " + extra : "")); } };
@@ -128,7 +129,13 @@ const publish = async (p) => { await p.getByRole("button", { name: /Save and (pu
   r = await get("/work");
   ok("CMS search title is used for the page <title>", /Work SEO Title Test/.test(title(r.text)), title(r.text));
   ok("CMS search description is used for the meta description", /A custom description written in the CMS\./.test(r.text));
-  ok("canonical is set", /<link rel="canonical" href="[^"]*\/work"/.test(r.text));
+  // Indexing policy (Phase 6, src/lib/seo/metadata.ts): a canonical is stated only when an approved public origin is configured
+  // (NEXT_PUBLIC_SITE_URL: https, a real public host, never a deployment alias). Without one, a local, preview or not-yet-launched
+  // deployment must state NO canonical, so it can never advertise its own host. This suite checks whichever case the app under test was
+  // built for: run it once as usual (no origin) and once with NEXT_PUBLIC_SITE_URL=https://www.example.org exported for build and run.
+  const canon = [...r.text.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((m) => m[1]);
+  if (PUBLIC_ORIGIN) ok(`a public origin is configured (${PUBLIC_ORIGIN}): /work states exactly one canonical, its own address on that origin`, canon.length === 1 && canon[0] === PUBLIC_ORIGIN + "/work", JSON.stringify(canon));
+  else ok("no public origin is configured: /work states no canonical, and no address of this deployment as one", canon.length === 0 && !/rel="canonical"/.test(r.text), JSON.stringify(canon));
 
   // ---- 8. testimonials: approval gate, and only real published ones are public
   await p.goto(`${BASE}/admin/content/testimonial/new`, { waitUntil: "load" });

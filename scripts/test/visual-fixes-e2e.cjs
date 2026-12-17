@@ -1,6 +1,7 @@
 // Targeted visual and interaction corrections: focused regression checks and screenshots, on the LOCAL stand-in only.
 // Fixtures: scripts/test/visual-fixes-setup.cjs (the state reported on the deployed site). Env: BASE, OUT (screenshot folder), LABEL (before|after),
-// CLIENTS=starter|published (which fixture state is loaded), WIDTHS (comma list), VIDEO=1 (record the client selection at 1440).
+// CLIENTS=starter|published (which fixture state is loaded), WIDTHS (comma list), VIDEO=1 (record the client selection at 1440),
+// ONLY (comma list of map,clients,company,brief,header), STEPS=7|8 and SHARED=1 (which company fixture is loaded: see the setup script).
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path");
 const BASE = process.env.BASE || "http://localhost:3300";
@@ -14,6 +15,51 @@ const ok = (c, name, detail = "") => { if (c) pass++; else { fail++; failures.pu
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const shot = async (loc, name, w) => { if (!SHOT.has(w)) return; try { await loc.screenshot({ path: path.join(OUT, `${LABEL}-${name}-${w}.png`), animations: "disabled" }); } catch (e) { console.log("  (no screenshot " + name + ": " + e.message.split("\n")[0] + ")"); } };
 const noScroll = (p) => p.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth + 1);
+
+// ---------- header: full navigation only when it fits at the visitor's text size; nothing clipped, overlapping or scrolling sideways
+async function header(b) {
+  const normal = [1920, 1536, 1501, 1500, 1440, 1366, 1280, 1181, 1180, 1024, 768, 521, 520, 390, 320].map((w) => [w, 100]);
+  const large = [[1920, 150], [1920, 200], [1536, 130], [1440, 130], [1440, 150], [1440, 200], [1280, 150], [1024, 200], [768, 200], [390, 150], [390, 200], [320, 150], [320, 200]];
+  for (const [w, z] of [...normal, ...large]) for (const route of z === 100 && ![1440, 390].includes(w) ? ["/company"] : ["/company", "/"]) {
+    const ctx = await b.newContext({ viewport: { width: w, height: w < 500 ? 780 : 900 } }); const p = await ctx.newPage();
+    if (z !== 100) await p.addInitScript((z) => document.addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = `html { font-size: ${z}% !important; }`; document.head.appendChild(s); }), z);
+    await p.goto(BASE + route, { waitUntil: "load" }); await p.waitForSelector(".site-header .bar"); await sleep(350);
+    const m = await p.evaluate(() => {
+      const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
+      const bar = document.querySelector(".site-header .bar"), bad = [], name = (e) => (typeof e.className === "string" && e.className.split(" ").find((c) => /^(nav|bm|menu)-/.test(c))) || "logo";
+      const parts = [...bar.children].filter(vis), inner = [...bar.querySelectorAll(".nav-cta > *")].map((e) => (e.matches(".bm") ? e.querySelector(".bm-btn") : e)).filter(vis);
+      const hit = (x, y) => { const a = x.getBoundingClientRect(), c = y.getBoundingClientRect(); return a.left < c.right - 0.5 && c.left < a.right - 0.5 && a.top < c.bottom - 0.5 && c.top < a.bottom - 0.5; };
+      for (const set of [parts, inner]) for (let i = 0; i < set.length; i++) {
+        const r = set[i].getBoundingClientRect(); if (r.left < -0.5 || r.right > innerWidth + 0.5) bad.push(`${name(set[i])} outside the screen (${r.left.toFixed(0)} to ${r.right.toFixed(0)})`);
+        for (let j = i + 1; j < set.length; j++) if (hit(set[i], set[j])) bad.push(`${name(set[i])} overlaps ${name(set[j])}`);
+      }
+      for (const e of [...bar.querySelectorAll(".nav-links a, .nav-regions a, .nav-start, .menu-btn, .bm-btn")].filter(vis)) {
+        if (e.scrollWidth > e.clientWidth + 1) bad.push(`${e.textContent.trim()} clipped`);
+        const g = document.createRange(); g.selectNodeContents(e); const ys = new Set([...g.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round((r.top + r.bottom) / 2 / 8)));
+        if (ys.size > 1 && !e.matches(".bm-btn")) bad.push(`${e.textContent.trim()} wraps`);
+      }
+      const logo = bar.firstElementChild, lg = logo.getBoundingClientRect(); for (const c of logo.children) { const r = c.getBoundingClientRect(); if (r.width > 0 && (r.right > lg.right + 1 || r.left < lg.left - 1)) bad.push("logo spills out of its box"); }
+      for (const e of document.querySelectorAll(".site-header *, .site-footer *")) { const r = e.getBoundingClientRect(); if (r.width > 0 && r.right > innerWidth + 1) { bad.push(`${e.closest("footer") ? "footer" : "header"} content outside the screen`); break; } }
+      // The header and footer (the same on every page) are measured element by element at every size. The page as a whole is also measured,
+      // except on a phone-width screen with text at 150% or more, where some page sections outside this correction are still too wide.
+      return { bad, scroll: (innerWidth < 500 && parseFloat(getComputedStyle(document.documentElement).fontSize) >= 24) || document.scrollingElement.scrollWidth <= innerWidth + 1, desktop: vis(bar.querySelector(".nav-links")), regions: vis(bar.querySelector(".nav-regions")), start: vis(bar.querySelector(".nav-start")), menu: vis(bar.querySelector(".menu-btn")), lbl: vis(bar.querySelector(".bm-lbl")), h: document.querySelector(".site-header .bar").getBoundingClientRect().height };
+    });
+    const tag = `${w}${z !== 100 ? ` text ${z}%` : ""} ${route}`;
+    ok(m.bad.length === 0 && m.scroll, `header ${tag}: nothing clipped, overlapping, wrapped or outside the screen; no sideways scrolling`, m.bad.slice(0, 4).join(" | ") + (m.scroll ? "" : " | page scrolls sideways"));
+    ok(m.desktop === m.regions && m.desktop === m.start && m.desktop !== m.menu, `header ${tag}: ${m.desktop ? "full navigation" : "compact header with the Menu button"}, never a mixture`, JSON.stringify(m));
+    if (z === 100) ok(m.desktop === (w > 1180) && m.lbl === (w > 1500 || (w <= 1180 && w > 520)) && Math.round(m.h) === 68, `header ${tag}: normal text size keeps the approved layout (${w > 1180 ? "full navigation" : "Menu"}, brief label ${m.lbl ? "shown" : "hidden"}, 68 px bar)`, JSON.stringify(m));
+    if (route === "/company") await p.screenshot({ path: path.join(OUT, `${LABEL}-6-header${z !== 100 ? "-text" + z : ""}-${w}.png`), clip: { x: 0, y: 0, width: w, height: Math.min(220, Math.ceil(m.h) + 40) } });
+    if (m.menu && route === "/company") {
+      await p.locator(".menu-btn").click(); await sleep(150);
+      const links = p.locator("#mobile-menu a"); const n = await links.count(); await links.last().scrollIntoViewIfNeeded().catch(() => {});
+      const mm = await p.evaluate(() => { const l = [...document.querySelectorAll("#mobile-menu a")], last = l[l.length - 1].getBoundingClientRect(); return { in: l.every((a) => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; }), reach: last.bottom <= innerHeight + 1 && last.top >= 0, scroll: document.querySelector("#mobile-menu").scrollWidth <= innerWidth + 1 }; });
+      if (z !== 100 && [390, 1440].includes(w)) await p.screenshot({ path: path.join(OUT, `${LABEL}-6-header-menu-text${z}-${w}.png`) });
+      await p.keyboard.press("Escape"); await sleep(120); const closed = (await p.locator("#mobile-menu").count()) === 0 && (await p.evaluate(() => document.activeElement?.classList.contains("menu-btn")));
+      ok(n === 10 && mm.in && mm.reach && mm.scroll && closed, `header ${tag}: the menu opens with all ${n} links inside the screen, the last one can be reached, Escape closes it and returns focus`, JSON.stringify(mm) + " closed " + closed);
+    }
+    await ctx.close();
+  }
+}
 
 // ---------- 1 and 2: map panel technologies and the delivery-location directory
 async function map(p, w) {
@@ -104,6 +150,9 @@ async function clients(p, w, phone) {
     if (want.length !== s.links.length || !want.every((t, i) => s.links[i].t.includes(t))) bad.push(`${name}: work shown = [${s.links.map((l) => l.t).join("; ")}], expected [${want.join("; ")}]`);
     for (const l of s.links) { const r = await p.request.get(BASE + l.href); if (r.status() !== 200 || !/·\s*\d{4}/.test(l.meta)) bad.push(`${name}: ${l.href} -> ${r.status()} "${l.meta}"`); }
     if (want.length === 0 && (!s.plain || (await p.locator(".cl-story ul").count()) > 0)) bad.push(`${name}: no name-only state`);
+    if (want.length === 0) { const pl = await p.evaluate(() => { const st = document.querySelector(".cl-story"), a = st.querySelector(".cl-none a"), r = a?.getBoundingClientRect(), sr = st.getBoundingClientRect(); return { text: st.innerText, cta: a?.textContent ?? "", href: a?.getAttribute("href"), links: st.querySelectorAll("a").length, inside: !!r && r.left >= sr.left && r.right <= sr.right + 1 && r.height >= 40 }; });
+      if (pl.cta !== "Explore all projects →" || pl.href !== "/work" || pl.links !== 1 || !pl.inside) bad.push(`${name}: call to action = "${pl.cta}" -> ${pl.href}`);
+      if (/\b(no|not|yet|none|missing|coming|soon|unavailable|sorry|being added)\b/i.test(pl.text) || !pl.text.includes(name)) bad.push(`${name}: wording suggests something is missing: "${pl.text.replace(/\n/g, " / ")}"`); }
     if (name === "Aldar" || name === "Pure Storage") await shot(p.locator("#clients .container"), `3-clients-${name.toLowerCase().replace(/ /g, "-")}-${MODE}`, w);
   }
   ok(bad.length === 0, `${w} clients (${MODE} fixture): ${seq.length} consecutive selections each move the highlight, update the panel and show the right published work`, bad.slice(0, 5).join(" | "));
@@ -141,17 +190,18 @@ async function company(p, w) {
     for (const t of tracks) { const ico = t.parentElement.querySelector(".ico"); const tr = r(t); off = Math.max(off, sideBySide ? Math.abs((tr.top + tr.bottom) / 2 - mid(ico)) : Math.abs((tr.left + tr.right) / 2 - (r(ico).left + r(ico).right) / 2)); }
     const first = steps[0], last = steps[steps.length - 1];
     return { n: steps.length, rows: rows.map((x) => x.items.length), bad, tracks: tracks.length, off, sideBySide,
-      icons: steps.map((s) => s.querySelector(".ico svg")?.outerHTML.length + ":" + (s.querySelector(".ico svg")?.innerHTML ?? "").slice(0, 60)), heads: steps.map((s) => s.querySelector("h3").textContent), nums: steps.map((s) => s.querySelector(".n").textContent), body7: steps[6]?.querySelector("p").textContent ?? "",
+      icons: steps.map((s) => s.querySelector(".ico svg")?.outerHTML.length + ":" + (s.querySelector(".ico svg")?.innerHTML ?? "").slice(0, 60)), heads: steps.map((s) => s.querySelector("h3").textContent), nums: steps.map((s) => s.querySelector(".n").textContent), bodies: steps.map((s) => s.querySelector("p")?.textContent ?? ""),
       lights: document.querySelectorAll(".co-life .co-track em").length, anim: getComputedStyle(document.querySelector(".co-life")).animationName };
   });
-  const N = Number(process.env.STEPS || 7); // 7 = the site (eight CMS records, "Support" twice); 8 = the layout check with one more fixture step
+  const N = Number(process.env.STEPS || 7); const SHARED = process.env.SHARED === "1"; // 7 = the approved site content; 8 = eight different stages; SHARED=1 = eight stages of which two legitimately share the heading "Support"
   const want = w >= 1280 ? String(N) : w >= 700 ? [Math.ceil(N / 2), N - Math.ceil(N / 2)].join() : Array(N).fill(1).join();
   ok(d.n === N && d.rows.join() === want, `${w} company: ${N} steps laid out ${d.rows.join(" + ")}`, `expected ${want}`);
   ok(d.bad.length === 0, `${w} company: numbers, headings and descriptions start on shared lines; equal widths and spacing; readable text`, d.bad.slice(0, 4).join(" | "));
   ok(d.tracks === N && d.off <= 1.5 && d.lights === N && d.anim !== "none", `${w} company: connection runs through the centre of all ${N} icons and the light covers every step`, `tracks ${d.tracks}, off-centre ${d.off?.toFixed?.(1)}, lights ${d.lights}, animation ${d.anim}`);
   ok(new Set(d.icons).size === N, `${w} company: ${N} distinct icons`, `${new Set(d.icons).size} distinct`);
-  ok(d.heads.filter((h) => h === "Support").length === 1 && d.heads[6] === "Support" && /for one event or for years/.test(d.body7) && d.nums.length === N && d.nums[6] === "07" && (N > 7 || d.heads[N - 1] === "Support"), `${w} company: "Support" appears once (two CMS records with that heading), with the fuller description, numbered 07${N === 7 ? " and last" : ""}`, d.heads.join(" / "));
-  await shot(p.locator(".co-life"), N === 7 ? "4-company-process" : `4-company-process-${N}-steps-layout-check`, w);
+  if (SHARED) ok(d.heads[6] === "Support" && d.heads[7] === "Support" && /for one event or for years/.test(d.bodies[6]) && /second stage that shares the heading/.test(d.bodies[7]) && d.nums.join() === "01,02,03,04,05,06,07,08", `${w} company: two stages sharing a heading are both shown, in CMS order, each with its own description and number`, d.heads.join(" / "));
+  else ok(d.heads.join("|") === (N === 7 ? "Strategy|Creative & content|Software|Hardware & engineering|Integration & testing|Installation|Support" : "Strategy|Creative & content|Software|Hardware & engineering|Integration & testing|Installation|Support|Eighth stage (FIXTURE, layout check only)") && /for one event or for years/.test(d.bodies[6]) && d.nums.length === N && d.nums[N - 1] === String(N).padStart(2, "0"), `${w} company: the CMS sequence is shown unchanged (${N} stages, order, headings and descriptions)`, d.heads.join(" / "));
+  await shot(p.locator(".co-life"), SHARED ? "4-company-process-shared-heading-check" : N === 7 ? "4-company-process" : `4-company-process-${N}-stages-check`, w);
   ok(await noScroll(p), `${w} company: no sideways scrolling`);
 }
 
@@ -200,7 +250,8 @@ async function brief(ctx, w, name, own, ref, zoom) {
   const D13 = ["dna-xs", "arc-shift", "triaxis", "tri-helix", "circular-dial", "immersive-room", "robotic-arm", "interactive-games", "holotube", "arc-revolve", "sliding-screen", "kinetic-wall-ceiling", "touch-and-throw"];
   const REST = techs.filter((t) => !D13.includes(t)); // seven technologies the reference project does not use
   const REF = { slug: "global-health-exhibition-2025", id: refId };
-  const only = process.env.ONLY ? process.env.ONLY.split(",") : ["map", "clients", "company", "brief"];
+  const only = process.env.ONLY ? process.env.ONLY.split(",") : ["map", "clients", "company", "brief", "header"];
+  if (only.includes("header")) await header(b);
   for (const w of WIDTHS) {
     const phone = w < 500;
     const ctx = await b.newContext({ viewport: { width: w, height: phone ? 780 : 950 }, hasTouch: phone, isMobile: phone, reducedMotion: "no-preference" });
@@ -233,7 +284,6 @@ async function brief(ctx, w, name, own, ref, zoom) {
       return { bad, scroll: [...document.querySelectorAll(".pm-list, .pm-list *, .pm-panel, .pm-panel *")].every((e) => e.getBoundingClientRect().right <= innerWidth + 1) }; });
     ok(z1.bad.length === 0 && z1.scroll, `${w} text ${z}%: chips keep their padding, no location name is split, the map lists stay inside the screen`, z1.bad.slice(0, 4).join(" | "));
     await p.goto(BASE + "/company", { waitUntil: "load" }); await p.waitForSelector(".co-life"); await sleep(400);
-    // (the process itself is measured: with text-only enlargement the site header is wider than the screen, which is outside this correction)
     const z2 = await p.evaluate(() => ({ scroll: [...document.querySelectorAll(".co-life, .co-life *")].every((e) => e.getBoundingClientRect().right <= innerWidth + 1 && e.getBoundingClientRect().left >= -1), clipped: [...document.querySelectorAll(".co-step h3, .co-step p")].filter((e) => e.scrollWidth > e.clientWidth + 1).length }));
     ok(z2.scroll && z2.clipped === 0, `${w} text ${z}%: company process still fits, nothing clipped`);
     await p.locator(".co-life").scrollIntoViewIfNeeded(); await p.locator(".co-life").screenshot({ path: path.join(OUT, `${LABEL}-4-company-process-text${z}-${w}.png`), animations: "disabled" }).catch(() => {});

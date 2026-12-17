@@ -1,4 +1,3 @@
-import { mergeRepeatedSteps } from "@/lib/content/steps";
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./company.css";
@@ -56,7 +55,7 @@ export default async function CompanyPage() {
   const story = (c.company.story?.body || DEFAULT_STORY).split(/\n\s*\n/).filter(Boolean);
   const mission = c.company.mission?.body || MISSION;
   const vision = c.company.vision?.body || VISION;
-  const steps = mergeRepeatedSteps(c.company.process?.steps ?? []); // a heading entered twice is shown once (lib/content/steps.ts)
+  const steps = c.company.process?.steps ?? []; // exactly the CMS list: its order, headings and descriptions, never merged or deduplicated here
   const life: [string, string, string][] = steps.length ? steps.map((s, i) => [s.title, s.body ?? "", LIFE_FORMS[i % LIFE_FORMS.length]]) : LIFE;
   return (
     <>

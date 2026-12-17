@@ -347,16 +347,16 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 .cl-story h3 { font-size: clamp(1.4rem, 2.4vw, 2rem); margin-top: 4px; }
 .cl-story ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .cl-story > div { min-width: 0; display: grid; gap: 6px; align-content: start; }
-/* A name with no published, linked project: the name alone, one neutral line and the way to all work. No empty list. */
-.cl-none { display: grid; gap: 14px; justify-items: start; align-self: center; }
-.cl-none p { font-size: 0.95rem; }
+/* A name with no published, linked project: the name and one way on to all projects, on one line. No empty list, no explanation. */
+.cl-story[data-plain] { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.cl-none { display: flex; justify-content: flex-end; }
 .cl-story li a b { overflow-wrap: break-word; min-width: 0; } .cl-story li a span { flex: none; max-width: 55%; text-align: right; }
 .cl-story li a { display: flex; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .cl-story li a:hover b { color: var(--neon); } .cl-story li span { color: var(--muted); font-size: 0.88rem; }
 @media (max-width: 760px) {
   .cl-nodes { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scroll-snap-type: x proximity; padding: 8px 4px 12px; scrollbar-width: none; }
   .cl-nodes li { flex: none; scroll-snap-align: center; }
-  .cl-story { grid-template-columns: 1fr; }
+  .cl-story, .cl-story[data-plain] { grid-template-columns: 1fr; } .cl-none { justify-content: flex-start; margin-top: 8px; }
   .cl-story li a { flex-direction: column; gap: 2px; } .cl-story li a span { max-width: none; text-align: left; }
 }
 /* ================================ TESTIMONIALS ================================ */

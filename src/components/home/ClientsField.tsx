@@ -9,7 +9,7 @@ import type { Client } from "@/content/clients";
 /**
  * "Connected through experience": a field of client nodes joined by restrained neon paths. EVERY displayed name can be selected (click, tap,
  * arrow keys); one is active at a time and the panel underneath follows it. The panel shows the client's published related work (title,
- * location, year, link). For a name with no published, linked project it shows the name alone with one neutral line: no empty list, no
+ * location, year, link). For a name with no published, linked project it shows the name and one way on to all projects: no empty list, no apology, no
  * invented association, nothing from a working copy. Whether a link exists is decided upstream by the public resolver (lib/content/assemble.ts),
  * never here. Logos are shown only when an approved logo file is registered (natural proportions, never cropped or approximated).
  * Direct clients and agency partners are distinguished only for entries whose relationship is confirmed.
@@ -86,8 +86,7 @@ export function ClientsField() {
           </ul>
         ) : (
           <div className="cl-none">
-            <p className="muted">No published project is linked to this name yet.</p>
-            <Link href="/work" className="btn">Browse all our work →</Link>
+            <Link href="/work" className="btn btn-primary">Explore all projects →</Link>
           </div>
         )}
       </div>
