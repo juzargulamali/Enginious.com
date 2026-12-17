@@ -299,3 +299,44 @@ Open the vendor pages yourself before indexing is enabled; token names change.
 
 ## 15. Phase 4: no migration; new optional fields
 Phase 4 adds four optional technology fields stored in the existing JSON data (`card_style`, `demo_type`, `demo_hidden`, `demo_media`). **No migration, no SQL and no environment variable is needed**, and nothing on the hosted database was changed. Existing records keep working; an empty selector means "Automatic". `demo_media` is a media list, so it is included in media usage and in the publish checks like any other media field. Content health gains grouped reminders for missing pictures (group "Media readiness", severity "Recommended"); they never block publishing.
+
+## 16. Phase 5: migration `20261219000000_phase5_enquiry_brief.sql` (prepared; apply only with the owner's approval)
+**Status: prepared and tested locally only. Not applied to the hosted database. No hosted SQL was run by the build session.**
+
+### 16.1 Purpose
+(1) Store an enquiry's full selection (up to 40 technologies), its reference project and the project-brief answers in structured fields, so `source_path` goes back to being a page address. (2) Record whether the selection could be checked against the published catalogue. (3) Allow the two new content types (`build_stage`, `finder`). (4) Tell the database about four new link fields.
+
+### 16.2 Exact schema changes
+- `public.enquiries`, new columns: `storage_version smallint not null default 1` (1 = earlier form, 2 = structured), `reference_project_id uuid`, `reference_project_slug text`, `reference_project_title text`, `reference_project_state text` (`confirmed`, `not_published`, `unchecked`), `technologies_unmatched text[] not null default '{}'`, `catalogue_checked boolean`, `brief jsonb`. Checks: state is one of the three values; a title only with a confirmed reference; `brief` is a JSON object of at most 8,000 bytes; at most 40 unmatched entries.
+- `public.enquiries`: the rule `cardinality(technologies) <= 12` is replaced by `enquiries_technologies_max40` (`<= 40`).
+- `public.content_items`: the allowed `type` list gains `build_stage` and `finder`.
+- `public.cms_ref_fields()`: replaced, 19 → 23 rows (`technology.pairs_with`, `technology.avoid_with`, `build_stage.technologies`, `build_stage.projects`).
+- Unchanged: every policy, every grant (staff can still update only `status` and `handled_by`; the new columns are written by the server only), rate limiting, attachments, notification routing. No table is dropped, no column removed, no row rewritten. The file can be run twice.
+
+### 16.3 Effect on existing data
+None. Existing enquiries receive `storage_version = 1` by default and keep their `technologies` and `source_path` exactly; the application reads them the earlier way permanently. **No backfill is needed or provided**: rewriting historical enquiries would add risk and no capability. The preflight prints a fingerprint of the existing rows that must be identical before and after.
+
+### 16.4 Deployment order (safe in both directions)
+1. **Deploy the application first.** The Phase 5 application works on the current database: it notices the missing columns on the first enquiry and stores the earlier way. In that state the Finder and Inside the Build records cannot be created yet (the CMS says the migration is needed), a 14-technology enquiry is stored exactly as today, and an enquiry with technologies sent while the catalogue is unreadable is refused with a retryable message instead of being truncated.
+2. Back up (16.6), run the preflight, keep its output.
+3. Apply the migration in the Supabase SQL editor (one transaction).
+4. Run the preflight again and compare (16.5).
+5. Within ten minutes, or on the next deployment, the application starts storing the structured form by itself. No environment variable changes.
+The earlier application also works on the new schema (it ignores the new columns), so an application rollback needs no SQL.
+
+### 16.5 Read-only preflight and verification
+`supabase/preflight/phase5_preflight.sql`: one read-only transaction, counts only, no personal data. Expected: section 1, 19 before and 23 after; section 2, 0 and 8; section 3, `<= 12` and `<= 40`; **section 4 identical before and after** (count, technologies in column, references and overflow in `source_path`, fingerprint); section 5, false and true; section 6 identical; sections 7 and 8 identical (policies; updatable columns `handled_by,status`). After the first enquiry sent from the site: `select storage_version, count(*) from public.enquiries group by 1;` shows a row with version 2.
+
+### 16.6 Backup
+Before applying: a database backup (Supabase dashboard > Database > Backups, or `pg_dump`), and at minimum an export of `public.enquiries`. Store it privately; it contains personal data.
+
+### 16.7 Rollback
+Usually unnecessary: redeploying the earlier application is a complete rollback. To return the schema itself: `supabase/rollback/phase5_rollback.sql` (run by hand, one transaction). It copies every structured value into `public.enquiries_phase5_backup` (closed to the API), rewrites structured enquiries into the earlier readable form, removes the columns and restores the twelve-entry rule. Limits, stated in the file: unchecked selections longer than twelve keep twelve in the column (the full list stays in the backup table); the content-type list is restored only when no `build_stage` or `finder` record exists; `cms_ref_fields()` is restored by re-running the Phase 3 statement. The migration can be applied again afterwards.
+
+### 16.8 Local tests
+`bash scripts/test/phase5-migration.sh` (throwaway database: preflight, migration twice, limits, rollback, migration again); `npm run test:db` (permissions); `bash scripts/test/e2e.sh phase5-e2e` (the application on the new schema, on the earlier schema, during a simulated catalogue outage on both, and across the switch).
+
+### 16.9 Operating notes
+- **Experience Finder:** CMS > Experience > Experience Finder (one record) holds the answers and the switch; CMS > Experience > Finder preview and suitability shows readiness, lets you try answers against working copies or published content, and records suitability for many technologies at once (working copies only; publish the technologies to make it public).
+- **Inside the Build:** CMS > Experience > Inside the Build stages; the switch, heading and introduction are in Site settings > Inside the Build.
+- **Enquiry inbox:** the detail page shows the structured brief, marks what the visitor entered apart from what was verified against the CMS, flags a selection that could not be checked, and has a Print button.

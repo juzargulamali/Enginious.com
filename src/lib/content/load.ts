@@ -41,4 +41,14 @@ export const getContent = cache(async (): Promise<SiteContent> => {
   return assemble(raw?.rows ?? [], new Set(raw?.initialised ?? []), raw?.media ?? [], raw?.redirects ?? []);
 });
 
+/**
+ * The same content, with whether the published catalogue was actually READ. `getContent` alone cannot tell: when the database is
+ * unreachable it serves the starter content so pages never break, which is right for a page and wrong for checking an enquiry
+ * (a selected technology would look "not published" and be left out). The enquiry API uses this.
+ */
+export const getContentChecked = cache(async (): Promise<{ readable: boolean; content: SiteContent }> => {
+  const raw = await fetchRaw();
+  return { readable: raw !== null, content: assemble(raw?.rows ?? [], new Set(raw?.initialised ?? []), raw?.media ?? [], raw?.redirects ?? []) };
+});
+
 export const bySlug = <T extends { slug: string }>(list: T[], slug: string) => list.find((x) => x.slug === slug);

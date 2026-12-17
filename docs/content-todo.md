@@ -228,3 +228,37 @@ For each published project (26 in the starter content): a cover, three or more g
 - [ ] Decide whether any other technology should show one of the existing demonstrations.
 - [x] Confirm the homepage order (what we deliver, how we engineer, technologies, selected work, global presence, clients and testimonials, people, start a project). **Approved by the owner at Phase 4 sign-off verification: the order stays as it is.**
 - [ ] Still open from Phase 3 and unchanged: the four items under "Mandatory before launch" in `docs/BACKLOG.md`, client permissions, industry mappings.
+
+## Phase 5 (December): consolidated team content checklist
+**Status: Phase 5 is on a draft pull request, not merged. Nothing on the hosted CMS or database was changed by the build.** Both new pages stay invisible until the steps below are done. How to enter everything: `docs/content-entry-guide.md` sections 11 to 13.
+
+### 1. Owner, before anything else
+- [ ] Review the draft pull request and the preview; approve or reject the merge.
+- [ ] After the merge: back up the database, run `supabase/preflight/phase5_preflight.sql`, apply `supabase/migrations/20261219000000_phase5_enquiry_brief.sql`, run the preflight again and compare (`docs/cms-setup.md` section 16). Until this is done the Finder and stage records cannot be created and enquiries are stored the earlier way.
+
+### 2. Experience Finder (CMS > Experience)
+- [ ] Create the Experience Finder record (it starts with the standard answers). Review the wording of the answers for the three questions; rename, hide or add.
+- [ ] Decide what "small", "medium" and "large" mean for Enginious and write it in "What small, medium and large mean" (shown to visitors). **Owner decision; no definition was invented.**
+- [ ] For every published technology, record in Finder preview and suitability: suitable kinds of project, objectives, kind of experience, space sizes. Only what the team would stand behind.
+- [ ] Minimum width, depth and height: only engineering-confirmed figures, with "Minimum space confirmed" ticked. Leave empty otherwise.
+- [ ] Curated combinations ("Works well with") and real incompatibilities ("Do not recommend together with").
+- [ ] Optional: one-sentence "Why we recommend it" per technology; technologies that should never be recommended.
+- [ ] Publish the technologies, try at least ten realistic answer combinations in the preview (published content), then tick "Show the Experience Finder" and publish the record.
+
+### 3. Inside the Build (CMS > Experience > Inside the Build stages)
+- [ ] Write the seven stages (heading, summary, optional body and points): concept and creative development; engineering and prototyping; fabrication and assembly; software and digital content development; hardware and software integration; installation and commissioning; delivered experience and support.
+- [ ] Real workshop and installation photographs per stage (landscape, 2400 px wide or more); at least one before/after pair (drawing or render against the finished installation, same framing where possible); short videos where they exist.
+- [ ] Supporting facts: only confirmed ones, each ticked "confirmed". No certifications, equipment, capacities or process claims that are not verified.
+- [ ] Link each stage to published technologies and projects.
+- [ ] Site settings > Inside the Build: optional heading and introduction, tick "Show Inside the Build", publish Site settings.
+
+### 4. After the migration, with the owner's approval (the two open mandatory items)
+- [ ] Real enquiry delivery on the hosted site: a general enquiry; a project brief with a reference project and more than twelve technologies; each office. Confirm the stored enquiry, the inbox and the notification email show the same list.
+- [ ] Real phones (iOS and Android), Safari and Firefox: the Finder, the project brief, Inside the Build (comparison slider, stage strip), plus the Phase 4 list.
+
+### Owner decisions (Phase 5)
+- [ ] Definitions of the space sizes (above).
+- [ ] Whether the homepage engineering section should carry the small "Inside the build" link (it appears only when the page is live; the approved section order is unchanged).
+- [ ] Whether the budget ranges offered in the brief are still the right ones (they are the existing Contact ranges).
+- [ ] Whether "Review my brief" in the header should open the new project brief (as built) or the short Contact form (as before).
+- [ ] Retention: the brief answers are part of the enquiry and follow the existing enquiry retention rule (`docs/privacy-retention.md`).

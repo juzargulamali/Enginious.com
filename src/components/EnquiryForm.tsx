@@ -13,13 +13,17 @@ import { clearRef, parseRef, readRefRaw, subscribeRef, writeRef } from "@/lib/br
 import { techCount } from "@/lib/briefScope";
 import { useEnquiryScope } from "./useEnquiryScope";
 import { TechPicture } from "./TechPicture";
+import { submitEnquiry } from "@/lib/enquirySubmit";
+import { clearFinder } from "@/lib/finderStore";
+import { SentNotes } from "./SentNotes";
+import { isOffice, readOffice, writeOffice } from "@/lib/enquiryRegion";
 
 type Errors = Record<string, string>;
-type State = { s: "idle" } | { s: "sending" } | { s: "error"; message: string } | { s: "done"; reference: string; attach?: { stored: number; failed: string[] } };
+type State = { s: "idle" } | { s: "sending" } | { s: "error"; message: string } | { s: "done"; reference: string; attach?: { stored: number; failed: string[] }; omitted?: string[]; checked?: boolean; referenceLost?: string };
 const MAX_FILES = 3;
 const MAX_TOTAL = 4 * 1024 * 1024;
 const ALLOWED_EXT = /\.(pdf|jpe?g|png|webp)$/i;
-const isRegion = (v: string | null): v is RegionKey => v === "uae" || v === "ksa" || v === "europe";
+const isRegion = (v: string | null): v is RegionKey => isOffice(v);
 
 // Card text defaults (the CMS region record can override title and subtitle) and the built-in photograph slot for each office.
 const CARD: Record<RegionKey, { title: string; sub: string; slot: string }> = { uae: { title: "Dubai", sub: "Global Headquarters", slot: "regionUae" }, ksa: { title: "Riyadh", sub: "Saudi Arabia Branch", slot: "regionKsa" }, europe: { title: "Poznań, Poland", sub: "European Branch", slot: "regionEurope" } };
@@ -31,12 +35,9 @@ const SHARDS: Record<RegionKey, React.ReactNode> = {
   europe: <svg viewBox="0 0 100 120" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M10 110 L40 40 L70 110 Z" /><path d="M50 110 L74 24 L96 110 Z" opacity=".7" /><path d="M40 40 L74 24" opacity=".5" /></svg>,
 };
 
-// The office the visitor chose explicitly (a card, the "Send to" list, or a link that named one). Kept for the browser session so a later
-// "Start a similar project" does not fall back to the default office. It is applied by writing ?region= into the address, which stays
-// the single record of the choice.
-const REGION_KEY = "enginious.enquiry.region";
-const readRegion = (): string | null => { try { return sessionStorage.getItem(REGION_KEY); } catch { return null; } };
-const writeRegion = (k: string) => { try { sessionStorage.setItem(REGION_KEY, k); } catch { /* not remembered */ } };
+// The office the visitor chose explicitly is kept for the browser session (lib/enquiryRegion.ts) and applied by writing ?region= into the
+// address, which stays the single record of the choice.
+const readRegion = readOffice, writeRegion = writeOffice;
 const SUGGEST_FOLD = 6; // suggestions shown before "Show all"
 
 export function EnquiryForm() {
@@ -135,51 +136,29 @@ export function EnquiryForm() {
     if (overLimit > 0) { setState({ s: "error", message: `Please deselect ${overLimit} technolog${overLimit === 1 ? "y" : "ies"}: an enquiry can list up to ${MAX_ENQUIRY_TECH}.` }); return; }
     setErrors({});
     setState({ s: "sending" });
-    try {
-      const res = await fetch("/api/enquiries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.ok && data.reference) {
-        // The enquiry is stored. Attachments (optional) are sent separately so a file problem can never lose the enquiry.
-        let attach: { stored: number; failed: string[] } | undefined;
-        if (files.length && data.reference !== "ENQ-00000000") {
-          try {
-            const up = new FormData();
-            up.set("reference", data.reference); up.set("submissionId", body.submissionId);
-            files.forEach((f) => up.append("files", f));
-            const ar = await fetch("/api/enquiries/attachments", { method: "POST", body: up });
-            const ad = await ar.json().catch(() => ({}));
-            const results: { name: string; ok: boolean; error?: string }[] = ad.results ?? [];
-            attach = { stored: ad.stored ?? 0, failed: results.filter((x) => !x.ok).map((x) => `${x.name}: ${x.error}`) };
-            if (!results.length && !ar.ok) attach = { stored: 0, failed: [ad.message ?? "The files could not be attached."] };
-          } catch { attach = { stored: 0, failed: ["The files could not be attached (network problem)."] }; }
-        }
-        setFiles([]);
-        setState({ s: "done", reference: data.reference, attach });
-        // The enquiry is stored: forget everything that belonged to it (own selection, reference project, what was left out) and take the
-        // project out of the address, so a refresh, the header brief or "Send another enquiry" cannot bring the completed enquiry back.
-        // The chosen office (?region=) is kept. A failed submission never reaches this point: everything stays as the visitor left it.
-        sc.forgetEnquiry();
-        const done = new URL(window.location.href);
-        for (const k of ["project", "pid", "tech"]) done.searchParams.delete(k);
-        done.hash = "";
-        window.history.replaceState(null, "", done);
-        requestAnimationFrame(() => status.current?.focus());
-        return;
-      }
-      if (res.status === 429) {
-        setState({ s: "error", message: `You have sent several enquiries in a short time. Please wait a little, or email ${email} directly. Your details are still here.` });
-        return;
-      }
-      if (res.status === 400 && data.errors) {
-        setErrors(data.errors);
-        setState({ s: "error", message: "Please check the highlighted fields." });
-        requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus());
-        return;
-      }
-      setState({ s: "error", message: `We could not send your enquiry just now. Your details are still here. Please try again, or email ${email}.` });
-    } catch {
-      setState({ s: "error", message: `Network problem: your enquiry was not sent. Your details are still here. Please try again, or email ${email}.` });
+    const r = await submitEnquiry(body, files, email);
+    if (r.kind === "done") {
+      setFiles([]);
+      setState({ s: "done", reference: r.reference, attach: r.attach, omitted: r.omitted.map(name), checked: r.checked, referenceLost: r.referenceKept === false ? refProject?.title ?? "The reference project" : undefined });
+      // The enquiry is stored: forget everything that belonged to it (own selection, reference project, what was left out) and take the
+      // project out of the address, so a refresh, the header brief or "Send another enquiry" cannot bring the completed enquiry back.
+      // The chosen office (?region=) is kept. A failed submission never reaches this point: everything stays as the visitor left it.
+      sc.forgetEnquiry();
+      clearFinder();
+      const done = new URL(window.location.href);
+      for (const k of ["project", "pid", "tech"]) done.searchParams.delete(k);
+      done.hash = "";
+      window.history.replaceState(null, "", done);
+      requestAnimationFrame(() => status.current?.focus());
+      return;
     }
+    if (r.kind === "fields") {
+      setErrors(r.errors);
+      setState({ s: "error", message: r.message });
+      requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus());
+      return;
+    }
+    setState({ s: "error", message: r.message });
   }
 
   const fe = (k: string) => (errors[k] ? <p id={`e-${k}`} className="err">{errors[k]}</p> : null);
@@ -271,6 +250,7 @@ export function EnquiryForm() {
             <p className="eyebrow">Enquiry received</p>
             <h2>Thank you. We have your enquiry.</h2>
             <p className="lede">Your reference is <strong className="accent" style={{ fontFamily: "var(--font-code)" }}>{state.reference}</strong>. Keep it if you contact us about this project.</p>
+            <SentNotes omitted={state.omitted} checked={state.checked} referenceLost={state.referenceLost} />
             {state.attach && state.attach.stored > 0 && <p className="muted">{state.attach.stored} file{state.attach.stored === 1 ? "" : "s"} attached and stored privately.</p>}
             {state.attach && state.attach.failed.length > 0 && <p className="err" role="alert">Your enquiry was received, but not every file could be attached: {state.attach.failed.join(" ")} You can email them to {email}, quoting the reference.</p>}
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>

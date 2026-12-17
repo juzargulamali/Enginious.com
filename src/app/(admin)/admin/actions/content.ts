@@ -1,5 +1,7 @@
 "use server";
 
+
+import { FIT_SPACES, finderDefaultDraft, resolveFinder } from "@/lib/finder";
 import { readSlugEvidence } from "@/lib/cms/slug-evidence";
 import { revalidatePath, updateTag } from "next/cache";
 import { supabaseUser } from "@/lib/supabase/server";
@@ -35,8 +37,10 @@ export async function createItem(input: { type: string; title: string; slug?: st
   if (def.fixedSlugs && !def.fixedSlugs.includes(slug)) return fail(`This type only allows the slugs: ${def.fixedSlugs.join(", ")}.`, "validation", { slug: `Allowed: ${def.fixedSlugs.join(", ")}` });
   const sb = await supabaseUser();
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
-  const { data, error } = await sb.from("content_items").insert({ type: def.type, slug, title, draft: {}, sort_order: 0, featured: false }).select("id").single();
+  // A new Finder record starts from the answers the owner specified, so nothing has to be retyped; every one stays editable.
+  const { data, error } = await sb.from("content_items").insert({ type: def.type, slug, title, draft: def.type === "finder" ? finderDefaultDraft() : {}, sort_order: 0, featured: false }).select("id").single();
   if (error) {
+    if (error.code === "23514" && (def.type === "build_stage" || def.type === "finder")) return fail("This content type needs the Phase 5 database migration, which has not been applied to this database yet (docs/cms-setup.md, section 15). Nothing was created.", "unavailable");
     const f = friendlyDbError(error);
     return fail(f.code === "conflict" ? `The slug "${slug}" is already used by another ${def.label.toLowerCase()}.` : f.error, f.code, f.code === "conflict" ? { slug: "Already in use. Choose another slug." } : undefined);
   }
@@ -472,4 +476,47 @@ export async function mapIndustryValue(input: { value: string; toKey: string | n
   await sb.rpc("cms_audit_log", { p_action: "content.industry_map", p_target: "setting/site", p_detail: { mode: input.toKey === null ? "add" : "alias" } });
   revalidatePath("/admin/industries");
   return { ok: true, data: { version: (saved[0] as { version: number }).version } };
+}
+
+const FIT_FIELDS = ["fit_events", "fit_objectives", "fit_preferences", "fit_spaces"] as const;
+export type FitField = (typeof FIT_FIELDS)[number];
+/**
+ * Bulk suitability editing (Finder preview and suitability): replaces ONE suitability list on each given technology's working copy.
+ * Version-checked per record, validated like the editor, nothing is published. Values must be answers of the current Finder working
+ * copy (or the fixed space sizes), so a stale page cannot write a key that no longer exists.
+ */
+export async function saveSuitability(input: { field: string; rows: { id: string; version: number; values: string[] }[] }): Promise<ActionResult<{ results: BulkResult[] }>> {
+  try { await assertStaff(); } catch (e) { return authFail(e); }
+  const field = FIT_FIELDS.find((f) => f === input.field);
+  if (!field) return fail("Unknown suitability list.", "validation");
+  const rows = (Array.isArray(input.rows) ? input.rows : []).filter((r) => r && typeof r.id === "string" && /^[0-9a-f-]{36}$/i.test(r.id) && Number.isInteger(r.version) && Array.isArray(r.values));
+  if (!rows.length) return fail("Nothing to save.", "validation");
+  if (rows.length > 200) return fail("Save at most 200 technologies at a time.", "validation");
+  const sb = await supabaseUser();
+  if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
+  const def = typeDef("technology")!;
+  const { data: fr, error: fe } = await sb.from("content_items").select("draft").eq("type", "finder").eq("slug", "experience-finder").maybeSingle();
+  if (fe) return fail("The Experience Finder answers could not be read, so nothing was saved. Try again in a moment.", "unavailable");
+  const cfg = resolveFinder(fr?.draft as Data | undefined);
+  const allowed = new Set(field === "fit_spaces" ? FIT_SPACES : (field === "fit_events" ? cfg.events : field === "fit_objectives" ? cfg.objectives : cfg.preferences).filter((x) => !x.neutral).map((x) => x.key));
+  const { data, error } = await sb.from("content_items").select("id,title,status,version,draft").eq("type", "technology").in("id", rows.map((r) => r.id)).limit(300);
+  if (error) return fail("The technologies could not be read, so nothing was changed.", "unavailable");
+  const byId = new Map(((data ?? []) as { id: string; title: string; status: string; version: number; draft: Data | null }[]).map((r) => [r.id, r]));
+  const results: BulkResult[] = [];
+  for (const r of rows) {
+    const it = byId.get(r.id);
+    if (!it) { results.push({ id: r.id, title: "(missing)", ok: false, message: "No longer exists." }); continue; }
+    if (it.status === "archived") { results.push({ id: it.id, title: it.title, ok: false, message: "Archived: restore it first." }); continue; }
+    if (it.version !== r.version) { results.push({ id: it.id, title: it.title, ok: false, message: "Changed by someone else since this page was opened; left untouched. Reload and try again." }); continue; }
+    const values = [...new Set(r.values.filter((v): v is string => typeof v === "string"))];
+    // Keys the record already carries are kept even if the answer was since removed; only NEW keys must be in the current list.
+    const had = new Set(Array.isArray(it.draft?.[field]) ? (it.draft![field] as unknown[]) : []);
+    if (values.some((v) => !allowed.has(v) && !had.has(v))) { results.push({ id: it.id, title: it.title, ok: false, message: "An answer on this page is no longer in the Finder's list. Reload the page." }); continue; }
+    const { data: cleaned, errors } = cleanData(def, { ...(it.draft ?? {}), [field]: values });
+    if (Object.keys(errors).length) { results.push({ id: it.id, title: it.title, ok: false, message: "This record has other fields that need attention; open it in the editor." }); continue; }
+    const { data: saved, error: e3 } = await sb.from("content_items").update({ draft: cleaned }).eq("id", it.id).eq("version", it.version).select("version");
+    results.push(e3 ? { id: it.id, title: it.title, ok: false, message: friendlyDbError(e3).error } : !saved?.length ? { id: it.id, title: it.title, ok: false, message: "Changed by someone else at the same moment; left untouched." } : { id: it.id, title: it.title, ok: true, message: it.status === "published" ? "Saved as an unpublished edit (not live yet)." : "Saved." });
+  }
+  revalidatePath("/admin/finder");
+  return { ok: true, data: { results } };
 }

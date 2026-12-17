@@ -2,7 +2,7 @@
 # Full local CMS verification against the LOCAL stand-ins (never a real project): for EACH suite a fresh test database and a
 # fresh production build, so no suite can see another's data or the app's content cache.
 #   bash scripts/test/e2e.sh [suite...]      suites: admin-e2e public-e2e auth-e2e enquiry-e2e media-e2e admin-visual
-#   REUSE_BUILD=1 skips rebuilding (only safe for suites that do not depend on cached public content)
+#   REUSE_BUILD=1 skips rebuilding (the content cache is emptied, so the suite still starts from its own data)
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 bash scripts/test/pg-start.sh >/dev/null
@@ -14,7 +14,7 @@ for s in ${@:-admin-e2e}; do
   bash scripts/test/start-mock.sh >/dev/null
   bash scripts/test/seed-users.sh >/dev/null
   if [ "${REUSE_BUILD:-0}" = "1" ]; then
-    fuser -k 3300/tcp >/dev/null 2>&1 || true; sleep 0.5; source scripts/test/env.sh
+    fuser -k 3300/tcp >/dev/null 2>&1 || true; sleep 0.5; rm -rf .next/cache/fetch-cache; source scripts/test/env.sh
     NOTIFY_PROVIDER=resend RESEND_API_KEY=test-key NOTIFY_FROM=cms@example.test NOTIFY_FALLBACK_TO=staff@example.test NOTIFY_OVERRIDE_TO=authorised-test@example.test RESEND_API_URL=http://127.0.0.1:54399/emails REDIRECT_MAP_TTL_MS=1000 nohup node node_modules/next/dist/bin/next start -p 3300 >/var/tmp/pgtest/app.log 2>&1 &
     sleep 4
   else

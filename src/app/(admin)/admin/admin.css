@@ -217,3 +217,24 @@
 .adm-badge[data-s="rec"] { color: var(--a-info); border-color: rgba(125, 180, 255, 0.45); }
 .adm-picklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 14px; max-height: 220px; overflow: auto; padding: 10px; border: 1px solid var(--a-line); border-radius: 10px; }
 .tag-table td .adm-badge { margin-left: 6px; }
+
+/* Enquiry brief (Phase 5): who said what, and a print layout that leaves only the brief. */
+.enq-h { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--a-muted); margin: 18px 0 8px; padding-top: 12px; border-top: 1px solid var(--a-line); font-weight: 600; }
+.enq-kv dd { text-align: left; }
+.enq-kv { grid-template-columns: minmax(120px, 190px) 1fr; }
+.enq-tag { display: inline-block; font-size: 0.68rem; letter-spacing: 0.04em; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--a-line2); color: var(--a-muted); text-transform: none; font-weight: 500; vertical-align: middle; white-space: nowrap; }
+.enq-tag[data-k="cms"] { border-color: rgba(39, 205, 216, 0.5); color: #27cdd8; }
+.enq-tag[data-k="visitor"] { border-color: rgba(242, 184, 75, 0.45); color: #f2b84b; }
+.enq-tech { margin: 0; padding-left: 22px; display: grid; gap: 4px; font-size: 0.9rem; }
+@media (min-width: 900px) { .enq-tech[data-count] { grid-template-columns: 1fr 1fr; column-gap: 28px; } }
+@media print {
+  .adm-side, .adm-top, .adm-actions, .adm-sidepanel, .adm-crumbs, .skip, .enq-print > div > section:not([data-enquiry-brief]) { display: none !important; }
+  .adm-shell, .adm-main, .adm-editor { display: block !important; padding: 0 !important; margin: 0 !important; background: #fff !important; }
+  html, body, .adm-root { background: #fff !important; color: #000 !important; }
+  .adm-head h1, .adm-head p, .adm-card, .adm-card *, .adm-kv dt { color: #000 !important; }
+  .adm-card { border: 0 !important; background: none !important; padding: 0 !important; box-shadow: none !important; }
+  .enq-h { border-top: 1px solid #999; color: #333 !important; break-after: avoid; }
+  .enq-tag { border-color: #666 !important; color: #333 !important; }
+  .enq-tech { grid-template-columns: 1fr 1fr; }
+  a { text-decoration: none; color: #000 !important; }
+}

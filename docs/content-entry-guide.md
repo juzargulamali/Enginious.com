@@ -113,3 +113,30 @@ Every new control is optional; a record you never touch behaves as before.
 - **Without a picture** the drawing is picked from the technology's name and category and labelled "Illustration".
 - **Project brief.** Visitors now see one total everywhere: their own picks plus the technologies of a reference project, counted once. Nothing to enter; make sure each project's Technologies list is correct, because that list is what "Start a similar project" offers.
 - **Map.** A place's panel lists every technology used on its published projects. Keep project locations, countries and technologies accurate; the map never guesses.
+
+## 11. Experience Finder: recording what each technology suits (Phase 5)
+The Finder never guesses. It recommends a technology only for what its record says, and it tells the visitor which reasons are recorded. An empty field means "not recorded", not "unsuitable": the technology is simply not recommended for that answer.
+
+**Fastest way: CMS > Experience > Finder preview and suitability.** Pick a question (kind of project, objectives, kind of experience, space sizes), tick the boxes across the whole catalogue, save. Only working copies change; publish the technologies when you are happy. Use "Only technologies with nothing recorded" to see what is left.
+
+**Or per technology: Technology > Experience finder.**
+- *Suitable kinds of project, Objectives it serves well, Kind of experience.* Tick only what the team would stand behind in front of a client. Three well-chosen ticks are better than ten.
+- *Space sizes it suits.* Tick every size it genuinely works in. If sizes are ticked and the visitor chooses a different one, the technology is left out and the visitor is told why, so leave it empty when unsure.
+- *Minimum width, depth, height.* Only real, engineering-confirmed figures, in metres. They are used only when **Minimum space confirmed** is ticked, and a record with figures cannot be published without it. Never estimate.
+- *Works well with.* Curated combinations you would actually propose together.
+- *Do not recommend together with.* Real incompatibilities only. The same technology cannot be in both lists.
+- *Why we recommend it.* One plain sentence shown on the result card instead of the summary. No figures that are not verified.
+- *Never recommend in the Experience Finder.* For technologies that should stay out of recommendations (still in the catalogue).
+
+**The answers themselves: CMS > Experience > Experience Finder.** Rename, reorder, hide or add answers. Do not change an answer's *key* after technologies have been marked for it (the marks are stored by key; Content health reports marks that point at a removed answer). An answer can also be mapped to a category, a tag or a "Suitable for" project type: technologies that only match through the mapping are shown as **related**, never as recommended.
+
+**Before switching it on.** Open Finder preview and suitability: it lists what still blocks the Finder (it needs at least five published technologies with suitability), shows which answers have no technology behind them, and lets you try any combination of answers. Tick "Show the Experience Finder" and publish the record only when the results read correctly.
+
+## 12. Inside the Build (Phase 5)
+- **Stages: CMS > Experience > Inside the Build stages.** One record per stage: heading, summary (required), optional body, "What happens here" points, photographs, one before/after comparison (both pictures, with short labels such as "Drawing" and "Installed"), a video, supporting facts and links to published technologies and projects. Drag to reorder; "Hide this stage" removes one without deleting it.
+- **Only real workshop and installation media.** A stage without media shows a line diagram labelled "Illustration". Do not upload a render or stock picture as real: use the honest status in Media.
+- **Facts** are shown only when "confirmed" is ticked on the row. No certifications, equipment lists, capacities or process claims that have not been checked.
+- **Switch: Site settings > Inside the Build.** The page and its links appear when the box is ticked, Site settings is published and at least two stages are published.
+
+## 13. Project brief and the enquiry inbox (Phase 5)
+Nothing to enter. Visitors can review their selection at `/project-brief`, add what they know (kind of project, objectives, place, dates, space, attendance, budget range, notes, files) and send it; the short form at `/contact` stays. In the inbox each enquiry shows a structured brief. Lines marked **Visitor** are as typed and unverified; lines marked **CMS** were checked against published records when the enquiry arrived. "Not checked" means the catalogue could not be read at that moment: confirm the selection with the client.

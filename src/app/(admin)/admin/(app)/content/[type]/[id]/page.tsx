@@ -19,6 +19,7 @@ import { reviewNotes } from "@/lib/cms/review";
 import { readAll } from "@/lib/cms/media-list";
 import { TYPE_DEFS } from "@/lib/cms/schema";
 import { ComparePanel, UsedByPanel, type UsedByRow } from "@/components/admin/EditorPanels";
+import { finderDefaultDraft, resolveFinder } from "@/lib/finder";
 import "../../../../health.css";
 
 export const metadata: Metadata = { title: "Edit" };
@@ -81,6 +82,36 @@ export default async function EditItem({ params, searchParams }: { params: Promi
     // The list that decides what may go live is the published one. If it cannot be read the editor still guides from the working copy; publishing itself re-reads it and refuses on a failed read.
     const live = sb ? await liveTechCategories(sb as unknown as PublishCheckClient) : null;
     if (live?.ok) review.publishedCategories = live.value.map((c) => ({ key: c.key, label: c.label }));
+  }
+  // Phase 5: option lists that live in other records, for fields at any depth. Finder answers come from the Finder record's working
+  // copy (the built-in list until one exists); categories and tags inside the Finder's own rows come from Site settings' working copy.
+  const nested = (fs: Field[]): Field[] => fs.flatMap((f) => [f, ...(f.fields ? nested(f.fields) : [])]);
+  const wanted = new Set(nested(def.fields).filter((f) => f.optionsFrom && !f.options).map((f) => f.optionsFrom!));
+  if (def.type === "finder" || [...wanted].some((w) => w.startsWith("finder_"))) {
+    const sbF = await supabaseUser();
+    const [{ data: fr }, { data: sr }] = sbF ? await Promise.all([
+      sbF.from("content_items").select("draft").eq("type", "finder").eq("slug", "experience-finder").maybeSingle(),
+      sbF.from("content_items").select("draft").eq("type", "setting").eq("slug", "site").maybeSingle(),
+    ]) : [{ data: null }, { data: null }];
+    if (def.type === "finder" && data.events === undefined && data.objectives === undefined && data.preferences === undefined) data = { ...finderDefaultDraft(), ...data };
+    const cfg = resolveFinder(def.type === "finder" ? data : (fr?.draft as Record<string, unknown> | undefined));
+    const site = sr?.draft as Record<string, unknown> | undefined;
+    const sets: Record<string, { value: string; label: string }[]> = {
+      finder_events: cfg.events.filter((x) => !x.neutral).map((x) => ({ value: x.key, label: x.hidden ? `${x.label} (hidden from visitors)` : x.label })),
+      finder_objectives: cfg.objectives.filter((x) => !x.neutral).map((x) => ({ value: x.key, label: x.hidden ? `${x.label} (hidden from visitors)` : x.label })),
+      finder_preferences: cfg.preferences.filter((x) => !x.neutral).map((x) => ({ value: x.key, label: x.hidden ? `${x.label} (hidden from visitors)` : x.label })),
+      tech_categories: resolveTechCategories(site?.technology_categories).map((c) => ({ value: c.key, label: c.label })),
+      tech_tags: resolveTechTags(site?.technology_tags).filter((t) => !t.retired).map((t) => ({ value: t.key, label: t.label })),
+    };
+    const fill = (f: Field, value: unknown): Field => {
+      if (f.fields) return { ...f, fields: f.fields.map((sf) => fill(sf, Array.isArray(value) ? value.flatMap((r) => (r && typeof r === "object" ? (r as Record<string, unknown>)[sf.key] : [])) : undefined)) };
+      if (!f.optionsFrom || f.options) return f;
+      const options = [...(sets[f.optionsFrom] ?? [])];
+      // A value that is no longer in its list stays visible and removable; it is never dropped silently.
+      for (const k of (Array.isArray(value) ? value : [value]).flat()) if (typeof k === "string" && k && !options.some((x) => x.value === k)) options.push({ value: k, label: `${k} (no longer in the list)` });
+      return { ...f, options };
+    };
+    fields = fields.map((f) => fill(f, data[f.key]));
   }
   if (def.type === "project") {
     const sb = await supabaseUser();

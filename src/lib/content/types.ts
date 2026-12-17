@@ -72,6 +72,20 @@ export interface RegionContent extends Region {
   media: string[];
 }
 
+/** One stage of Inside the Build (published `build_stage` record, not hidden). Media ids are public images only. */
+export interface BuildStage {
+  slug: string; title: string; summary: string; body?: string;
+  points: { title: string; body?: string }[];
+  gallery: { id: string; caption?: string }[];
+  video?: import("@/lib/video").VideoSpec;
+  videoPoster?: string;
+  compare?: { before: string; after: string; beforeLabel: string; afterLabel: string };
+  /** Which built-in illustration to draw ("none" = text only). Always labelled as an illustration. */
+  diagram: string;
+  facts: { label: string; value: string }[];
+  technologies: string[]; projects: string[];
+}
+
 /** A place the owner added in Site settings: shown on the homepage map with the projects whose location mentions it. */
 export interface MapPlaceInput { id: string; name: string; country: string; lon: number; lat: number; precision: "city" | "country"; aliases?: string[] }
 
@@ -107,6 +121,10 @@ export interface SiteContent {
   images: Record<string, ImageAsset>;
   /** Image slots chosen in the CMS (slot name -> media id). Empty = use the built-in defaults. */
   slots: Record<string, string>;
+  /** Phase 5. The published Experience Finder configuration, or null when no Finder record is published. Whether it is OFFERED is decided by lib/finder.ts finderReadiness. */
+  finder: import("@/lib/finder").FinderConfig | null;
+  /** Phase 5. Inside the Build: the switch and texts from Site settings, and the published, visible stages in order. `live` = switched on with at least two stages. */
+  build: { live: boolean; title?: string; intro?: string; stages: BuildStage[] };
 }
 
 export interface PublishedRow {

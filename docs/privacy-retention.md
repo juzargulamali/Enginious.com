@@ -13,3 +13,7 @@ Search the enquiry by email or reference in the inbox, then delete it (administr
 
 ## Consent
 Optional analytics are off. The integration point (`src/components/ConsentGate.tsx`) shows a choice and loads nothing until the visitor accepts (verified: `scripts/test/consent-check.sh`). Events are stripped of personal data (`src/lib/consent.ts`). Required functions (the enquiry form, shortlist stored in the visitor's own browser) do not need consent.
+
+## Phase 5: project brief and Experience Finder
+- **In the browser:** only the technology selection (`localStorage`), the reference project, the left-out lists and the Finder answers (`sessionStorage`; answer keys such as "exhibition" or "medium", nothing personal) are stored, and all are removed when an enquiry is stored. Name, email, company, venue, notes and files typed on `/project-brief` or `/contact` are never written to browser storage.
+- **In the database:** the brief answers (kind of project, objectives, preferences, space, city, venue, dates, attendance) are part of the enquiry row and follow the same access rules and retention as the enquiry. The rollback script's backup table, if it is ever used, holds the same data and is closed to the API; drop it when it is no longer needed.

@@ -110,7 +110,7 @@ export function BriefMenu() {
           {sc.over > 0 && <p className="bm-full" role="status" data-brief-over>An enquiry can list up to {sc.total - sc.over} technologies. Please leave out {sc.over} before sending.</p>}
           <div className="bm-actions">
             <Link href="/technologies#browse" className="btn" data-brief-explore onClick={close}>Continue exploring</Link>
-            {!empty && <Link href={refHref(ref, "#brief")} className="btn" data-brief-review onClick={close}>Review my brief</Link>}
+            {!empty && <Link href="/project-brief" className="btn" data-brief-review onClick={close}>Review my brief</Link>}
             <Link href={refHref(ref)} className="btn btn-primary" data-brief-enquire onClick={close}>Start an enquiry →</Link>
           </div>
           {sc.own.length > 0 && <button type="button" className="bm-clear" data-brief-clear onClick={sc.clearOwn}>Clear my own selection</button>}

@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
+import { finderPublic } from "@/lib/finder-public";
 import type { SiteContent } from "@/lib/content/types";
 
 export function SiteFooter({ content }: { content: SiteContent }) {
   const { settings, regions } = content;
+  const finderOn = finderPublic(content).readiness.ready;
   const social = Object.entries(settings.social).filter(([, v]) => !!v) as [string, string][];
   const SOCIAL_LABEL: Record<string, string> = { linkedin: "LinkedIn", instagram: "Instagram", x: "X", youtube: "YouTube" };
   return (
@@ -29,6 +31,8 @@ export function SiteFooter({ content }: { content: SiteContent }) {
           <Link href="/technologies">Technologies</Link>
           <Link href="/solutions">Solutions</Link>
           <Link href="/insights">Insights</Link>
+          {content.build.live && <Link href="/inside-the-build" data-build-entry="footer">Inside the build</Link>}
+          {finderOn && <Link href="/experience-finder" data-finder-entry="footer">Experience Finder</Link>}
         </div>
         <div>
           <h4>Company</h4>
@@ -36,6 +40,7 @@ export function SiteFooter({ content }: { content: SiteContent }) {
           <Link href="/company/team">Team &amp; leadership</Link>
           <Link href="/careers">Careers</Link>
           <Link href="/contact">Start a project</Link>
+          <Link href="/project-brief">Project brief</Link>
           {settings.companyProfileUrl && <a href={settings.companyProfileUrl} target="_blank" rel="noopener">Company profile (PDF)</a>}
         </div>
         <div>

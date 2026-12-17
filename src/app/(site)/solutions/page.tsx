@@ -7,6 +7,7 @@ import { Photo } from "@/components/Photo";
 import { RegionProjects } from "@/components/RegionProjects";
 import { getContent } from "@/lib/content/load";
 import { faqsFor, projectsForSolution, technologiesForSolution } from "@/lib/content/related";
+import { finderPublic } from "@/lib/finder-public";
 import { breadcrumbLd, faqLd, servicesLd } from "@/lib/seo/jsonld";
 import { buildMetadata } from "@/lib/seo/metadata";
 import type { Solution } from "@/lib/content/types";
@@ -106,6 +107,8 @@ export default async function Solutions() {
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 22 }}>
           <Link href="/contact" className="btn btn-primary">Start a project →</Link>
           <Link href="/technologies" className="btn">Explore technologies</Link>
+          {finderPublic(c).readiness.ready && <Link href="/experience-finder" className="btn" data-finder-entry="solutions">Find the right technology</Link>}
+          {c.build.live && <Link href="/inside-the-build" className="btn" data-build-entry="solutions">Inside the build</Link>}
         </div>
       </section>
       <section className="container section" style={{ paddingTop: 0 }}>

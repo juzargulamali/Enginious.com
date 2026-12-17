@@ -20,7 +20,19 @@ export interface EnquiryInput {
   referenceProject: string | null;
   /** Stable id of that case study (new links carry it). When present it alone decides which project is meant. */
   referenceProjectId: string | null;
+  /** Project-brief answers (configurator and Experience Finder). Keys only: the server adds the labels. Null for a plain enquiry. */
+  brief: BriefKeys | null;
 }
+
+export const SPACE_SIZES = ["small", "medium", "large", "custom", "unsure"] as const;
+export type SpaceSize = (typeof SPACE_SIZES)[number];
+export const SPACE_LABEL: Record<SpaceSize, string> = { small: "Small", medium: "Medium", large: "Large", custom: "Custom dimensions", unsure: "Not sure yet" };
+export interface BriefSpace { size?: SpaceSize; width?: number; depth?: number; height?: number }
+/** What the visitor's browser sends: option keys and plain values. */
+export interface BriefKeys { event?: string; objectives?: string[]; preferences?: string[]; space?: BriefSpace; city?: string; venue?: string; dateTo?: string; installNote?: string; attendance?: number; finder?: boolean }
+export interface BriefChoice { key: string; label: string }
+/** What is stored (enquiries.brief): the same answers with the label each option had when the enquiry was sent. Visitor-provided, not verified. */
+export interface BriefAnswers { v: 1; event?: BriefChoice; objectives?: BriefChoice[]; preferences?: BriefChoice[]; space?: BriefSpace; city?: string; venue?: string; dateTo?: string; installNote?: string; attendance?: number; finder?: boolean }
 
 export type FieldErrors = Partial<Record<keyof EnquiryInput | "form", string>>;
 export type ParseResult =
@@ -36,6 +48,7 @@ export const MAX_ENQUIRY_TECH = 40;
 /** The `technologies` column holds at most this many (database check); the rest of a longer list travels in `source_path` (see referencePath). */
 export const TECH_COLUMN_MAX = 12;
 
+const KEY = /^[a-z0-9-]{1,40}$/;
 const str = (v: unknown, max: number): string | null => {
   if (typeof v !== "string") return null;
   const t = v.replace(/\u0000/g, "").trim();
@@ -112,6 +125,9 @@ export function parseEnquiry(raw: unknown): ParseResult {
     else referenceProjectId = b.referenceProjectId.toLowerCase();
   }
 
+  const pb = parseBrief(b.brief);
+  if (!pb.ok) errors.brief = pb.error;
+
   if (Object.keys(errors).length) return { ok: false, errors };
 
   return {
@@ -131,8 +147,178 @@ export function parseEnquiry(raw: unknown): ParseResult {
       technologies,
       referenceProject,
       referenceProjectId,
+      brief: pb.ok ? pb.value : null,
     },
   };
+}
+
+/** Shape check of the project-brief answers. Every part is optional; anything malformed is an error the visitor sees, never a silent drop. */
+export function parseBrief(raw: unknown): { ok: true; value: BriefKeys | null } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) return { ok: true, value: null };
+  if (typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "Invalid project brief." };
+  const b = raw as Record<string, unknown>;
+  const out: BriefKeys = {};
+  const bad = (what: string) => ({ ok: false as const, error: `Invalid project brief: ${what}.` });
+  if (b.event !== undefined && b.event !== null && b.event !== "") { if (typeof b.event !== "string" || !KEY.test(b.event)) return bad("project kind"); out.event = b.event; }
+  for (const k of ["objectives", "preferences"] as const) {
+    const v = b[k];
+    if (v === undefined || v === null) continue;
+    if (!Array.isArray(v) || v.length > 12 || !v.every((x) => typeof x === "string" && KEY.test(x))) return bad(k);
+    const list = [...new Set(v as string[])];
+    if (list.length) out[k] = list;
+  }
+  if (b.space !== undefined && b.space !== null) {
+    if (typeof b.space !== "object" || Array.isArray(b.space)) return bad("space");
+    const sp = b.space as Record<string, unknown>, space: BriefSpace = {};
+    if (sp.size !== undefined && sp.size !== null && sp.size !== "") { const z = oneOf(SPACE_SIZES, sp.size); if (!z) return bad("space"); space.size = z; }
+    for (const d of ["width", "depth", "height"] as const) {
+      const n = sp[d];
+      if (n === undefined || n === null || n === "") continue;
+      if (typeof n !== "number" || !Number.isFinite(n) || n < 0.1 || n > 1000) return { ok: false, error: `Please enter the ${d} in metres, between 0.1 and 1000.` };
+      space[d] = Math.round(n * 100) / 100;
+    }
+    if (Object.keys(space).length) out.space = space;
+  }
+  for (const [k, max] of [["city", 80], ["venue", 160], ["installNote", 300]] as const) {
+    const v = b[k];
+    if (v === undefined || v === null || v === "") continue;
+    const t = str(v, max);
+    if (typeof v !== "string") return bad(k);
+    if (t && t.length > max) return { ok: false, error: `${k === "installNote" ? "The installation period note" : k === "venue" ? "Venue" : "City"} is too long (maximum ${max} characters).` };
+    if (t) out[k] = t;
+  }
+  if (b.dateTo) { const d = str(b.dateTo, 10); if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d))) return { ok: false, error: "Please use a valid end date." }; out.dateTo = d; }
+  if (b.attendance !== undefined && b.attendance !== null && b.attendance !== "") {
+    if (typeof b.attendance !== "number" || !Number.isInteger(b.attendance) || b.attendance < 1 || b.attendance > 10_000_000) return { ok: false, error: "Please enter the expected attendance as a whole number." };
+    out.attendance = b.attendance;
+  }
+  if (b.finder === true) out.finder = true;
+  return { ok: true, value: Object.keys(out).length ? out : null };
+}
+/** Adds the label each chosen option carries (from the published Finder configuration, read by the server). An unknown key keeps its key as the label. */
+export function labelBrief(keys: BriefKeys | null, labelOf: (question: "event" | "objectives" | "preferences", key: string) => string | undefined): BriefAnswers | null {
+  if (!keys) return null;
+  const pick = (q: "event" | "objectives" | "preferences", k: string): BriefChoice => ({ key: k, label: (labelOf(q, k) ?? k).slice(0, 80) });
+  const { event, objectives, preferences, ...rest } = keys;
+  return { v: 1, ...(event ? { event: pick("event", event) } : {}), ...(objectives ? { objectives: objectives.map((k) => pick("objectives", k)) } : {}), ...(preferences ? { preferences: preferences.map((k) => pick("preferences", k)) } : {}), ...rest };
+}
+const metres = (n: number) => `${n} m`;
+export function spaceText(sp: BriefSpace | undefined): string {
+  if (!sp) return "";
+  const dims = [sp.width !== undefined ? `width ${metres(sp.width)}` : "", sp.depth !== undefined ? `depth ${metres(sp.depth)}` : "", sp.height !== undefined ? `height ${metres(sp.height)}` : ""].filter(Boolean).join(", ");
+  return [sp.size ? SPACE_LABEL[sp.size] : "", dims].filter(Boolean).join(": ");
+}
+/** The brief as label / value rows, in one fixed order. The inbox, the staff email and the earlier-schema message block all read this. */
+export function briefRows(b: BriefAnswers | null | undefined): { label: string; value: string }[] {
+  if (!b) return [];
+  const rows: { label: string; value: string }[] = [];
+  const add = (label: string, value: string | undefined) => { if (value) rows.push({ label, value }); };
+  add("Planning", b.event?.label);
+  add("Objectives", b.objectives?.map((o) => o.label).join(", "));
+  add("Experience preferences", b.preferences?.map((o) => o.label).join(", "));
+  add("Available space", spaceText(b.space));
+  add("City", b.city);
+  add("Venue", b.venue);
+  add("Runs until", b.dateTo);
+  add("Installation period", b.installNote);
+  add("Expected attendance", b.attendance !== undefined ? String(b.attendance) : undefined);
+  add("Started in the Experience Finder", b.finder ? "Yes" : undefined);
+  return rows;
+}
+
+// ------------------------------------------------------------------------------------------------- what is stored, and how
+export type ReferenceState = "confirmed" | "not_published" | "unchecked";
+export interface StoredReference { state: ReferenceState; slug?: string; id?: string; title?: string }
+/** The selection after it met (or could not meet) the published catalogue. */
+export interface Settled { technologies: string[]; unmatched: string[]; checked: boolean; reference: StoredReference | null }
+export type CatalogueRead = { readable: true; isTechnology: (slug: string) => boolean; reference: { slug: string; title: string; id?: string } | undefined } | { readable: false };
+
+/**
+ * Three different things can be true of a submitted selection, and they are never mixed up:
+ *  - the catalogue was read and the item is published: kept, confirmed;
+ *  - the catalogue was read and the item is not published (removed, unpublished, mistyped): kept apart as `unmatched` / `not_published`,
+ *    reported to the visitor and to staff, never shown as a confirmed technology;
+ *  - the catalogue could not be read: everything is kept exactly as sent and marked unchecked.
+ * Nothing is dropped without being recorded.
+ */
+export function settleSelection(v: Pick<EnquiryInput, "technologies" | "referenceProject" | "referenceProjectId">, cat: CatalogueRead): Settled {
+  const asked = v.referenceProject || v.referenceProjectId;
+  const loose = (): StoredReference => ({ state: "unchecked", ...(v.referenceProject ? { slug: v.referenceProject } : {}), ...(v.referenceProjectId ? { id: v.referenceProjectId } : {}) });
+  if (!cat.readable) return { technologies: v.technologies, unmatched: [], checked: false, reference: asked ? loose() : null };
+  const technologies = v.technologies.filter((s) => cat.isTechnology(s));
+  const unmatched = v.technologies.filter((s) => !cat.isTechnology(s));
+  const r = cat.reference;
+  const reference: StoredReference | null = r ? { state: "confirmed", slug: r.slug, title: r.title.replace(/\s+/g, " ").trim().slice(0, 200), ...(r.id && UUID.test(r.id) ? { id: r.id.toLowerCase() } : {}) } : asked ? { ...loose(), state: "not_published" } : null;
+  return { technologies, unmatched, checked: true, reference };
+}
+
+/** Columns of a structured row (storage_version 2, after the Phase 5 migration). source_path is the page pathname and nothing else. */
+export function structuredColumns(s: Settled, brief: BriefAnswers | null, submittedPath: unknown) {
+  return {
+    storage_version: 2,
+    technologies: s.technologies,
+    technologies_unmatched: s.unmatched,
+    catalogue_checked: s.checked,
+    reference_project_id: s.reference?.id ?? null,
+    reference_project_slug: s.reference?.slug ?? null,
+    reference_project_title: s.reference?.state === "confirmed" ? s.reference.title ?? null : null,
+    reference_project_state: s.reference?.state ?? null,
+    brief,
+    source_path: cleanSourcePath(submittedPath),
+  };
+}
+/** The notes the earlier schema has no column for, as plain lines appended to the message so staff still receive them. */
+export function legacyNotes(s: Settled, brief: BriefAnswers | null): string {
+  const lines = briefRows(brief).map((r) => `${r.label}: ${r.value}`);
+  if (s.unmatched.length) lines.push(`Selected but not published when sent (not confirmed): ${s.unmatched.join(", ")}`);
+  if (s.reference && s.reference.state === "not_published") lines.push(`Reference project requested but not published when sent: ${s.reference.slug ?? s.reference.id}`);
+  return lines.length ? `\n\n--- Project brief (entered by the visitor) ---\n${lines.join("\n")}` : "";
+}
+/**
+ * Columns for the EARLIER schema (before the Phase 5 migration is applied): twelve in the column, the checked rest and the confirmed
+ * reference project in source_path, as before. Two cases cannot be stored faithfully there and are refused instead of being stored
+ * with something missing: an unchecked selection (the earlier form cannot mark it unchecked), and a message that would exceed the
+ * column once the brief is appended.
+ */
+export function legacyColumns(s: Settled, brief: BriefAnswers | null, message: string, submittedPath: unknown):
+  { ok: true; columns: { technologies: string[]; source_path: string | null; message: string } } | { ok: false; reason: "catalogue_unavailable" } | { ok: false; reason: "too_long"; over: number } {
+  if (!s.checked && (s.technologies.length > 0 || s.reference)) return { ok: false, reason: "catalogue_unavailable" };
+  const full = message + legacyNotes(s, brief);
+  if (full.length > 5000) return { ok: false, reason: "too_long", over: full.length - 5000 };
+  const ref = s.reference?.state === "confirmed" && s.reference.slug ? { slug: s.reference.slug, title: s.reference.title ?? s.reference.slug, id: s.reference.id } : undefined;
+  return { ok: true, columns: { technologies: s.technologies.slice(0, TECH_COLUMN_MAX), source_path: storedSourcePath(submittedPath, ref, s.technologies.slice(TECH_COLUMN_MAX)), message: full } };
+}
+
+export interface EnquiryRowLike {
+  technologies?: readonly string[] | null; source_path?: string | null; storage_version?: number | null; technologies_unmatched?: readonly string[] | null; catalogue_checked?: boolean | null;
+  reference_project_id?: string | null; reference_project_slug?: string | null; reference_project_title?: string | null; reference_project_state?: string | null; brief?: unknown;
+}
+export interface EnquiryView {
+  /** Final technology selection, in the visitor's order. Confirmed against published content unless `checked` is false. */
+  technologies: string[];
+  unmatched: string[];
+  /** true: checked against the catalogue at submission. false: the catalogue could not be read. */
+  checked: boolean;
+  reference: StoredReference | null;
+  brief: BriefAnswers | null;
+  /** The page the enquiry was sent from (pathname only). */
+  sourcePath: string | null;
+  /** Stored the earlier way (before the Phase 5 migration, or by the earlier application). */
+  legacy: boolean;
+}
+/** ONE reading of a stored enquiry for the inbox, the staff email and any later integration: structured rows by their columns, earlier rows by the form they were written in. */
+export function readEnquiry(row: EnquiryRowLike): EnquiryView {
+  if (row.storage_version === 2) {
+    const state = (["confirmed", "not_published", "unchecked"] as const).find((x) => x === row.reference_project_state);
+    const b = row.brief && typeof row.brief === "object" && !Array.isArray(row.brief) && (row.brief as { v?: unknown }).v === 1 ? (row.brief as BriefAnswers) : null;
+    return {
+      technologies: [...(row.technologies ?? [])], unmatched: [...(row.technologies_unmatched ?? [])], checked: row.catalogue_checked !== false,
+      reference: state ? { state, ...(row.reference_project_slug ? { slug: row.reference_project_slug } : {}), ...(row.reference_project_id ? { id: row.reference_project_id } : {}), ...(row.reference_project_title ? { title: row.reference_project_title } : {}) } : null,
+      brief: b, sourcePath: cleanSourcePath(row.source_path), legacy: false,
+    };
+  }
+  const ref = parseReferencePath(row.source_path);
+  return { technologies: enquiryTechnologies(row.technologies, row.source_path), unmatched: [], checked: true, reference: ref ? { state: "confirmed", ...ref } : null, brief: null, sourcePath: cleanSourcePath(row.source_path), legacy: true };
 }
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789";

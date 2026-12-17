@@ -91,8 +91,8 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   await fill(w, "success@client.test"); await w.getByRole("button", { name: /Send enquiry/ }).click();
   await w.waitForFunction(() => /Enquiry received/i.test(document.body.innerText), null, { timeout: 20000 }); await sleep(400);
   const ref = (await w.locator("strong.accent").first().innerText()).trim();
-  const row = sql(`select region || '|' || coalesce(array_length(technologies, 1), 0) || '|' || coalesce(source_path,'') from enquiries where reference='${ref}'`).split("|");
-  ok("the stored enquiry carries the 12 chosen technologies, the office and the reference project's stable id", row[0] === "ksa" && row[1] === "12" && row[2].includes(gheId), row.join(" | "));
+  const row = sql(`select region || '|' || coalesce(array_length(technologies, 1), 0) || '|' || coalesce(source_path,'') || '|' || coalesce(reference_project_id::text,'') from enquiries where reference='${ref}'`).split("|");
+  ok("the stored enquiry carries the 12 chosen technologies, the office and the reference project's stable id", row[0] === "ksa" && row[1] === "12" && row[2] === "/contact" && row[3] === gheId, row.join(" | "));
   const afterOk = await stores(w);
   ok("sent: the success screen stays, and project and pid are gone from the address", /Enquiry received/i.test(await w.locator("body").innerText()) && !/project=|pid=/.test(w.url()) && /region=ksa/.test(w.url()), w.url());
   ok("sent: personal selection, reference project and left-out choices are cleared", afterOk.brief === 0 && afterOk.session.length === 0 && (await badge(w)).trim() === "0", JSON.stringify(afterOk) + " badge " + (await badge(w)));
