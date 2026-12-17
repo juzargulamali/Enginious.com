@@ -32,7 +32,7 @@ fi
 if has redirects; then
   # closed build, standard fixtures (rules are loaded by the matrix itself), then with the database stand-in stopped
   run redirect-matrix-closed bash -c 'bash scripts/test/db-reset.sh >/dev/null 2>&1; bash scripts/test/start-mock.sh >/dev/null; bash scripts/test/seed-users.sh >/dev/null; bash scripts/test/restart-app.sh; OUT='"$O"'/redirects LABEL=final node scripts/test/redirect-matrix.cjs'
-  run redirect-matrix-outage bash -c 'fuser -k 54321/tcp >/dev/null 2>&1; sleep 1; rm -rf .next/cache/fetch-cache; OUTAGE=1 OUT='"$O"'/redirects LABEL=final node scripts/test/redirect-matrix.cjs; rc=$?; bash scripts/test/start-mock.sh >/dev/null; exit $rc'
+  run redirect-matrix-outage bash -c 'fuser -k 54321/tcp >/dev/null 2>&1; sleep 1; bash scripts/test/restart-app.sh; OUTAGE=1 OUT='"$O"'/redirects LABEL=final node scripts/test/redirect-matrix.cjs; rc=$?; bash scripts/test/start-mock.sh >/dev/null; exit $rc'
 fi
 if has special; then
   run indexing-check bash scripts/test/indexing-check.sh
