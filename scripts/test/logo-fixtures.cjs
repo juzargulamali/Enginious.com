@@ -26,10 +26,10 @@ const F = [
 ];
 const png = (f) => sharp(f.art).png().toBuffer();
 
-async function upload(p, BASE, name, buffer, alt) {
+async function upload(p, BASE, name, buffer, alt, mimeType = "image/png") {
   await p.goto(BASE + "/admin/media", { waitUntil: "load" });
   await p.selectOption("#up-kind", "logo"); await p.selectOption("#up-status", "concept"); await p.fill("#up-alt", alt);
-  await p.locator("#up-file").setInputFiles({ name, mimeType: "image/png", buffer });
+  await p.locator("#up-file").setInputFiles({ name, mimeType, buffer });
   await p.getByRole("button", { name: "Upload", exact: true }).click();
   await Promise.race([p.waitForURL(/\/admin\/media\/[a-z0-9-]+$/, { timeout: 60000 }), p.locator(".adm-alert-error").first().waitFor({ timeout: 60000 })]).catch(() => {});
   await sleep(300);
@@ -57,4 +57,9 @@ function assign(ids) {
   }
   sql("update content_items set draft = draft || '{\"_display_approved\":true}'::jsonb where type='client'");
 }
-module.exports = { F, png, uploadAll, assign, merge, sql, sleep };
+/** An animated WebP whose artwork MOVES between frames: a box at the far left in frame 1 and at the far right in frame 2 (a measurement of the first frame alone would crop frame 2). */
+async function animatedFixture() {
+  const frame = (x) => sharp({ create: { width: 400, height: 200, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: { create: { width: 100, height: 100, channels: 4, background: "#d1432b" } }, left: x, top: 50 }]).png().toBuffer();
+  return sharp([await frame(10), await frame(290)], { join: { animated: true } }).webp({ delay: [600, 600], loop: 0 }).toBuffer();
+}
+module.exports = { F, png, upload, animatedFixture, uploadAll, assign, merge, sql, sleep };

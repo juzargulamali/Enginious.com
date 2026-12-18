@@ -161,4 +161,4 @@ New scripts: `redirect-matrix.cjs`, `pdf-e2e.cjs`, `responsive-audit.cjs`, `resp
 
 
 ## Post-freeze Enhancement 01: Client Logo Display Manager (18 December 2026, LOCAL stand-ins and generic labelled fixtures only)
-`npm test` 267 pass (14 new in `src/lib/client-logo.test.ts`); `logo-display-e2e` 144 pass, 0 fail; `media-e2e` 82, `admin-e2e` 27, `admin-visual` 29, `public-e2e` 49, `site-fixes-e2e` 131, `cms-fixes-e2e` 26, `visual-fixes-e2e` 466 (+61 with published clients). Nothing hosted was run. Home page JavaScript +5.7 KB raw / +2.6 KB gzip against unchanged `main`. Run: `REUSE_BUILD=1 bash scripts/test/e2e.sh logo-display-e2e`.
+`npm test` 275 pass (22 in `src/lib/client-logo.test.ts`); `logo-display-e2e` 176 pass, 0 fail (includes the final-correction lifecycle, narrow-logo and animated-WebP sections); final build: `media-e2e` 82, `admin-e2e` 27, `admin-visual` 29; preceding build: `public-e2e` 49, `site-fixes-e2e` 131, `cms-fixes-e2e` 26, `visual-fixes-e2e` 466 (+61 with published clients). Nothing hosted was run. Home page JavaScript +5.7 KB raw / +2.6 KB gzip against unchanged `main`. Run: `REUSE_BUILD=1 bash scripts/test/e2e.sh logo-display-e2e`.

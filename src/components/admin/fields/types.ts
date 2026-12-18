@@ -23,4 +23,6 @@ export interface FieldProps {
   siblings?: Record<string, unknown>;
   itemTitle?: string;
   relationship?: string;
+  /** The record's saved version: changes when a save succeeds (the logo panel clears its "save to store" note then). */
+  savedVersion?: number;
 }

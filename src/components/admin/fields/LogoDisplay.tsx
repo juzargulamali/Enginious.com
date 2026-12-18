@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ClientNode, type LogoAsset } from "@/components/ClientLogo";
 import { measureLogo } from "@/app/(admin)/admin/actions/media";
 import {
-  BACKGROUNDS, DEFAULT_SETTINGS, FORMATS, PAD_MAX, PAD_MIN, SIZE_DEFAULT, SIZE_MAX, SIZE_MIN, SIZE_STEP, artSize, assetKey, classify, defaultDisplay, parseLogoDisplay, pickVariant, resolveLogo,
+  BACKGROUNDS, DEFAULT_SETTINGS, FORMATS, PAD_MAX, PAD_MIN, SIZE_DEFAULT, SIZE_MAX, SIZE_MIN, SIZE_STEP, artSize, assetKey, classify, defaultDisplay, parseLogoDisplay, pickVariant, reconcileBounds, resolveLogo, thinWarning,
   type LogoBounds, type LogoDisplay, type LogoSettings, type Mode, type Variant,
 } from "@/lib/client-logo";
 import type { MediaOption } from "./types";
@@ -44,8 +44,8 @@ function Stepper({ id, label, min, max, step, value, unit, onChange, auto }: { i
   );
 }
 
-export function LogoDisplayField({ value, onChange, media, logoId, darkId, name, relationship, error }: {
-  value: unknown; onChange: (v: unknown) => void; media: MediaOption[]; logoId?: string; darkId?: string; name: string; relationship?: string; error?: string;
+export function LogoDisplayField({ value, onChange, media, logoId, darkId, name, relationship, savedVersion, error }: {
+  value: unknown; onChange: (v: unknown) => void; media: MediaOption[]; logoId?: string; darkId?: string; name: string; relationship?: string; savedVersion?: number; error?: string;
 }) {
   const uid = useId();
   const d: LogoDisplay = useMemo(() => parseLogoDisplay(value).value ?? defaultDisplay(), [value]);
@@ -55,33 +55,41 @@ export function LogoDisplayField({ value, onChange, media, logoId, darkId, name,
   const [editing, setEditing] = useState<Variant>("logo");
   const [measured, setMeasured] = useState<Record<string, { bounds: LogoBounds | null; margin: number; reason: string }>>({});
   const asked = useRef(new Set<string>());
-  const latest = useRef({ value, onChange });
-  useEffect(() => { latest.current = { value, onChange }; });
-  const [stored, setStored] = useState<Variant[]>([]);
+  const tried = useRef("");
+  const [attached, setAttached] = useState<Partial<Record<Variant, number>>>({}); // slot -> the saved version at which a measurement was put into the form
 
   const std = logoId ? media.find((m) => m.id === logoId) : undefined, dark = darkId ? media.find((m) => m.id === darkId) : undefined;
   const asAsset = (m?: MediaOption): LogoAsset | undefined => (m && m.src && m.width && m.height && m.widths?.length ? { src: m.src, widths: m.widths, width: m.width, height: m.height, alt: m.alt || m.title || "Logo" } : undefined);
   const stdAsset = asAsset(std), darkAsset = asAsset(dark);
   const hasStd = !!logoId, hasDark = !!darkId;
 
-  // Measure the visible artwork of each chosen logo once (read only). The server measures again when the record is saved.
+  // Measure the visible artwork of each chosen logo once (read only). The answer is kept per FILE, so a late answer can only ever be
+  // used for the file it belongs to, never for a logo chosen afterwards. The server measures again when the record is saved.
   useEffect(() => {
     for (const id of [logoId, darkId]) {
       if (!id || asked.current.has(id)) continue;
       asked.current.add(id);
-      void measureLogo(id).then((r) => {
-        setMeasured((m) => ({ ...m, [id]: r.ok ? r.data : { bounds: null, margin: 0, reason: "unreadable" } }));
-        // A logo with a large empty border that has no saved measurement yet: put the measurement into the form so that Save draft
-        // (or Save and update live page) becomes available. The server measures again when saving and never trusts this value.
-        if (!r.ok || !r.data.bounds || r.data.margin < 0.12) return;
-        const cur = parseLogoDisplay(latest.current.value).value ?? defaultDisplay();
-        const slot = id === logoId ? "logo" : "dark", have = cur.bounds?.[slot], b = r.data.bounds;
-        if (have && have.key === b.key && have.w === b.w && have.h === b.h) return;
-        latest.current.onChange(parseLogoDisplay({ ...cur, bounds: { ...cur.bounds, [slot]: b } }).value);
-        setStored((x) => (x.includes(slot === "dark" ? "dark" : "logo") ? x : [...x, slot === "dark" ? "dark" : "logo"]));
-      }, () => setMeasured((m) => ({ ...m, [id]: { bounds: null, margin: 0, reason: "unreadable" } })));
+      void measureLogo(id).then((r) => setMeasured((m) => ({ ...m, [id]: r.ok ? r.data : { bounds: null, margin: 0, reason: "unreadable" } })), () => setMeasured((m) => ({ ...m, [id]: { bounds: null, margin: 0, reason: "unreadable" } })));
     }
   }, [logoId, darkId]);
+
+  // Keep the stored measurements of the form in step with the CURRENT files and settings (derived, so nothing can go stale):
+  //  - a measurement is wanted only while that logo's transparent-space setting is not Off, the file is not animated and a usable
+  //    measurement of this very file exists (large empty border under Automatic; any under On);
+  //  - one that belongs to another file, to a removed logo or to a switched-off setting is dropped;
+  //  - an unchanged record that already holds the right measurement is never touched (the server omits it only where it is not wanted).
+  useEffect(() => {
+    const cur = parseLogoDisplay(value).value;
+    const r = reconcileBounds(cur, { logo: { id: logoId, measured: logoId ? measured[logoId] : undefined }, dark: { id: darkId, measured: darkId ? measured[darkId] : undefined } });
+    if (!r.changed) return;
+    const out = parseLogoDisplay({ ...(cur ?? defaultDisplay()), bounds: r.bounds }).value;
+    const sig = JSON.stringify([cur ?? null, out ?? null]);
+    if (tried.current === sig) return; // never push the same correction twice (a value the parser refuses cannot loop)
+    tried.current = sig;
+    onChange(out);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- records which measurement is waiting to be saved; guarded by `changed`
+    if (r.added.length) setAttached((a) => ({ ...a, ...Object.fromEntries(r.added.map((v) => [v, savedVersion ?? 0])) }));
+  }, [value, measured, logoId, darkId, onChange, savedVersion]);
   const result = (id?: string) => (id ? measured[id] : undefined);
 
   const bothAndSeparate = hasStd && hasDark && d.separate;
@@ -106,6 +114,7 @@ export function LogoDisplayField({ value, onChange, media, logoId, darkId, name,
   const active = resolved?.settings ?? settings;
   const aspectNat = asset ? asset.width / asset.height : 0;
   const px = resolved ? artSize(mode, resolved.shape, resolved.aspect, resolved.size, active.pad) : undefined;
+  const thin = resolved ? thinWarning(resolved.shape, resolved.aspect, resolved.size, active.pad) : null;
   const bgWarn = (active.bg === "white" || active.bg === "light") && shown === "dark";
   const lightLogoOnLight = (active.bg === "white" || active.bg === "light") && hasDark && !d.separate;
 
@@ -143,8 +152,9 @@ export function LogoDisplayField({ value, onChange, media, logoId, darkId, name,
         {!hasStd && !hasDark && <p className="adm-help" data-logo-empty>No logo chosen. The website shows the name as text, as above. Choose a logo above to fit it here.</p>}
         {(hasStd || hasDark) && !asset && <p className="adm-err" role="alert">This logo is private in Media, or its picture could not be read, so it cannot be previewed or shown to visitors. Open it in Media and set Visibility to Public.</p>}
         {neighbours && <p className="adm-help">Grey-green and teal samples are demonstration shapes drawn for comparison only. They are not clients.</p>}
-        {shown && stored.includes(shown) && <p className="adm-alert adm-alert-info" role="status" data-logo-measured>This logo has a large empty border, so the website will ignore it. Press Save draft (then publish) to store the measurement and apply it.</p>}
+        {shown && attached[shown] === (savedVersion ?? 0) && active.trim !== "off" && mres?.bounds && <p className="adm-alert adm-alert-info" role="status" data-logo-measured>This logo has a large empty border, so the website will ignore it. Press Save draft (then publish) to store the measurement and apply it.</p>}
         {resolved && resolved.limited && <p className="adm-alert adm-alert-info" role="status" data-logo-limited>The maximum available size has been reached ({resolved.maxSize}%). Any larger and part of the logo would be cut off, so it stays at {resolved.maxSize}%.</p>}
+        {thin && <p className="adm-alert adm-alert-warn" role="status" data-logo-thin>This logo may appear too small to recognise on the website. Consider uploading an approved alternative logo with a more suitable layout. (As fitted, the artwork is about {Math.round(thin.w)} × {Math.round(thin.h)} px {thin.mode === "mobile" ? "on phones" : thin.mode === "tablet" ? "on tablets" : "on desktop"}. You can still publish; nothing is changed automatically.)</p>}
         {bgWarn && <p className="adm-alert adm-alert-warn" role="status">The dark-background logo is usually light-coloured, so it may be hard to see on a {active.bg === "white" ? "white" : "light grey"} backing. Choose Dark or Automatic, or use separate settings.</p>}
         {lightLogoOnLight && <p className="adm-help">With a white or light grey backing the standard logo is shown, not the dark-background one.</p>}
         {asset && <details className="adm-logo-info" data-logo-info><summary>Details</summary>
@@ -154,7 +164,7 @@ export function LogoDisplayField({ value, onChange, media, logoId, darkId, name,
             <dt>Layout used</dt><dd>{resolved ? `${SHAPE_LABEL[resolved.shape]}${active.format === "auto" ? " (automatic)" : " (chosen)"}` : "-"}</dd>
             <dt>Shown size</dt><dd>{px ? `about ${Math.round(px.w)} × ${Math.round(px.h)} px at ${mode} size` : "-"}</dd>
             <dt>Which logo</dt><dd>{shown === "dark" ? "Dark-background logo" : "Standard logo"}{d.separate && hasDark ? " (own settings)" : ""}</dd>
-            <dt>Transparent margin</dt><dd>{resolved?.trimmed ? `ignored (${Math.round((mres?.margin ?? 0) * 100)}% of the picture was empty)` : active.trim === "off" ? "not ignored (switched off)" : mres?.reason === "no-alpha" ? "none to ignore (the picture has no transparency)" : resolved?.trimNote === "no-margin" ? "none worth ignoring" : mres === undefined ? "measuring..." : mres.bounds ? "kept (automatic: not needed)" : "could not be measured, normal fitting is used"}</dd>
+            <dt>Transparent margin</dt><dd>{resolved?.trimmed ? `ignored (${Math.round((mres?.margin ?? 0) * 100)}% of the picture was empty)` : active.trim === "off" ? "not ignored (switched off)" : mres?.reason === "no-alpha" ? "none to ignore (the picture has no transparency)" : mres?.reason === "animated" ? "not ignored (animated picture: always shown whole)" : resolved?.trimNote === "no-margin" ? "none worth ignoring" : mres === undefined ? "measuring..." : mres.bounds ? "kept (automatic: not needed)" : "could not be measured, normal fitting is used"}</dd>
             <dt>File</dt><dd>{(shown === "dark" ? dark : std)?.id ?? "-"}{asset ? ` · ${assetKey(asset.src).slice(0, 40)}` : ""}</dd>
           </dl>
         </details>}
@@ -209,11 +219,12 @@ export function LogoDisplayField({ value, onChange, media, logoId, darkId, name,
             <div className="adm-logo-seg" role="radiogroup" aria-labelledby={`${uid}-tr`}>
               {([["auto", "Automatic"], ["on", "On"], ["off", "Off"]] as const).map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={active.trim === v} className="adm-btn adm-btn-sm" onClick={() => patch({ trim: v })}>{l}</button>)}
             </div>
-            <p className="adm-help">Some logo files have a large empty (transparent) border, which makes the logo look small. This treats only that empty border as not there. White areas, soft shadows and fine details are never removed, and the uploaded file is never changed.
+            <p className="adm-help">{active.trim === "off" ? "Off: the whole picture is shown, including any empty border. The uploaded file is never changed." : "Some logo files have a large empty (transparent) border, which makes the logo look small. This treats only that empty border as not there. White areas, soft shadows and fine details are never removed, and the uploaded file is never changed."}
               {mres?.reason === "no-alpha" && " This picture has no transparency, so there is nothing to ignore."}
+              {mres?.reason === "animated" && " This is an animated picture: it is always shown whole, so no later frame can be cut off."}
               {mres?.bounds && !resolved?.trimmed && active.trim === "auto" && " This logo has no large empty border."}
               {mres?.bounds && resolved?.trimmed && ` Ignoring ${Math.round(mres.margin * 100)}% empty space.`}
-              {mres && !mres.bounds && mres.reason && mres.reason !== "no-alpha" && " This picture could not be measured; normal fitting is used."}
+              {mres && !mres.bounds && mres.reason && mres.reason !== "no-alpha" && mres.reason !== "animated" && " This picture could not be measured; normal fitting is used."}
             </p>
           </div>
 

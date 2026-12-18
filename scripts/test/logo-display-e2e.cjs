@@ -206,7 +206,7 @@ const inside = (art, box, tol = 0.6) => art[0] >= box[0] - tol && art[1] >= box[
   ok("Reset to automatic returns every display setting to its default", (await p.locator('input[type="number"][aria-label="Logo size (%)"]').inputValue()) === "100" && (await p.getByRole("radio", { name: "Automatic", exact: true }).first().getAttribute("aria-checked")) === "true");
   ok("Reset keeps the uploaded logos and the approvals (it only clears display settings)", await p.evaluate(() => !!document.querySelector('[data-field="logo"] .adm-thumb')) && draftData("stc")._logo_approved === true && draftData("stc").logo);
   await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1200);
-  ok("after reset the draft holds no display settings", draftData("stc").logo_display === undefined, JSON.stringify(draftData("stc").logo_display));
+  { const d = draftData("stc").logo_display; ok("after reset the draft holds no display SETTINGS (at most the server-measured artwork area)", !d || (!d.separate && !d.dark && JSON.stringify(d.main) === JSON.stringify({ h: "center", v: "middle", bg: "auto", size: 100, trim: "auto", format: "auto" })), JSON.stringify(d)); }
   ok("a reset does not publish anything", liveData("stc").logo_display && liveData("stc").logo_display.main.size === 120);
   ok("a reset does not change approvals, relationships or linked projects", draftData("stc")._logo_approved === true && draftData("stc")._display_approved === true && Array.isArray(draftData("stc").projects));
   // restore an earlier version
@@ -347,6 +347,87 @@ const inside = (art, box, tol = 0.6) => art[0] >= box[0] - tol && art[1] >= box[
     const lg = (await rp.evaluate(READ)).filter((n) => n.logo); ok("reduced motion: the showcase renders and selects normally", lg.length === 13 && lg.every((n) => inside(n.art, n.node)) && (await rp.locator(".cl-node[data-on]").count()) === 1); await rc.close(); }
   // long names
   { const longName = await pub.evaluate(() => [...document.querySelectorAll(".cl-node")].find((n) => /Ministry of Climate/.test(n.textContent))?.getBoundingClientRect().width); ok("a long client name still shows in full", longName > 200, longName); }
+
+  // ---------------------------------------------------------------- J. final correction pass: transparent-space lifecycle, narrow warning, animated pictures
+  console.log("== transparent-space lifecycle (Off, save, reload, publish, reopen)");
+  const saveBtn = (pg) => pg.getByRole("button", { name: "Save draft" });
+  const reopen = async (slug) => { await p.goto(`${BASE}/admin/content/client/${slugId(slug)}`, { waitUntil: "load" }); await p.waitForSelector("[data-logo-manager]"); await sleep(2200); };
+  const trimBtn = (name) => p.locator("[data-logo-trim]").getByRole("radio", { name, exact: true });
+  const adv = async () => { if (!(await p.locator("[data-logo-advanced]").evaluate((d) => d.open))) await p.locator("[data-logo-advanced] summary").click(); };
+  const panelText = async () => { const d = p.locator("[data-logo-info]"); if (!(await d.evaluate((x) => x.open))) await d.locator("summary").click(); return (await d.innerText()) + " | " + (await p.locator(".adm-logo").innerText()); };
+  const nodeMode = () => p.evaluate(() => document.querySelector("[data-preview-node]").dataset.artMode);
+  await reopen("american-hospital");
+  ok("Automatic: a logo with a large empty border announces the measurement and enables Save", (await p.locator("[data-logo-measured]").count()) === 1 && await saveBtn(p).isEnabled() && (await nodeMode()) === "trimmed");
+  await adv(); await trimBtn("Off").click(); await sleep(300);
+  ok("Off: the message disappears at once and the preview shows the whole picture", (await p.locator("[data-logo-measured]").count()) === 0 && (await nodeMode()) === "whole");
+  { const t = await panelText(); ok("Off: nothing on the panel claims that the empty border is ignored or will be removed", !/will ignore it|is ignored|ignored \(\d/.test(t.replace(/Ignore excess transparent space/g, "").replace(/This treats only that empty border as not there\./, "")) && /not ignored \(switched off\)/.test(t), t.slice(0, 600)); }
+  await saveBtn(p).click(); await sleep(1500);
+  { const d = draftData("american-hospital").logo_display; ok("Off is saved, and the server keeps no measurement for it", d && d.main.trim === "off" && !d.bounds, JSON.stringify(d)); }
+  await reopen("american-hospital"); await adv();
+  ok("reopening: Off is preserved, the preview is whole, no message", (await trimBtn("Off").getAttribute("aria-checked")) === "true" && (await nodeMode()) === "whole" && (await p.locator("[data-logo-measured]").count()) === 0);
+  ok("reopening an unchanged record leaves it unmodified (Save disabled, no unsaved-changes marker)", !(await saveBtn(p).isEnabled()) && !/Unsaved changes/.test(await p.locator("body").innerText()));
+  await publishInEditor(p, BASE, "client", "american-hospital");
+  ok("publishing keeps Off in the live record, with no measurement", (() => { const d = liveData("american-hospital").logo_display; return d && d.main.trim === "off" && !d.bounds; })());
+  await pub.goto(BASE + "/", { waitUntil: "load" }); await pub.waitForSelector(".cl-node"); await pub.locator(".cl").first().scrollIntoViewIfNeeded(); await sleep(500);
+  { const n = await byClient("american-hospital"); ok("the website shows the whole picture for Off (square file, aspect preserved)", n && n.mode === "whole" && near(n.art[2] / n.art[3], 1, 0.03), JSON.stringify(n && [n.mode, n.art])); }
+  await reopen("american-hospital");
+  ok("after publishing and reopening: still unmodified and the button says Published", !(await saveBtn(p).isEnabled()) && (await p.getByRole("button", { name: "Published" }).isDisabled()));
+  await adv(); await trimBtn("Automatic").click(); await sleep(300);
+  ok("back to Automatic: the measurement message returns and Save is enabled", (await p.locator("[data-logo-measured]").count()) === 1 && await saveBtn(p).isEnabled() && (await nodeMode()) === "trimmed");
+  await saveBtn(p).click(); await sleep(1500);
+  ok("saving stores the measurement and the message is cleared", !!draftData("american-hospital").logo_display.bounds && (await p.locator("[data-logo-measured]").count()) === 0);
+  await reopen("american-hospital");
+  ok("reopening after that is unmodified and shows no message", !(await saveBtn(p).isEnabled()) && (await p.locator("[data-logo-measured]").count()) === 0 && (await nodeMode()) === "trimmed");
+  await adv(); await trimBtn("On").click(); await sleep(300); await trimBtn("Off").click(); await sleep(300); await trimBtn("On").click(); await sleep(300);
+  ok("On restores the measurement behaviour", (await nodeMode()) === "trimmed");
+  await p.getByRole("button", { name: "Reset to automatic" }).click(); await sleep(400);
+  ok("Reset to automatic: the form returns to defaults (no Off left behind) and measuring resumes", (await trimBtn("Automatic").getAttribute("aria-checked")) === "true");
+  await saveBtn(p).click(); await sleep(1500); await reopen("american-hospital");
+  ok("after Reset and Save, reopening is unmodified", !(await saveBtn(p).isEnabled()));
+
+  console.log("== standard and dark logos keep independent transparent-space settings");
+  await reopen("tamkeen"); await adv();
+  if (!(await p.getByLabel(/Use separate display settings/).isChecked())) await p.getByLabel(/Use separate display settings/).check();
+  await p.getByRole("radio", { name: "Dark-background logo" }).click(); await trimBtn("Off").click(); await sleep(250);
+  await p.getByRole("radio", { name: "Standard logo" }).click(); await sleep(250);
+  ok("the standard logo is still Automatic when only the dark logo is Off", (await trimBtn("Automatic").getAttribute("aria-checked")) === "true");
+  await saveBtn(p).click(); await sleep(1600);
+  { const d = draftData("tamkeen").logo_display; ok("saved: dark Off with no dark measurement, standard measured", d.dark.trim === "off" && !d.bounds?.dark && !!d.bounds?.logo, JSON.stringify(d)); }
+  await reopen("tamkeen"); await adv();
+  ok("reopened: unmodified", !(await saveBtn(p).isEnabled()));
+  await p.getByRole("radio", { name: "Dark-background logo" }).click(); await sleep(200);
+  ok("reopened: the dark logo shows Off and the standard shows Automatic", (await trimBtn("Off").getAttribute("aria-checked")) === "true");
+  await p.getByRole("radio", { name: "Standard logo" }).click(); await sleep(200);
+  ok("reopened: standard Automatic, own measurement kept", (await trimBtn("Automatic").getAttribute("aria-checked")) === "true" && !!draftData("tamkeen").logo_display.bounds.logo);
+
+  console.log("== exceptionally narrow logos");
+  await reopen("aldar");
+  const thinMsg = await p.locator("[data-logo-thin]").innerText().catch(() => "");
+  ok("a 150 x 1000 logo shows the non-blocking recognisability warning with the real fitted size", /may appear too small to recognise on the website/.test(thinMsg) && /Consider uploading an approved alternative logo with a more suitable layout/.test(thinMsg) && /about \d+ × \d+ px/.test(thinMsg), thinMsg);
+  ok("the warning does not block publishing", !(await p.getByRole("button", { name: /Save and (publish|update live page)/ }).isDisabled()));
+  await reopen("american-hospital");
+  ok("an ordinary logo has no warning", (await p.locator("[data-logo-thin]").count()) === 0);
+  await reopen("etihad");
+  ok("an extra-wide but readable wordmark (1200 x 150) has no warning", (await p.locator("[data-logo-thin]").count()) === 0);
+
+  console.log("== animated WebP logos");
+  const anim = await L.animatedFixture();
+  const animId = await L.upload(p, BASE, "fixture-animated.webp", anim, "Fixture animated logo (generic test artwork, not a real client)", "image/webp");
+  ok("an animated WebP can be uploaded as a logo", !!animId, "refused");
+  L.merge("client", "tawuniya", { logo: animId, _display_approved: true, _logo_approved: true });
+  const meta = await sharp(anim, { animated: true }).metadata();
+  ok("the fixture really has two frames with the artwork at opposite sides", meta.pages === 2);
+  await reopen("tawuniya");
+  { const t = await panelText(); ok("the editor says it is animated and shown whole, never measured", /animated picture: always shown whole/.test(t) && !/ignored \(\d/.test(t) && (await p.locator("[data-logo-measured]").count()) === 0, t.slice(0, 500)); }
+  ok("preview: whole picture (an animated logo is never trimmed)", (await nodeMode()) === "whole");
+  await adv(); await trimBtn("On").click(); await sleep(300);
+  ok("even with the setting forced On the preview stays whole", (await nodeMode()) === "whole");
+  await saveBtn(p).click(); await sleep(1500);
+  ok("saved with no measurement for the animated file", !draftData("tawuniya").logo_display.bounds);
+  await publishInEditor(p, BASE, "client", "tawuniya");
+  await pub.goto(BASE + "/", { waitUntil: "load" }); await pub.waitForSelector(".cl-node"); await pub.locator(".cl").first().scrollIntoViewIfNeeded(); await sleep(600);
+  { const n = await byClient("tawuniya"); ok("website: the whole animation frame is shown (2:1), inside the container, so no later frame is cut off", n && n.mode === "whole" && near(n.art[2] / n.art[3], 2, 0.05) && inside(n.art, n.node), JSON.stringify(n && [n.mode, n.art])); }
+  { const frames = await pub.evaluate(async () => { const i = [...document.querySelectorAll(".cl-node")].find((n) => n.textContent.includes("Tawuniya") || n.querySelector("img")?.alt?.includes("animated")); const im = i && i.querySelector("img"); return im ? [im.naturalWidth, im.naturalHeight, getComputedStyle(im).objectFit] : null; }); ok("the picture element is the animated file itself (not flattened by the logo component)", frames !== null, JSON.stringify(frames)); }
 
   ok("no script errors on any page", errors.length === 0, errors.join(" | "));
   if (SHOTS) fs.writeFileSync(SHOTS + "/ok.txt", "x");

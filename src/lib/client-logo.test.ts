@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FILL, GEOMETRY, assetKey, artSize, classify, defaultDisplay, logoVars, maxSizeFor, parseLogoDisplay, pickVariant, resolveLogo, type LogoDisplay } from "./client-logo";
+import { FILL, GEOMETRY, assetKey, artSize, classify, defaultDisplay, logoVars, maxSizeFor, parseLogoDisplay, pickVariant, reconcileBounds, resolveLogo, settingsFor, thinWarning, THIN_PX, type LogoDisplay } from "./client-logo";
 import { cleanData, typeDef } from "./cms/schema";
 
 const asset = { src: "https://x.test/storage/v1/object/public/media/images/aaa/img", width: 1000, height: 1000 };
@@ -140,4 +140,76 @@ test("the schema stores logo display settings with the client and refuses bad on
   assert.ok(bad.errors.logo_display);
   const none = cleanData(def, { relationship: "unconfirmed" });
   assert.ok(!("logo_display" in none.data)); assert.deepEqual(none.errors, {});
+});
+
+// ---------------------------------------------------------------------------------------------------- transparent-space lifecycle (editor form)
+const M = (over: Partial<{ bounds: ReturnType<typeof bounds> | null; margin: number; reason: string }> = {}) => ({ bounds: bounds(), margin: 0.5, reason: "", ...over });
+const slots = (logo: object, dark: object = {}) => ({ logo: { id: "std", ...logo }, dark: { ...dark } }) as Parameters<typeof reconcileBounds>[1];
+const off = (extra: Partial<LogoDisplay> = {}) => disp({ main: { ...defaultDisplay().main, trim: "off" }, ...extra });
+
+test("lifecycle: a logo with a large empty border and nothing saved yet gets its measurement put into the form once", () => {
+  const r = reconcileBounds(undefined, slots({ measured: M() }));
+  assert.equal(r.changed, true); assert.deepEqual(r.added, ["logo"]); assert.equal(r.bounds?.logo?.key, "images/aaa/img");
+  const again = reconcileBounds(disp({ bounds: r.bounds }), slots({ measured: M() }));
+  assert.equal(again.changed, false, "once held, an unchanged record is never marked as modified again");
+});
+test("lifecycle: Off never attaches, and reopening a record saved with Off (server omitted the measurement) is not modified", () => {
+  assert.equal(reconcileBounds(off(), slots({ measured: M() })).changed, false);
+  assert.equal(reconcileBounds(off(), slots({ measured: M() })).bounds, undefined);
+});
+test("lifecycle: switching to Off drops a held measurement; switching back to Automatic or On restores it", () => {
+  const held = disp({ bounds: { logo: bounds() } });
+  const toOff = reconcileBounds(off({ bounds: { logo: bounds() } }), slots({ measured: M() }));
+  assert.equal(toOff.changed, true); assert.equal(toOff.bounds, undefined);
+  for (const trim of ["auto", "on"] as const) {
+    const back = reconcileBounds(disp({ main: { ...held.main, trim } }), slots({ measured: M() }));
+    assert.equal(back.changed, true, trim); assert.deepEqual(back.added, ["logo"]);
+  }
+});
+test("lifecycle: Automatic keeps a small margin's saved measurement but does not newly attach one; On does", () => {
+  const small = M({ margin: 0.05 });
+  assert.equal(reconcileBounds(undefined, slots({ measured: small })).changed, false);
+  assert.equal(reconcileBounds(disp({ bounds: { logo: bounds() } }), slots({ measured: small })).changed, false);
+  assert.equal(reconcileBounds(disp({ main: { ...defaultDisplay().main, trim: "on" } }), slots({ measured: small })).changed, true);
+});
+test("lifecycle: standard and dark-background logos are handled independently", () => {
+  const d = disp({ separate: true, dark: { ...defaultDisplay().main, trim: "off" } });
+  const r = reconcileBounds(d, { logo: { id: "std", measured: M() }, dark: { id: "drk", measured: M({ bounds: bounds({ key: "images/bbb/img" }) }) } });
+  assert.deepEqual(r.added, ["logo"], "dark is Off: only the standard one is measured");
+  assert.equal(r.bounds?.dark, undefined); assert.equal(r.bounds?.logo?.key, "images/aaa/img");
+  const d2 = disp({ separate: true, main: { ...defaultDisplay().main, trim: "off" }, dark: { ...defaultDisplay().main } });
+  const r2 = reconcileBounds(d2, { logo: { id: "std", measured: M() }, dark: { id: "drk", measured: M({ bounds: bounds({ key: "images/bbb/img" }) }) } });
+  assert.deepEqual(r2.added, ["dark"]);
+  assert.equal(settingsFor(d2, "logo").trim, "off"); assert.equal(settingsFor(d2, "dark").trim, "auto");
+  // separate switched off: the shared settings decide for both
+  assert.equal(settingsFor({ ...d2, separate: false }, "dark").trim, "off");
+});
+test("lifecycle: a removed or replaced logo drops its old measurement; a late answer for another file cannot reach a slot", () => {
+  const held = disp({ bounds: { logo: bounds() } });
+  assert.equal(reconcileBounds(held, { logo: { id: undefined }, dark: {} }).bounds, undefined, "removed");
+  const replaced = reconcileBounds(held, slots({ id: "other", measured: M({ bounds: bounds({ key: "images/zzz/img" }), margin: 0.01 }) }));
+  assert.equal(replaced.bounds, undefined, "the old file's measurement is not kept for the new file");
+  // the new logo's answer has not arrived yet (and a late answer for the previous id is ignored because answers are looked up by the CURRENT id)
+  const waiting = reconcileBounds(held, slots({ id: "other", measured: undefined }));
+  assert.equal(waiting.changed, false);
+});
+test("lifecycle: an animated picture is never measured; a stale measurement of it is dropped", () => {
+  const anim = M({ bounds: null, reason: "animated" });
+  assert.equal(reconcileBounds(undefined, slots({ measured: anim })).changed, false);
+  assert.equal(reconcileBounds(disp({ bounds: { logo: bounds() } }), slots({ measured: anim })).bounds, undefined);
+  // and without a measurement the picture is shown whole, so a later frame can never be cropped
+  const whole = resolveLogo(disp({ main: { ...defaultDisplay().main, trim: "on" } }), "logo", asset);
+  assert.equal(whole.trimmed, false); assert.deepEqual(whole.crop, { x0: 0, y0: 0, x1: 1, y1: 1 });
+});
+
+// ---------------------------------------------------------------------------------------------------- very narrow or short artwork
+test("warning: based on the fitted artwork, not on the file's size", () => {
+  const r = (w: number, h: number, d?: LogoDisplay) => { const x = resolveLogo(d, "logo", { src: asset.src, width: w, height: h }); return thinWarning(x.shape, x.aspect, x.size, x.settings.pad); };
+  const tall = r(150, 1000); assert.ok(tall && Math.min(tall.w, tall.h) < THIN_PX, "150 x 1000 is warned about");
+  assert.equal(r(500, 500), null); assert.equal(r(800, 300), null); assert.equal(r(1200, 150), null, "extra-wide but readable");
+  assert.ok(r(2400, 120), "20:1 is too thin");
+  // a 1000 x 1000 canvas with a wide small artwork: the FILE is square, the fitted artwork is what counts
+  const canvas = disp({ bounds: { logo: bounds({ x0: 0.1, x1: 0.9, y0: 0.495, y1: 0.505 }) } });
+  assert.ok(r(1000, 1000, canvas), "a very thin visible strip inside a big canvas is warned about");
+  assert.equal(r(1000, 1000, disp({ bounds: { logo: bounds() } })), null, "a normal 700 x 200 artwork is not");
 });

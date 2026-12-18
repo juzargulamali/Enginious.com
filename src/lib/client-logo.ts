@@ -70,6 +70,54 @@ export function artSize(mode: Mode, shape: ShapeClass, aspect: number, size: num
   return { w, h: aspect > 0 ? w / aspect : 0, capped: want > cap + 0.01 };
 }
 
+/** Below this thickness (px, the shorter side of the fitted artwork) a logo is hard to recognise. Used for a non-blocking editor warning only. */
+export const THIN_PX = 14;
+/**
+ * The fitted artwork's real size at each website size, and whether it is exceptionally narrow or short. Based on the artwork that is
+ * actually drawn (after a transparent-margin adjustment, format and size), not on the uploaded file. Never blocks anything.
+ */
+export function thinWarning(shape: ShapeClass, aspect: number, size: number, pad: number | undefined): { w: number; h: number; mode: Mode } | null {
+  if (!(aspect > 0)) return null;
+  let worst: { w: number; h: number; mode: Mode } | null = null;
+  for (const mode of ["desktop", "tablet", "mobile"] as const) {
+    const a = artSize(mode, shape, aspect, size, pad);
+    if (Math.min(a.w, a.h) < THIN_PX && (!worst || Math.min(a.w, a.h) < Math.min(worst.w, worst.h))) worst = { w: a.w, h: a.h, mode };
+  }
+  return worst;
+}
+
+/** Which settings apply to one uploaded logo: the dark-background logo has its own only when "separate" is on and they exist. */
+export const settingsFor = (d: LogoDisplay, slot: "logo" | "dark"): LogoSettings => (slot === "dark" && d.separate && d.dark ? d.dark : d.main);
+
+/** What the editor learned about one chosen file (`measureLogo`), or nothing yet. */
+export interface Measured { bounds: LogoBounds | null; margin: number; reason: string }
+const sameBounds = (x?: LogoBounds | null, y?: LogoBounds | null) => !!x && !!y && x.key === y.key && x.w === y.w && x.h === y.h && x.x0 === y.x0 && x.y0 === y.y0 && x.x1 === y.x1 && x.y1 === y.y1;
+/**
+ * The measurements the editor form should hold for the CURRENT files and settings (pure, so every case can be tested):
+ * a measurement is wanted only while that logo's transparent-space setting is not Off, the file is not animated, and a usable
+ * measurement of that very file exists (a large empty border under Automatic; any under On). One that belongs to another file, to a
+ * removed logo or to a switched-off setting is dropped. A measurement already held for the right file is kept as it is, so an
+ * unchanged record is never marked as modified. Answers are looked up by file id, so a late answer for a logo that is no longer chosen
+ * cannot reach any slot.
+ */
+export function reconcileBounds(display: LogoDisplay | undefined, slots: Record<Variant, { id?: string; measured?: Measured }>): { bounds: LogoDisplay["bounds"]; changed: boolean; added: Variant[] } {
+  const base = display ?? defaultDisplay();
+  const next: NonNullable<LogoDisplay["bounds"]> = {};
+  const added: Variant[] = []; let changed = false;
+  for (const slot of ["logo", "dark"] as const) {
+    const { id, measured: m } = slots[slot]; const have = base.bounds?.[slot]; const trim = settingsFor(base, slot).trim;
+    let want: LogoBounds | undefined;
+    if (!id || trim === "off") want = undefined;
+    else if (m === undefined) want = have; // not measured yet: leave it alone
+    else if (m.reason === "animated" || !m.bounds) want = undefined;
+    else if (trim === "on" || m.margin >= 0.12) want = m.bounds;
+    else want = have && have.key === m.bounds.key && have.w === m.bounds.w && have.h === m.bounds.h ? have : undefined;
+    if (want) next[slot] = want;
+    if (have || want) if (!sameBounds(have, want)) { changed = true; if (want) added.push(slot); }
+  }
+  return { bounds: next.logo || next.dark ? next : undefined, changed, added };
+}
+
 // ---------------------------------------------------------------------------------------------------- validation
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const oneOf = <T extends string>(list: readonly T[], v: unknown): T | undefined => (typeof v === "string" && (list as readonly string[]).includes(v) ? (v as T) : undefined);

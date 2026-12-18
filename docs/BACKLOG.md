@@ -21,8 +21,9 @@
 - [x] CMS "Logo display" panel inside the client's Logo group: live preview (3 sizes x 3 states, optional neighbours), size, background, format, alignment, padding, transparent space, separate dark-logo settings, resets. No migration (`data.logo_display`).
 - [x] Server-side validation and re-measurement; draft, publish, history and restore use the existing client record.
 - [x] Unit tests `src/lib/client-logo.test.ts`; browser suite `scripts/test/logo-display-e2e.cjs` (fixtures `logo-fixtures.cjs`, `logo-setup.cjs`; measurements `logo-measure.cjs`; evidence `logo-evidence.cjs`).
+- [x] Final correction pass (18 December 2026): transparent-space lifecycle (Off kept and never announced as ignored, reopening unmodified, independent standard/dark settings, stale answers cannot cross logos), file-format guidance corrected (no SVG), non-blocking warning for exceptionally narrow artwork, animated WebP always shown whole.
 - [ ] **Team (CON-15):** open each client with a logo, check the preview, press Save if the panel asks for it, publish, check the showcase. **QA (QA-08):** hosted preview and real devices.
-- [ ] Later, only if wanted: use the same component for testimonial and project-quote organisation logos (audited, not changed); a way to re-measure all clients in one go; SVG logos are rasterised by the media pipeline, so very large display sizes depend on the 1600 px derivative.
+- [ ] Later, only if wanted: use the same component for testimonial and project-quote organisation logos (audited, not changed); a way to re-measure all clients in one go; SVG is rejected by the media pipeline and stays rejected (export logos as transparent PNG); display sizes depend on the 1600 px derivative.
 
 ## Targeted visual and interaction corrections (complete: PR #19 merged as `5654c13`, 17 December 2026; not a phase)
 - [x] Map panel: technology chips keep their padding; project links and chips styled independently.

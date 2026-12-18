@@ -11,7 +11,7 @@ const ALPHA_VISIBLE = 2;
 /** Every side of the measured box is widened by this much (fraction of the picture, at least one pixel), so the edge is never touched. */
 const SAFETY = 0.004;
 
-export type Measure = { ok: true; bounds: LogoBounds; margin: number } | { ok: false; reason: "missing" | "builtin" | "unreadable" | "no-alpha" | "empty" };
+export type Measure = { ok: true; bounds: LogoBounds; margin: number } | { ok: false; reason: "missing" | "builtin" | "unreadable" | "no-alpha" | "empty" | "animated" };
 
 /**
  * Where the visible artwork of a logo is, measured ONCE from a stored derivative (never from the private original) and saved with the
@@ -30,7 +30,10 @@ export async function measureMedia(sb: Sb, id: string): Promise<Measure> {
     const dl = await sb.storage.from(m.visibility === "private" ? "private" : "media").download(`${m.storage_path}-${w}.webp`);
     if (dl.error || !dl.data) return { ok: false, reason: "unreadable" };
     const buf = Buffer.from(await dl.data.arrayBuffer());
-    const meta = await sharp(buf, { limitInputPixels: 40_000_000 }).metadata();
+    // An animated picture is never measured: only its first frame could be looked at, and the artwork may move in later frames,
+    // so a first-frame box could crop them. It is always shown whole (see resolveLogo: no measurement, no adjustment).
+    const meta = await sharp(buf, { limitInputPixels: 40_000_000, animated: true }).metadata();
+    if ((meta.pages ?? 1) > 1) return { ok: false, reason: "animated" };
     if (!meta.hasAlpha) return { ok: false, reason: "no-alpha" };
     const { data, info } = await sharp(buf, { limitInputPixels: 40_000_000 }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     let x0 = info.width, y0 = info.height, x1 = -1, y1 = -1;
