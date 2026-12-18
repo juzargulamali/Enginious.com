@@ -158,3 +158,7 @@ Branch `claude/final-prelaunch-179752137121473` (PR #22, squash-merged as `320b7
 **Test corrections made in this pass (not weakened):** `media-e2e` now asserts the footer link is the stable address `/company-profile.pdf` AND that the delivered bytes equal the uploaded file (it used to expect the storage address); `pdf-e2e` uses the CMS's own Make private and save actions so cached pages are refreshed as in real life, and follows the one-step slash rule for a folder-style address; the outage matrix now restarts the app while the database stand-in is stopped; the rehearsal script creates its own result folder.
 
 New scripts: `redirect-matrix.cjs`, `pdf-e2e.cjs`, `responsive-audit.cjs`, `responsive-geometry.cjs`, `responsive-shots.cjs`, `responsive-setup.cjs`, `normal-size-compare.cjs`, `perf-compare.cjs`, `final-regression.sh`.
+
+
+## Post-freeze Enhancement 01: Client Logo Display Manager (18 December 2026, LOCAL stand-ins and generic labelled fixtures only)
+`npm test` 267 pass (14 new in `src/lib/client-logo.test.ts`); `logo-display-e2e` 144 pass, 0 fail; `media-e2e` 82, `admin-e2e` 27, `admin-visual` 29, `public-e2e` 49, `site-fixes-e2e` 131, `cms-fixes-e2e` 26, `visual-fixes-e2e` 466 (+61 with published clients). Nothing hosted was run. Home page JavaScript +5.7 KB raw / +2.6 KB gzip against unchanged `main`. Run: `REUSE_BUILD=1 bash scripts/test/e2e.sh logo-display-e2e`.

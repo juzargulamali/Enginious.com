@@ -16,7 +16,7 @@ export function toClientContent(c: SiteContent): ClientContent {
     mapPlaces: c.mapPlaces,
     people: c.people,
     leaders: Object.fromEntries(Object.entries(c.leaders).map(([k, l]) => [k, { photo: l.photo, responsibilities: l.responsibilities, message: l.message, approved: l.approved }])),
-    clients: c.clients.map((x) => ({ id: x.id, name: x.name, relationship: x.relationship, logo: x.logo, logoDark: x.logoDark, featured: x.featured, projects: x.projects, attribution: x.attribution })),
+    clients: c.clients.map((x) => ({ id: x.id, name: x.name, relationship: x.relationship, logo: x.logo, logoDark: x.logoDark, logoDisplay: x.logoDisplay, featured: x.featured, projects: x.projects, attribution: x.attribution })),
     regions,
     general: { email: c.settings.contactEmail, phone: c.settings.contactPhone },
     images: c.images,

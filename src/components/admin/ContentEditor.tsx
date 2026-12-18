@@ -338,7 +338,7 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
               <legend><button type="button" className="ed-fold" aria-expanded={open} onClick={() => setFolded({ ...closed, [g.name]: open })}>{g.name} <span className="adm-muted">{g.fields.every((f) => f.internal) ? "internal, never public · " : ""}{g.fields.filter(filled).length} of {g.fields.length} filled</span></button></legend>
               {open && g.fields.map((f) => (
                 <div key={f.key} style={{ display: "grid", gap: 6 }}>
-                  <FieldInput field={f} value={state.data[f.key]} onChange={(v) => setData(f.key, v)} error={errors[f.key]} errors={errors} path={f.key} media={media} refs={refs} />
+                  <FieldInput field={f} value={state.data[f.key]} onChange={(v) => setData(f.key, v)} error={errors[f.key]} errors={errors} path={f.key} media={media} refs={refs} siblings={state.data} itemTitle={state.title} relationship={typeof state.data.relationship === "string" ? state.data.relationship : undefined} />
                   {f.video && f.type === "url" && <VideoCheck url={str(f.key)} />}
                   {notes.filter((n) => n.field === f.key).map((n) => <p key={n.text} className={`adm-alert adm-alert-${n.level === "info" ? "info" : "warn"}`} role="status" data-review={n.level} data-review-field={f.key} style={{ fontSize: "0.84rem" }}>{n.level === "block" && <b>Required to publish. </b>}{n.text}</p>)}
                 </div>

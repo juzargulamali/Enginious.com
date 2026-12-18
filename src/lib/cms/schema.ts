@@ -1,4 +1,5 @@
 // The content model. Pure data + small helpers (no server-only imports) so the admin editor and the server share it.
+import { parseLogoDisplay } from "@/lib/client-logo";
 import { parseVideoUrl } from "../video.ts";
 import { DEMOS } from "../demos.ts";
 import { cleanRefIds, REF_IDS_KEY } from "./refs.ts";
@@ -13,7 +14,7 @@ export type ContentType = (typeof CONTENT_TYPES)[number];
 
 export type FieldType =
   | "text" | "textarea" | "markdown" | "number" | "boolean" | "select" | "multiselect" | "date" | "url" | "email"
-  | "media" | "mediaList" | "ref" | "refs" | "strings" | "records";
+  | "media" | "mediaList" | "ref" | "refs" | "strings" | "records" | "logo_display";
 
 export interface Option { value: string; label: string }
 
@@ -325,6 +326,7 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "website", label: "Website", type: "url", group: "Public wording" },
       { key: "logo", label: "Logo", type: "media", mediaKind: "logo", group: "Logo", help: "Only a logo the client has approved. Never recreated or approximated. Prefer an SVG-like transparent PNG or WebP; all logos are shown at the same visual height." },
       { key: "logo_dark", label: "Logo for dark backgrounds (optional)", type: "media", mediaKind: "logo", group: "Logo", help: "Optional. A light or white version supplied by the client. The site is dark, so this version is used when present." },
+      { key: "logo_display", label: "Logo display", type: "logo_display", group: "Logo", help: "How the logo is fitted in the client showcase. Automatic is right for most logos. Presentation only: it never gives permission to show a client or a logo, and it never changes the uploaded file." },
       { key: "projects", label: "Related projects", type: "refs", refType: "project", group: "Links", help: "The one place to connect a client to its projects. An approved client's name then leads to these projects." },
       { key: "_relationship_approved", label: "Relationship approved", type: "boolean", internal: true, group: "Approvals (internal)", help: "Internal. Required to publish any relationship other than Not confirmed." },
       { key: "_display_approved", label: "Permission to show the name publicly", type: "boolean", internal: true, group: "Approvals (internal)", help: "Required to publish the client. Internal record that the client agreed to be named publicly. Clients published before this rule are listed in Content health until it is ticked; nothing is unpublished automatically." },
@@ -540,7 +542,7 @@ export const slugify = (s: string) =>
 export const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]{2,}$/;
-const MEDIA_ID = /^[a-z0-9-]{1,80}$/;
+export const MEDIA_ID = /^[a-z0-9-]{1,80}$/;
 
 export type Data = Record<string, unknown>;
 /** The key made from a category or tag name (same rule as content/technologies.ts and the database). */
@@ -620,6 +622,12 @@ function cleanField(f: Field, v: unknown, errors: FieldErrors, path: string): un
       if (f.key === "redirect_hosts") for (const h of out) if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(h)) errors[path] = `${f.label}: "${h}" is not a valid host name.`;
       if (f.key === "_notify_to") for (const e of out) if (!EMAIL.test(e)) errors[path] = `${f.label}: "${e}" is not a valid email address.`;
       return out.length ? out : undefined;
+    }
+    case "logo_display": {
+      // Presentation settings only: whitelisted choices and bounded numbers. The measured visible areas are re-measured on the server before saving.
+      const { value, errors: e } = parseLogoDisplay(v, true);
+      if (e.length) errors[path] = e[0];
+      return value;
     }
     case "records": {
       const rows = Array.isArray(v) ? v.slice(0, 40) : [];

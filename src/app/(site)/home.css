@@ -333,15 +333,7 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 .cl-field { position: relative; margin-top: 34px; padding: clamp(18px, 3vw, 36px); border-radius: 26px; border: 1px solid var(--line); background: radial-gradient(90% 120% at 50% 0%, rgba(39, 205, 216, 0.1), transparent 70%), rgba(2, 10, 16, 0.7); overflow: hidden; }
 .cl-paths { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cl-paths path { fill: none; stroke: var(--neon-dim); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
-.cl-nodes { position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 12px; justify-content: center; }
-.cl-node { min-height: 46px; padding: 0 1.05rem; border-radius: 999px; border: 1px solid rgba(70, 233, 243, 0.2); background: rgba(3, 14, 22, 0.88); color: #cfe6ea; cursor: pointer; font: inherit; font-size: 0.9rem; transition: border-color 0.25s, color 0.25s, transform 0.25s, background 0.25s; }
-.cl-node:hover { border-color: rgba(70, 233, 243, 0.6); color: #fff; }
-/* a client with no published linked work: a plain name, not a control */
-.cl-node:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.cl-node[data-on] { border-color: var(--neon); background: rgba(70, 233, 243, 0.16); color: #fff; transform: scale(1.12); box-shadow: 0 0 28px rgba(70, 233, 243, 0.35); position: relative; z-index: 2; }
-.cl-node .logo { display: block; width: 110px; height: 30px; }
-.cl-node[data-rel="agency"], .cl-node[data-rel="partner"] { border-style: dashed; }
-.cl-node .logo img { width: 100%; height: 100%; object-fit: contain; }
+.cl-nodes { position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; justify-content: center; }
 .cl-legend { margin-top: 18px; color: var(--muted); font-size: 0.82rem; display: flex; align-items: center; gap: 8px; }
 .cl-legend i { width: 14px; height: 14px; border-radius: 999px; border: 1px solid var(--neon); display: inline-block; } .cl-legend i.a { border-style: dashed; } .cl-legend i + i, .cl-legend i.a:not(:first-child) { margin-left: 12px; }
 .cl-story { margin-top: 22px; padding: clamp(18px, 3vw, 30px); border-radius: 22px; background: linear-gradient(160deg, rgba(39, 205, 216, 0.1), rgba(5, 16, 26, 0.85)); border: 1px solid rgba(70, 233, 243, 0.3); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 12px 40px; align-items: start; animation: pmIn 0.35s ease-out; }
@@ -355,7 +347,8 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 .cl-story li a { display: flex; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .cl-story li a:hover b { color: var(--neon); } .cl-story li span { color: var(--muted); font-size: 0.88rem; }
 @media (max-width: 760px) {
-  .cl-nodes { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scroll-snap-type: x proximity; padding: 8px 4px 12px; scrollbar-width: none; }
+  .cl-nodes { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scroll-snap-type: x proximity; padding: 14px 16px 16px; scroll-padding-inline: 16px; gap: 12px 16px; scrollbar-width: none; }
+  .cl-nodes .cl-node[data-on] { box-shadow: 0 0 10px rgba(70, 233, 243, 0.35); } /* the strip scrolls, so a wide glow would be cut by a hard edge */
   .cl-nodes li { flex: none; scroll-snap-align: center; }
   .cl-story, .cl-story[data-plain] { grid-template-columns: minmax(0, 1fr); } .cl-none { justify-content: flex-start; margin-top: 8px; }
   .cl-story li a { flex-direction: column; gap: 2px; } .cl-story li a span { max-width: none; text-align: left; }

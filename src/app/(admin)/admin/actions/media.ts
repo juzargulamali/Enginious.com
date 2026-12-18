@@ -6,6 +6,7 @@ import { AuthError, assertStaff } from "@/lib/cms/auth";
 import { fail, friendlyDbError, type ActionResult } from "@/lib/cms/result";
 import { lookup } from "node:dns/promises";
 import { typeDef } from "@/lib/cms/schema";
+import { measureMedia } from "@/lib/cms/logo-bounds";
 import { checkVideoSource, type VideoCheckResult } from "@/lib/cms/video-check";
 
 const authFail = (e: unknown) => {
@@ -126,4 +127,17 @@ export async function verifyVideoSource(url: string): Promise<VideoCheckResult> 
     lookup: async (host) => (await lookup(host, { all: true })).map((a) => a.address),
     timeoutMs: 6000,
   });
+}
+
+/**
+ * Client Logo Display Manager: where the visible artwork of a logo is (see lib/cms/logo-bounds.ts). Read only; changes nothing.
+ * The editor calls it when a logo is chosen so the preview can show the transparent-margin adjustment before anything is saved.
+ */
+export async function measureLogo(id: string): Promise<ActionResult<{ bounds: import("@/lib/client-logo").LogoBounds | null; margin: number; reason: string }>> {
+  try { await assertStaff(); } catch (e) { return authFail(e); }
+  if (!/^[a-z0-9-]{1,80}$/.test(id)) return fail("Invalid request.", "validation");
+  const sb = await supabaseUser();
+  if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
+  const m = await measureMedia(sb, id);
+  return { ok: true, data: m.ok ? { bounds: m.bounds, margin: m.margin, reason: "" } : { bounds: null, margin: 0, reason: m.reason } };
 }

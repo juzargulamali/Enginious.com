@@ -57,6 +57,24 @@ A testimonial appears on a case study when the **Testimonial** record names that
 
 Existing draft clients stay drafts until someone publishes them one by one.
 
+### Client logos: how they are fitted (added 18 December 2026)
+
+**Short version:** upload the logo, look at the **Logo display** preview under the logo fields, leave it on Automatic if it looks right, press **Save draft** if the panel says a measurement is waiting (and anyway after any change), then publish and look at the homepage.
+
+| Topic | What to do |
+|---|---|
+| **Files** | SVG exports saved as PNG, or PNG/WebP with a transparent background, are best. At least 600 px on the longer side (a very small file is accepted down to 32 px but looks soft: the editor says "low resolution"). Landscape, square, round, tall and very wide logos all work. Do not add extra empty space to the picture yourself and do not put the logo on a coloured square. |
+| **Dark-background version** | If the logo is dark (black or navy on transparent), also upload a light or white version in **Logo for dark backgrounds**. The website uses it on the dark showcase. Never recolour a client's logo yourself; use only files the client supplied. |
+| **Automatic fitting** | Every client already starts on Automatic. The website gives each logo a container of the same height and picks the width from the logo's proportions. It never crops, stretches or recolours. |
+| **Preview** | Choose Desktop, Tablet or Mobile and Normal, Hover or Selected. It is the same code as the website. Tick "With neighbouring logos" to compare against sample shapes (drawn for comparison; they are not clients). Open **Details** to see the original size, proportion and what was measured. **Check the preview before publishing.** |
+| **Size** | Move Logo size (50 to 150 %). 100 % is the automatic size. A logo that already fills its space stops growing and a note says the maximum has been reached. |
+| **Transparent space** | If the file has a large empty (transparent) border, the logo looks small. Automatic ignores that border for you; the original file is never changed. White areas, soft shadows and fine details are never treated as empty. Leave it on Automatic unless a logo looks wrong; **Off** shows the whole picture, **On** forces it. |
+| **Background** | Automatic suits most logos. If a dark logo is hard to see, choose White or Light grey (then the standard logo is shown, inside the rounded container). Transparent removes the backing. The cyan selected outline is always shown. |
+| **Advanced** | Format (only if the automatic choice is wrong), alignment (3 x 3), padding (0 to 24 px, scales down on phones), and **separate settings for the dark-background logo** when the two files have different proportions. Reset buttons put each back to Automatic; **Reset to automatic** clears all display settings and never deletes a logo or changes any approval. |
+| **Save so the measurement is stored** | If a logo has a large empty border, the panel says so and **Save draft** (or **Save and update live page**) becomes available even though you changed nothing: press it, then publish. Saving is when the server measures the empty border and stores it; a logo without such a border needs nothing. Replacing a file in Media is safe: the old measurement is discarded and measured again on the next save. |
+| **Permissions** | Display settings never give permission to show a name or a logo. Name permission and Logo use approved (internal) work exactly as before, and a logo without approval cannot be published. |
+| **After publishing** | Open the homepage client strip on a phone and a computer: the selected client must be fully visible, not cut off at the ends of the strip, and look similar in size to its neighbours. |
+
 ### Industries (CMS > Industries)
 One list of industry names. The page shows how many projects use each and which texts on projects are in no industry. For each such text choose **Add as an industry** or **Record as another spelling** of an existing one; a suggestion is only a suggestion. Projects are never edited from this page. Rename, reorder or remove in Site settings, group Industries; an industry in use cannot be removed. Publish Site settings to make the list public.
 
