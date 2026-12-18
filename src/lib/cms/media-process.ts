@@ -25,7 +25,9 @@ export class UploadError extends Error {}
 export const contentHash = (buf: Buffer): string => createHash("sha256").update(buf).digest("hex");
 
 /** Decode, auto-rotate, strip metadata and re-encode as WebP at several widths. Never upscales. Throws UploadError with a user-safe message. */
-export async function processImage(buf: Buffer): Promise<ProcessedImage> {
+/** A logo may be a long, thin wordmark or a small mark, so its shortest side may be smaller than a photograph's (still never upscaled). */
+export const MIN_EDGE_PHOTO = 200, MIN_EDGE_LOGO = 32;
+export async function processImage(buf: Buffer, limits: { minEdge?: number } = {}): Promise<ProcessedImage> {
   const type = sniffType(buf);
   if (!type || type === "application/pdf") throw new UploadError("Only JPEG, PNG and WebP images are accepted. SVG and other formats are not allowed.");
   let meta;
@@ -35,7 +37,8 @@ export async function processImage(buf: Buffer): Promise<ProcessedImage> {
   const rotated = (meta.orientation ?? 1) >= 5; // EXIF orientation swaps width and height
   const width = rotated ? meta.height : meta.width;
   const height = animated ? (meta.pageHeight ?? Math.round(meta.height / (meta.pages ?? 1))) : rotated ? meta.width : meta.height;
-  if (width < 200 || height < 200) throw new UploadError("The image is too small (minimum 200 x 200 pixels).");
+  const minEdge = limits.minEdge ?? MIN_EDGE_PHOTO;
+  if (width < minEdge || height < minEdge) throw new UploadError(`The image is too small (minimum ${minEdge} x ${minEdge} pixels${minEdge < MIN_EDGE_PHOTO ? " for a logo" : ""}).`);
   const variants: ProcessedImage["variants"] = [];
   if (animated) {
     // An animated WebP must stay animated: decode every frame (animated: true), never flatten, keep the alpha channel.

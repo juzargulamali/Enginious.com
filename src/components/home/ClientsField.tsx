@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { Photo } from "@/components/Photo";
+import { ClientNode, type LogoAsset } from "@/components/ClientLogo";
+import { pickVariant } from "@/lib/client-logo";
 import { useContent } from "@/components/ContentProvider";
 import type { Client } from "@/content/clients";
 
@@ -42,7 +43,14 @@ export function ClientsField() {
     else if (e.key === "Home") { e.preventDefault(); step(-stop); }
     else if (e.key === "End") { e.preventDefault(); step(CLIENTS.length - 1 - stop); }
   };
-  const node = (x: Client) => { const logo = (x.logoDark ? imageById(x.logoDark) : undefined) ?? (x.logo ? imageById(x.logo) : undefined); return logo ? <span className="logo"><Photo id={logo.id} sizes="140px" label={false} style={{ objectFit: "contain" }} /><span className="sr-only">{x.name}</span></span> : <span className="nm">{x.name}</span>; };
+  // Which file is shown (the dark-background one unless a light backing is chosen) and how it is fitted come from lib/client-logo.ts, the
+  // same code the CMS preview runs. Only a logo that is registered as public media can be shown; otherwise the name is.
+  const logoOf = (x: Client): { asset?: LogoAsset; variant: "logo" | "dark" } => {
+    const std = x.logo ? imageById(x.logo) : undefined, dark = x.logoDark ? imageById(x.logoDark) : undefined;
+    const v = pickVariant(x.logoDisplay, !!std, !!dark);
+    const a = v === "dark" ? dark : std;
+    return { asset: a ? { src: a.src, widths: a.widths, width: a.width, height: a.height, alt: a.alt } : undefined, variant: v ?? "logo" };
+  };
 
   return (
     <div className="cl">
@@ -58,9 +66,7 @@ export function ClientsField() {
         <ul ref={strip} className="cl-nodes" aria-label="Clients" onKeyDown={onKey}>
           {CLIENTS.map((x, i) => (
             <li key={x.id}>
-              <button type="button" aria-pressed={i === sel} tabIndex={i === stop ? 0 : -1} data-i={i} className="cl-node" data-on={i === sel || undefined} data-rel={x.relationship} data-linked={related[i].length > 0 || undefined} onClick={() => pick(i)} onFocus={() => pick(i)}>
-                {node(x)}
-              </button>
+              <ClientNode name={x.name} {...logoOf(x)} display={x.logoDisplay} relationship={x.relationship} aria-pressed={i === sel} tabIndex={i === stop ? 0 : -1} data-i={i} data-on={i === sel || undefined} data-linked={related[i].length > 0 || undefined} onClick={() => pick(i)} onFocus={() => pick(i)} />
             </li>
           ))}
         </ul>

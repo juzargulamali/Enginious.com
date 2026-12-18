@@ -15,6 +15,7 @@ import type { Technology } from "@/content/technologies";
 import type { Person } from "@/content/team";
 import type { LeaderInfo } from "@/content/leaders";
 import type { Client } from "@/content/clients";
+import { parseLogoDisplay } from "@/lib/client-logo";
 import type { Testimonial } from "@/content/testimonials";
 import type { ImageAsset } from "@/content/images";
 import { resolveFinder, techFit } from "@/lib/finder";
@@ -151,7 +152,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   // A client's links are kept only when they reach a published project (directly, or through the redirect a renamed slug leaves behind).
   const clients: Client[] = byType.client.map((r) => ({
     id: r.slug, name: r.title, relationship: (str(r.data.relationship) as Client["relationship"]) ?? "unconfirmed", logo: str(r.data.logo), projects: rel.list(r.data, "projects", "project"),
-    attribution: str(r.data.attribution), website: httpsUrl(r.data.website), logoDark: str(r.data.logo_dark), industry: str(r.data.industry), country: str(r.data.country), featured: r.featured,
+    attribution: str(r.data.attribution), website: httpsUrl(r.data.website), logoDark: str(r.data.logo_dark), logoDisplay: parseLogoDisplay(r.data.logo_display).value, industry: str(r.data.industry), country: str(r.data.country), featured: r.featured,
   }));
 
   const testimonials: Testimonial[] = byType.testimonial.map((r, i) => ({

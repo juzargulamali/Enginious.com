@@ -9,6 +9,7 @@ import { AuthError, assertAdministrator, assertStaff } from "@/lib/cms/auth";
 import { cleanData, SLUG_RE, slugify, typeDef, type Data } from "@/lib/cms/schema";
 import { fail, friendlyDbError, type ActionResult } from "@/lib/cms/result";
 import { getItem } from "@/lib/cms/items";
+import { remeasureDisplay } from "@/lib/cms/logo-bounds";
 import { INDUSTRY_KIND, TAG_KIND, dictionaryProblems, industryOf, keepRenamedLabels, resolveIndustries } from "@/lib/cms/dictionary";
 import { liveTechCategories, publishErrors, type PublishCheckClient } from "@/lib/cms/publish-check";
 import { resolveTechCategories, resolveTechTags } from "@/content/technologies";
@@ -131,6 +132,12 @@ export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version:
     }
   }
   if (Object.keys(errors).length) return fail("Some fields need attention before this can be saved.", "validation", errors);
+
+  // A client's logo display settings: the measured visible areas are measured again here from the stored files, never taken from the browser.
+  if (def.type === "client" && data.logo_display) {
+    const again = await remeasureDisplay(sb, data.logo_display, typeof data.logo === "string" ? data.logo : undefined, typeof data.logo_dark === "string" ? data.logo_dark : undefined);
+    if (again) data.logo_display = again as unknown as Data[string]; else delete data.logo_display;
+  }
 
   // Tie each link to the stable identity of its record (two batched reads; a failed read keeps the links exactly as they were sent).
   const bound = await bindLinks(sb, def.type, data, item.draft);

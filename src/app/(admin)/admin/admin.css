@@ -238,3 +238,28 @@
   .enq-tech { grid-template-columns: 1fr 1fr; }
   a { text-decoration: none; color: #000 !important; }
 }
+
+/* Client Logo Display Manager (the Logo display field of a client). The preview itself uses the website's own stylesheet (components/client-logo.css). */
+.adm-logo { display: grid; gap: 16px; min-width: 0; padding: 14px; border: 1px solid var(--a-line); border-radius: 12px; background: var(--a-bg, transparent); }
+.adm-logo-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.adm-logo-head h3 { margin: 0; font-size: 1rem; }
+.adm-logo-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.adm-logo-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.adm-logo-seg button[aria-checked="true"] { background: var(--a-brand); color: #fff; border-color: var(--a-brand); }
+.adm-logo-preview { display: grid; gap: 10px; min-width: 0; }
+.adm-logo-preview .cl-stage { margin-inline: auto; width: 100%; box-sizing: border-box; overflow: hidden; }
+.adm-logo-step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.adm-logo-step input[type="range"] { flex: 1 1 140px; min-width: 120px; padding: 0; accent-color: var(--a-brand); }
+.adm-root .adm-field .adm-logo-step input.adm-logo-num[type="number"] { width: 76px; min-height: 34px; padding: 4px 8px; }
+.adm-root .adm-field .adm-logo-step input[type="range"] { width: auto; min-height: 0; padding: 0; background: transparent; border: 0; }
+.adm-logo-bgs { border: 0; padding: 0; margin: 0; min-width: 0; }
+.adm-logo-bgs legend { font-weight: 600; font-size: 0.88rem; padding: 0; margin-bottom: 6px; }
+.adm-logo-adv > summary, .adm-logo-info > summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+.adm-logo-advbody { display: grid; gap: 16px; margin-top: 12px; }
+.adm-logo-grid { display: inline-grid; grid-template-columns: repeat(3, 34px); gap: 4px; }
+.adm-logo-grid button { width: 34px; height: 34px; border: 1px solid var(--a-line); border-radius: 6px; background: transparent; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.adm-logo-grid button i { width: 8px; height: 8px; border-radius: 99px; background: var(--a-muted); }
+.adm-logo-grid button[aria-checked="true"] { border-color: var(--a-brand); background: var(--a-brand); }
+.adm-logo-grid button[aria-checked="true"] i { background: #fff; }
+.adm-logo-info dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0 0; font-size: 0.85rem; }
+.adm-logo-info dt { color: var(--a-muted); } .adm-logo-info dd { margin: 0; overflow-wrap: anywhere; }

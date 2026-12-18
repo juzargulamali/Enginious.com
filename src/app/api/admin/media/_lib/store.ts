@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import { assertStaff, AuthError } from "@/lib/cms/auth";
 import { supabaseUser } from "@/lib/supabase/server";
-import { checkPdf, contentHash, processImage, UploadError } from "@/lib/cms/media-process";
+import { checkPdf, contentHash, MIN_EDGE_LOGO, processImage, UploadError } from "@/lib/cms/media-process";
 import { safeDisplayName, sniffType } from "@/lib/upload";
 import { slugify } from "@/lib/cms/schema";
 
@@ -121,7 +121,7 @@ export async function storeUpload(sb: Sb, buf: Buffer, fileName: string, target:
       await put(bucketOf(kind, visibility), path, buf, "application/pdf");
       file = { storage_path: path, width: null, height: null, mime: "application/pdf", bytes: buf.length, original_name: name, variants: [] };
     } else {
-      const img = await processImage(buf);
+      const img = await processImage(buf, kind === "logo" ? { minEdge: MIN_EDGE_LOGO } : undefined);
       const base = `images/${img.uuid}/img`;
       for (const v of img.variants) await put(bucketOf(kind, visibility), `${base}-${v.width}.webp`, v.data, "image/webp");
       const originalPath = `originals/${img.uuid}.${img.original.ext}`;

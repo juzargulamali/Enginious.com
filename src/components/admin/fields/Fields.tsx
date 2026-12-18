@@ -5,6 +5,7 @@ import { useId, useMemo, useState } from "react";
 import { Markdown } from "@/components/Markdown";
 import type { Field } from "@/lib/cms/schema";
 import type { FieldProps, MediaOption } from "./types";
+import { LogoDisplayField } from "./LogoDisplay";
 
 const strVal = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -141,7 +142,7 @@ function AddSeveral({ media, taken, onAdd, label }: { media: MediaOption[]; take
 }
 
 export function FieldInput(props: FieldProps) {
-  const { field, value, onChange, error, errors, path, media, refs } = props;
+  const { field, value, onChange, error, errors, path, media, refs, siblings, itemTitle, relationship, savedVersion } = props;
   const rid = useId();
   const id = `f-${path.replace(/\./g, "-")}-${rid}`;
   const [draftText, setDraftText] = useState("");
@@ -189,6 +190,8 @@ export function FieldInput(props: FieldProps) {
       );
     case "multiselect":
       return <Shell field={field} id={id} error={error}><MultiPick field={field} id={id} value={Array.isArray(value) ? (value as string[]) : []} onChange={onChange} describedBy={describedBy} /></Shell>;
+    case "logo_display":
+      return <LogoDisplayField value={value} onChange={onChange} media={media} logoId={strVal(siblings?.logo) || undefined} darkId={strVal(siblings?.logo_dark) || undefined} name={itemTitle || "Client name"} relationship={relationship} savedVersion={savedVersion} error={error} />;
     case "media":
       return <MediaPicker field={field} value={strVal(value) || undefined} onChange={onChange} media={media} id={id} error={error} />;
     case "mediaList": {

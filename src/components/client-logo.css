@@ -1,0 +1,51 @@
+/* Client logo node: the rounded container, its states and the logo inside it. Shared by the public client showcase and the CMS live preview,
+   so the preview shows exactly what the website shows. Geometry numbers here are mirrored in lib/client-logo.ts (GEOMETRY) and a test
+   keeps the two in step. */
+.cl-node, .cl-stage .cl-node { --neon: var(--neon-c, #46e9f3); --cl-h: 72px; --cl-inset: 6px; --cl-scale: 1; --cl-w-portrait: 92px; --cl-w-square: 92px; --cl-w-landscape: 176px; --cl-w-wide: 232px; }
+@media (max-width: 1024px) { .cl-node { --cl-h: 68px; --cl-scale: 0.94; --cl-w-portrait: 86px; --cl-w-square: 86px; --cl-w-landscape: 164px; --cl-w-wide: 216px; } }
+@media (max-width: 760px) { .cl-node { --cl-h: 64px; --cl-inset: 5px; --cl-scale: 0.88; --cl-w-portrait: 80px; --cl-w-square: 80px; --cl-w-landscape: 148px; --cl-w-wide: 188px; } }
+/* The CMS preview picks the mode itself (a narrow editor column is not a narrow phone). Same numbers, chosen by attribute. */
+.cl-stage[data-mode="desktop"] .cl-node { --cl-h: 72px; --cl-inset: 6px; --cl-scale: 1; --cl-w-portrait: 92px; --cl-w-square: 92px; --cl-w-landscape: 176px; --cl-w-wide: 232px; }
+.cl-stage[data-mode="tablet"] .cl-node { --cl-h: 68px; --cl-inset: 6px; --cl-scale: 0.94; --cl-w-portrait: 86px; --cl-w-square: 86px; --cl-w-landscape: 164px; --cl-w-wide: 216px; }
+.cl-stage[data-mode="mobile"] .cl-node { --cl-h: 64px; --cl-inset: 5px; --cl-scale: 0.88; --cl-w-portrait: 80px; --cl-w-square: 80px; --cl-w-landscape: 148px; --cl-w-wide: 188px; }
+
+.cl-node { min-height: 46px; padding: 0 1.05rem; border-radius: 999px; border: 1px solid rgba(70, 233, 243, 0.2); background: rgba(3, 14, 22, 0.88); color: #cfe6ea; cursor: pointer; font: inherit; font-size: 0.9rem; transition: border-color 0.25s, color 0.25s, transform 0.25s, background 0.25s; }
+.cl-node:hover, .cl-node[data-state="hover"] { border-color: rgba(70, 233, 243, 0.6); color: #fff; }
+.cl-node:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.cl-node[data-on], .cl-node[data-state="selected"] { border-color: var(--neon); background: rgba(70, 233, 243, 0.16); color: #fff; transform: scale(1.12); box-shadow: 0 0 28px rgba(70, 233, 243, 0.35); position: relative; z-index: 2; }
+.cl-node[data-rel="agency"], .cl-node[data-rel="partner"] { border-style: dashed; }
+
+/* A node that shows a logo: every logo container has the same height; only the width follows the logo's shape (four standard widths). */
+.cl-node[data-logo] { position: relative; display: block; box-sizing: border-box; height: var(--cl-h); padding: 0; border-radius: 22px; width: var(--cl-w-landscape); overflow: visible; }
+.cl-node[data-fmt="portrait"] { width: var(--cl-w-portrait); }
+.cl-node[data-fmt="square"] { width: var(--cl-w-square); }
+.cl-node[data-fmt="landscape"] { width: var(--cl-w-landscape); }
+.cl-node[data-fmt="wide"] { width: var(--cl-w-wide); }
+.cl-node[data-fmt="portrait"] { --fill: 0.78; } .cl-node[data-fmt="square"] { --fill: 0.68; } .cl-node[data-fmt="landscape"] { --fill: 0.7; } .cl-node[data-fmt="wide"] { --fill: 0.72; }
+
+/* Optional backing, INSIDE the container so the cyan border and glow of the selected state always show. Colours are never changed. */
+.cl-back { position: absolute; inset: 4px; border-radius: 18px; pointer-events: none; }
+.cl-node[data-bg="white"] .cl-back { background: #fff; }
+.cl-node[data-bg="light"] .cl-back { background: #e3e8ec; }
+.cl-node[data-bg="dark"] .cl-back { background: #02070b; }
+
+/* The safe area: the container minus its corner inset and the chosen breathing space. Container queries give the artwork its size in
+   the safe area's own units, so one rule fits every container at every width. */
+.cl-box { position: absolute; inset: calc(var(--cl-inset) + var(--pad, 0) * var(--cl-scale) * 1px); container-type: size; display: flex; justify-content: center; align-items: center; }
+.cl-node[data-h="left"] .cl-box { justify-content: flex-start; } .cl-node[data-h="right"] .cl-box { justify-content: flex-end; }
+.cl-node[data-v="top"] .cl-box { align-items: flex-start; } .cl-node[data-v="bottom"] .cl-box { align-items: flex-end; }
+/* The artwork box has the visible artwork's proportions and is never larger than the safe area on either side: nothing can be cropped. */
+.cl-art { position: relative; flex: none; display: block; overflow: hidden;
+  aspect-ratio: var(--ar, 2.5);
+  width: min(calc(100cqw * var(--fill, 0.7) * var(--k, 1)), calc(100cqh * var(--fill, 0.7) * var(--k, 1) * var(--ar, 2.5)), 100cqw, calc(100cqh * var(--ar, 2.5))); }
+/* The picture is placed so only the measured visible part shows; with no measurement the whole picture shows (bw = bh = 1). */
+.cl-art img { position: absolute; display: block; max-width: none; width: calc(100% / var(--bw, 1)); height: auto; left: calc(var(--x0, 0) / var(--bw, 1) * -100%); top: calc(var(--y0, 0) / var(--bh, 1) * -100%); user-select: none; -webkit-user-drag: none; }
+.cl-node .nm { display: block; }
+
+/* The CMS preview stage uses the site's own dark field look. */
+.cl-stage { --neon-c: #46e9f3; position: relative; border-radius: 22px; border: 1px solid rgba(39, 205, 216, 0.2); background: radial-gradient(90% 120% at 50% 0%, rgba(39, 205, 216, 0.1), transparent 70%), rgba(2, 10, 16, 0.92); padding: 22px 18px; color: #cfe6ea; }
+.cl-stage-row { display: flex; flex-wrap: wrap; gap: 12px 18px; justify-content: center; align-items: center; list-style: none; margin: 0; padding: 14px 10px; }
+.cl-stage .cl-node { cursor: default; }
+.cl-node .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.cl-stage .cl-node:not([data-logo]) { display: inline-flex; align-items: center; white-space: nowrap; }

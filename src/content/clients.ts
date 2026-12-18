@@ -21,6 +21,8 @@ export interface Client {
   industry?: string;
   country?: string;
   featured?: boolean;
+  /** Presentation of the logo (size, placement, background). Never grants permission to show anything. See lib/client-logo.ts. */
+  logoDisplay?: import("@/lib/client-logo").LogoDisplay;
 }
 
 export const CLIENTS: Client[] = [
