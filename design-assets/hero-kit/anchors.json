@@ -1,0 +1,12 @@
+{
+  "coordinates":"Percent [x,y] from top left of the full uncropped image. These mark leader endpoints, not label centres. Reserve external label space in layout.",
+  "solutions":{"width":1902,"height":827,"targets":[
+    {"id":"01","label":"Events & exhibitions","xy":[24,38]},
+    {"id":"02","label":"Experience centres","xy":[57,23]},
+    {"id":"03","label":"Permanent installations","xy":[86,19]}]},
+  "company":{"width":1448,"height":1086,"targets":[
+    {"label":"Interactive content","xy":[83,15]},
+    {"label":"Touch display","xy":[85,25]},
+    {"label":"Sensors & control","xy":[83,34]},
+    {"label":"Structure","xy":[85,57]}]}
+}

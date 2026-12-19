@@ -1,7 +1,7 @@
 /* Solutions page: three offerings, then supporting services. Calm panels in the site's existing language (no new effects). */
-.sol-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 26px; }
+.sol-nav { margin-top: 26px; }
 .sol-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; } /* the single column may be narrower than the longest word inside it (enlarged text) */
-.sol { position: relative; padding: clamp(20px, 3.4vw, 40px); }
+.sol { position: relative; }
 .sol-alias { position: absolute; top: 0; }
 .sol h2 { font-size: clamp(1.5rem, 3vw, 2.3rem); margin-top: 10px; max-width: calc(22 * var(--ch-h2)); }
 .sol .sol-title { font-size: clamp(1.25rem, 2.2vw, 1.7rem); margin: 0; }
@@ -25,3 +25,70 @@
 .sol-faqs details > div { padding-bottom: 14px; color: #c4d7db; }
 .sol-cta { margin: 28px 0 0; }
 .sol-more-h { font-size: clamp(1.3rem, 2.4vw, 1.9rem); margin: clamp(40px, 6vw, 72px) 0 20px; }
+
+/* ---- Hero kit B: split hero with the supplied miniature, numbered offering markers, strip, editorial sections ---- */
+.sx-hero { padding-block: clamp(20px, 3.5vw, 48px) 0; }
+.sx-hero-grid { display: grid; grid-template-columns: minmax(0, 0.38fr) minmax(0, 0.62fr); gap: clamp(20px, 3vw, 48px); align-items: center; }
+.sx-copy h1 { margin-top: 12px; font-size: clamp(2.4rem, 2rem + 2.2vw, 3.4rem); overflow-wrap: normal; }
+.sx-copy .lede { margin-top: 1.1rem; max-width: calc(34 * var(--ch-body)); }
+.sx-cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
+.sx-fig { margin: 0; padding-top: 56px; min-width: 0; }
+.sx-stage { position: relative; aspect-ratio: 1902 / 827; }
+.sx-stage > img { display: block; width: 100%; height: auto; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent), linear-gradient(to right, transparent, #000 1.5%, #000 98.5%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent), linear-gradient(to right, transparent, #000 1.5%, #000 98.5%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
+.sx-marks { list-style: none; margin: 0; padding: 0; }
+.sx-mk { position: absolute; left: var(--x); top: -56px; height: calc(var(--y) + 56px); width: 48px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; color: var(--brand); text-decoration: none; }
+.sx-mk .n { flex: none; box-sizing: border-box; width: 38px; height: 38px; margin-top: 4px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgb(var(--brand-rgb) / 0.85); background: rgb(var(--obsidian-rgb) / 0.7); font-family: var(--font-code), monospace; font-size: 0.74rem; letter-spacing: 0.06em; transition: background 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s; }
+.sx-mk .stem { flex: 1 1 auto; width: 1px; min-height: 8px; background: rgb(var(--brand-rgb) / 0.7); }
+.sx-mk .dot { flex: none; width: 9px; height: 9px; margin-bottom: -4.5px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px rgb(var(--obsidian-rgb) / 0.75); }
+.sx-mk:focus-visible { outline: none; }
+.sx-mk:focus-visible .n { outline: 2px solid #fff; outline-offset: 3px; }
+/* The strip: a numbered row, fine dividers */
+.sx-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: clamp(18px, 2.6vw, 32px); padding: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.sx-strip a { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 14px 18px; color: #fff; text-decoration: none; border-left: 1px solid var(--line); transition: background 0.2s; }
+.sx-strip a:first-child { border-left: 0; padding-left: 0; }
+.sx-strip i { font-style: normal; font-family: var(--font-code), monospace; font-size: 0.78rem; letter-spacing: 0.1em; color: var(--brand); }
+.sx-strip span { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+.sx-strip b { font-weight: 400; color: var(--brand); }
+.sx-strip a:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+/* Editorial sections */
+.sx-body .sol-list { gap: 0; }
+.sx-ed { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 72px); align-items: center; padding: clamp(40px, 7vw, 96px) 0; border-top: 1px solid var(--line); }
+.sx-ed:not([data-photo]) { grid-template-columns: minmax(0, 1fr); }
+.sx-ed:not([data-photo]) .sx-text { max-width: calc(84 * var(--ch-body)); }
+.sx-ed[data-flip] .sx-photo { order: 2; }
+.sx-photo { position: relative; aspect-ratio: 5 / 4; border-radius: 18px; overflow: hidden; background: #05141b; min-width: 0; }
+.sx-photo .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sx-text { min-width: 0; }
+.sx-svcs { display: grid; }
+.sx-svc { display: grid; grid-template-columns: minmax(0, 0.34fr) minmax(0, 0.66fr); gap: clamp(20px, 4vw, 56px); padding: clamp(28px, 4vw, 48px) 0; border-top: 1px solid var(--line); }
+.sx-svc-h { display: grid; gap: 10px; align-content: start; justify-items: start; }
+.sx-svc-n { font-family: var(--font-code), monospace; font-size: 0.78rem; letter-spacing: 0.12em; color: var(--brand); }
+.sx-svc-art { color: rgb(var(--brand-secondary-rgb)); width: 56px; height: 56px; }
+.sx-svc-b { min-width: 0; }
+.sx-svc-b > :first-child { margin-top: 0; }
+@media (max-width: 900px) {
+  .sx-hero-grid { grid-template-columns: minmax(0, 1fr); }
+  .sx-fig { padding-top: 52px; }
+  .sx-strip { grid-template-columns: minmax(0, 1fr); }
+  .sx-strip a, .sx-strip a:first-child { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); }
+  .sx-strip a:first-child { border-top: 0; }
+  .sx-ed, .sx-svc { grid-template-columns: minmax(0, 1fr); }
+  .sx-ed[data-flip] .sx-photo { order: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .sx-mk .n, .sx-strip a { transition: none; } }
+/* One active cue at a time (Champagne): hover or keyboard focus on a marker or strip item, else the offering named by the address. It is also a filled circle, not colour alone. */
+.sx-hero:has(.sx-mk[data-k="events"]:is(:hover, :focus-visible), .sx-strip a[data-k="events"]:is(:hover, :focus-visible)) .sx-mk[data-k="events"] .n,
+.sx-page:not(:has(.sx-hero :is(.sx-mk, .sx-strip a):is(:hover, :focus-visible))):has(#events:target) .sx-mk[data-k="events"] .n,
+.sx-hero:has(.sx-mk[data-k="experience-centres"]:is(:hover, :focus-visible), .sx-strip a[data-k="experience-centres"]:is(:hover, :focus-visible)) .sx-mk[data-k="experience-centres"] .n,
+.sx-page:not(:has(.sx-hero :is(.sx-mk, .sx-strip a):is(:hover, :focus-visible))):has(#experience-centres:target) .sx-mk[data-k="experience-centres"] .n,
+.sx-hero:has(.sx-mk[data-k="permanent-installations"]:is(:hover, :focus-visible), .sx-strip a[data-k="permanent-installations"]:is(:hover, :focus-visible)) .sx-mk[data-k="permanent-installations"] .n,
+.sx-page:not(:has(.sx-hero :is(.sx-mk, .sx-strip a):is(:hover, :focus-visible))):has(#permanent-installations:target) .sx-mk[data-k="permanent-installations"] .n {
+  background: var(--champagne); color: #1a1204; border-color: var(--champagne); box-shadow: 0 0 18px rgb(var(--champagne-rgb) / 0.35);
+}
+.sx-hero:has(.sx-mk[data-k="events"]:is(:hover, :focus-visible), .sx-strip a[data-k="events"]:is(:hover, :focus-visible)) .sx-strip a[data-k="events"] i,
+.sx-page:not(:has(.sx-hero :is(.sx-mk, .sx-strip a):is(:hover, :focus-visible))):has(#events:target) .sx-strip a[data-k="events"] i,
+.sx-hero:has(.sx-mk[data-k="experience-centres"]:is(:hover, :focus-visible), .sx-strip a[data-k="experience-centres"]:is(:hover, :focus-visible)) .sx-strip a[data-k="experience-centres"] i,
+.sx-page:not(:has(.sx-hero :is(.sx-mk, .sx-strip a):is(:hover, :focus-visible))):has(#experience-centres:target) .sx-strip a[data-k="experience-centres"] i,
+.sx-hero:has(.sx-mk[data-k="permanent-installations"]:is(:hover, :focus-visible), .sx-strip a[data-k="permanent-installations"]:is(:hover, :focus-visible)) .sx-strip a[data-k="permanent-installations"] i,
+.sx-page:not(:has(.sx-hero :is(.sx-mk, .sx-strip a):is(:hover, :focus-visible))):has(#permanent-installations:target) .sx-strip a[data-k="permanent-installations"] i { color: var(--champagne); }
+.sx-strip a:is(:hover, :focus-visible) { background: rgb(var(--brand-rgb) / 0.06); }

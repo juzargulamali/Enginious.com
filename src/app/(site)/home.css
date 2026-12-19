@@ -536,3 +536,56 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 .tm-quote { grid-template-columns: minmax(0, 1fr); } .tm-who { min-width: 0; }
 .cap-more li > span, .cap-more li > div { min-width: 0; }
 @media (max-width: 900px) { .tw-head { flex-wrap: wrap; } .tw-head .l { min-width: 0; } } /* a long step name drops under its number instead of leaving the button */
+
+/* ---- Hero kit A: Global presence. Two independent columns. The map, its heading, figures, controls, key, offices and locations are ONE flow (.pm-main);
+   the selected-place rail is a sibling that starts at the heading. Neither column sizes the other, so a tall projects panel never leaves a gap under the map. ---- */
+.pm-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(20px, 3vw, 48px); align-items: start; }
+.pm[data-panel="open"] .pm-layout { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.pm-main { min-width: 0; }
+.pm-head > .lede { max-width: calc(36 * var(--ch-body)); }
+.pm-bar { margin-top: 22px; }
+.pm-totals { margin-top: 18px; }
+.pm-frame { margin-top: 16px; }
+.pm-legend { margin-top: 14px; }
+.pm-list { display: block; margin-top: 18px; padding-top: 18px; }
+.pm-offices { margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.pm-offices ul { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.pm-offices .pm-li { width: auto; grid-template-columns: 14px auto auto; min-height: 44px; padding-inline: 12px; border-color: var(--line); }
+.pm-nm > span { overflow-wrap: normal; }
+.pm-arrow { color: var(--neon); font-size: 1rem; margin-left: 4px; }
+.pm-cols { grid-auto-rows: auto; }
+.pm-cols .pm-li { height: 100%; }
+@container (min-width: 32.5rem) { .pm-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 38rem) { .pm-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pm-li b { overflow-wrap: normal; word-break: normal; }
+.key-s { display: inline-block; width: 11px; height: 11px; margin-right: 2px; flex: none; border-radius: 50%; border: 2px solid var(--champagne); outline: 1.5px solid #fff; outline-offset: 1px; }
+/* the rail */
+.pm-panel { position: relative; padding: 20px 22px 22px; }
+.pm-close { position: absolute; top: 12px; right: 12px; min-height: 40px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: rgb(var(--obsidian-rgb) / 0.5); color: #fff; font: inherit; font-size: 0.82rem; cursor: pointer; }
+.pm-close:hover, .pm-close:focus-visible { border-color: var(--neon); color: var(--neon); }
+.pm-panel > .eyebrow { padding-right: 90px; }
+.pm-summary { display: none; }
+.pm-panel .bdg-o { border-radius: 999px; }
+/* selected: Champagne, with a ring and a label as well as the colour */
+.pm-mk[data-on] .shape { box-shadow: 0 0 0 3px #03131d, 0 0 0 5px var(--champagne), 0 0 0 6.5px #fff; }
+.pm-mk[data-on][data-kind="office"] .shape { background: var(--champagne); }
+.pm-mk[data-on]::after { border-color: var(--champagne); }
+.pm-mk[data-on] .lab { background: var(--champagne); color: #1a1204; box-shadow: 0 0 0 1.5px #fff; }
+.pm-mk[data-on] .lab::before { content: "\25B8\00a0"; }
+/* network: fine low-opacity curves from the headquarters; behind the markers, never interactive */
+.pm-net { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+.pm-net path { fill: none; stroke: rgb(var(--neon-rgb) / 0.3); stroke-width: calc(1px / var(--k, 1)); stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: opacity 0.6s; }
+.pm[data-stage="2"] .pm-net path { opacity: 1; animation: pmNet 1.6s cubic-bezier(0.3, 0.75, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); stroke-dashoffset: 0; }
+@keyframes pmNet { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .pm-net path { animation: none !important; stroke-dashoffset: 0; } }
+/* narrow: one column; the selected place is a compact summary, the rail follows the map (never between map and lists as a long block) */
+@media (max-width: 900px) {
+  .pm[data-panel="open"] .pm-layout, .pm-layout { grid-template-columns: minmax(0, 1fr); }
+  .pm-layout { display: flex; flex-direction: column; align-items: stretch; }
+  .pm-main { display: contents; }
+  .pm-head { order: 1; } .pm-totals { order: 2; } .pm-bar { order: 3; } .pm-frame { order: 4; } .pm-summary { order: 5; } .pm-panel { order: 6; } .pm-legend { order: 7; } .pm-list { order: 8; }
+  .pm-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .pm-panel { margin-top: 10px; padding-top: 16px; }
+  .pm-panel:not([data-expanded]) > :not(.pm-close):not(h3):not(.eyebrow):not(.pm-badges):not(.btn) { display: none; }
+  .pm-panel .pm-close { top: 8px; }
+}
