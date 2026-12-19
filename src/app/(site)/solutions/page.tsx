@@ -1,3 +1,4 @@
+import { HeroArt } from "@/components/HeroArt";
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./solutions.css";
@@ -114,8 +115,7 @@ export default async function Solutions() {
           </div>
           <figure className="sx-fig" data-hero-art="solutions">
             <div className="sx-stage">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/hero/solutions-1902.webp" srcSet="/hero/solutions-640.webp 640w, /hero/solutions-1080.webp 1080w, /hero/solutions-1902.webp 1902w" sizes="(max-width: 900px) 100vw, 62vw" width={1902} height={827} alt="Concept render of one connected exhibition miniature: an event pavilion with interactive tables on the left, a curved panoramic experience centre in the middle and a permanent installation with bronze fins on the right." fetchPriority="high" decoding="async" />
+              <HeroArt name="solutions" avif={[640, 800, 1080, 1902]} webp={[640, 1080, 1902]} w={1902} h={827} sizes="(max-width: 900px) calc(100vw - 2 * clamp(16px, 4vw, 40px)), 62vw" alt="Concept render of one connected exhibition miniature: an event pavilion with interactive tables on the left, a curved panoramic experience centre in the middle and a permanent installation with bronze fins on the right." />
               <ul className="sx-marks" aria-label="Offerings in the picture">
                 {offerings.map(({ o }, i) => (
                   <li key={o.anchor}>

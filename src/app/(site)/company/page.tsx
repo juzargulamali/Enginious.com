@@ -1,3 +1,4 @@
+import { HeroArt } from "@/components/HeroArt";
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./company.css";
@@ -88,8 +89,7 @@ export default async function CompanyPage() {
           <figure className="cx-art" data-hero-art="company">
             <div className="cx-wrap">
               <div className="cx-img">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/hero/company-1448.webp" srcSet="/hero/company-640.webp 640w, /hero/company-1080.webp 1080w, /hero/company-1448.webp 1448w" sizes="(max-width: 900px) 100vw, 46vw" width={IW} height={IH} alt="Concept render of an exploded interactive table: a layer of interactive content on upper glass, a touch display panel below it, a bronze rail of sensors above the exposed computer, and the metal frame and legs." fetchPriority="high" decoding="async" />
+                <HeroArt name="company" avif={[640, 800, 1080, 1448]} webp={[640, 1080, 1448]} w={IW} h={IH} sizes="(max-width: 900px) calc(100vw - 2 * clamp(16px, 4vw, 40px)), 46vw" alt="Concept render of an exploded interactive table: a layer of interactive content on upper glass, a touch display panel below it, a bronze rail of sensors above the exposed computer, and the metal frame and legs." />
                 {PINS.map((q, i) => <span key={q.k} className="cx-dot" data-warm={q.k === "sensors" || undefined} aria-hidden="true" style={{ left: `${q.x}%`, top: `${q.y}%` }}>{i + 1}</span>)}
               </div>
               <svg className="cx-leaders" viewBox={`0 0 ${(IW * GUT).toFixed(0)} ${IH}`} aria-hidden="true" focusable="false">

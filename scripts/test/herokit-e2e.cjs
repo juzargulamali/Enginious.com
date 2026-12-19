@@ -108,7 +108,7 @@ async function solutions(b) {
     await p.goto(BASE + "/solutions", { waitUntil: "load" }); await p.waitForSelector(".sx-mk"); await sleep(700);
     ok(await noScroll(p), `solutions ${w}: no sideways scroll`);
     const g = await p.evaluate(() => {
-      const img = document.querySelector(".sx-stage > img").getBoundingClientRect();
+      const img = document.querySelector(".sx-stage img").getBoundingClientRect();
       const out = { img: { w: img.width, h: img.height, x: img.x, y: img.y }, marks: {} };
       for (const m of document.querySelectorAll(".sx-mk")) { const d = m.querySelector(".dot").getBoundingClientRect(), n = m.querySelector(".n").getBoundingClientRect(); out.marks[m.dataset.k] = { dx: d.x + d.width / 2, dy: d.y + d.height / 2, nx: n.x + n.width / 2, ny: n.y + n.height / 2, nb: n.bottom, hit: m.getBoundingClientRect().width, label: m.getAttribute("aria-label"), href: m.getAttribute("href") }; }
       const h1 = document.querySelector(".sx-copy h1").getBoundingClientRect(), fig = document.querySelector(".sx-fig").getBoundingClientRect();

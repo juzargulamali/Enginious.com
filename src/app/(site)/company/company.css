@@ -78,7 +78,7 @@
 .cx-art { margin: 0; min-width: 0; container-type: inline-size; }
 .cx-wrap { position: relative; padding-right: 25%; }
 .cx-img { position: relative; }
-.cx-img > img { display: block; width: 100%; height: auto; -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 88%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 97%, transparent); mask-image: linear-gradient(to right, transparent, #000 8%, #000 88%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 97%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
+.cx-img img { display: block; width: 100%; height: auto; -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 88%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 97%, transparent); mask-image: linear-gradient(to right, transparent, #000 8%, #000 88%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 97%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
 .cx-dot { display: none; }
 .cx-leaders { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .cx-leaders path { fill: none; stroke: rgb(var(--titanium-rgb) / 0.6); stroke-width: 1px; stroke-dasharray: 1; stroke-dashoffset: 0; animation: cxLead 1.1s 0.5s cubic-bezier(0.3, 0.75, 0.2, 1) backwards; }
