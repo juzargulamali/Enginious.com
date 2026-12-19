@@ -5,18 +5,18 @@
 .vc .vc-img { object-fit: cover; }
 .vc-poster[data-media="failed"] .photo, .vc-poster[data-media="failed"] .photo-tag { display: none; }
 /* Branded text panel: shown when a card has no cover picture, or its picture failed to load. Same frame, same height as every other card. */
-.vc-fb { position: absolute; inset: 0; display: grid; align-content: end; gap: 6px; padding: 16px 18px; overflow: hidden; background: radial-gradient(90% 120% at 100% 0%, rgba(39, 205, 216, 0.24), transparent 62%), linear-gradient(160deg, #0b2a36, #02070b); }
-.vc-fb::before { content: ""; position: absolute; right: -22%; top: -60%; width: 70%; aspect-ratio: 1; border-radius: 50%; border: 1px solid rgba(39, 205, 216, 0.45); box-shadow: 0 0 0 26px rgba(38, 121, 141, 0.12), 0 0 0 27px rgba(39, 205, 216, 0.18); }
-.vc-fb span { position: relative; color: #27cdd8; font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase; }
+.vc-fb { position: absolute; inset: 0; display: grid; align-content: end; gap: 6px; padding: 16px 18px; overflow: hidden; background: radial-gradient(90% 120% at 100% 0%, rgb(var(--brand-rgb) / 0.24), transparent 62%), linear-gradient(160deg, #0b2a36, #02070b); }
+.vc-fb::before { content: ""; position: absolute; right: -22%; top: -60%; width: 70%; aspect-ratio: 1; border-radius: 50%; border: 1px solid rgb(var(--brand-rgb) / 0.45); box-shadow: 0 0 0 26px rgb(var(--brand-secondary-rgb) / 0.12), 0 0 0 27px rgb(var(--brand-rgb) / 0.18); }
+.vc-fb span { position: relative; color: var(--brand); font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase; }
 .vc-fb b { position: relative; color: #fff; font-family: var(--font-display), sans-serif; font-weight: 600; font-size: clamp(1.05rem, 2.2vw, 1.4rem); line-height: 1.15; overflow-wrap: anywhere; }
-.vc-poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(2, 7, 11, 0.12), rgba(2, 7, 11, 0.45)); pointer-events: none; }
+.vc-poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(var(--obsidian-rgb) / 0.12), rgb(var(--obsidian-rgb) / 0.45)); pointer-events: none; }
 .vc-layer { opacity: 0; transition: opacity 0.3s; pointer-events: none; }
 .vc[data-state="playing"] .vc-layer { opacity: 1; }
 /* the player is never smaller than YouTube's 200 x 200 minimum, even in a narrow card (the card clips the edges) */
 .vc-yt { position: absolute; left: 50%; top: 50%; width: max(100%, 356px); aspect-ratio: 16 / 9; transform: translate(-50%, -50%); }
 .vc-yt iframe, .vc-file { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
 .vc-file { object-fit: cover; }
-.vc-btn { position: absolute; left: 10px; top: 10px; z-index: 3; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 12px; border-radius: 999px; border: 1px solid rgba(70, 233, 243, 0.45); background: rgba(2, 7, 11, 0.72); color: #fff; font: inherit; font-size: 0.82rem; cursor: pointer; }
+.vc-btn { position: absolute; left: 10px; top: 10px; z-index: 3; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 12px; border-radius: 999px; border: 1px solid rgb(var(--neon-rgb) / 0.45); background: rgb(var(--obsidian-rgb) / 0.72); color: #fff; font: inherit; font-size: 0.82rem; cursor: pointer; }
 .vc-btn:hover { border-color: var(--neon); }
 .vc-btn:focus-visible { outline: 2px solid var(--neon); outline-offset: 3px; }
 /* mouse devices: the button appears on hover/focus (the preview starts by itself); touch and reduced motion: always visible */
@@ -26,9 +26,9 @@
 /* detail page player: visible in the page with its poster and a Play control ready */
 .vp { position: relative; width: 100%; max-width: 980px; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #04121a; border: 1px solid var(--line); }
 .vp .vc-img, .vp-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.vp-poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(2, 7, 11, 0.1), rgba(2, 7, 11, 0.5)); pointer-events: none; }
+.vp-poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(var(--obsidian-rgb) / 0.1), rgb(var(--obsidian-rgb) / 0.5)); pointer-events: none; }
 .vp-play { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; padding: 0; border: 0; background: transparent; color: #fff; cursor: pointer; font: inherit; }
-.vp-play .disc { display: grid; place-items: center; width: clamp(64px, 9vw, 96px); aspect-ratio: 1; border-radius: 50%; background: rgba(2, 7, 11, 0.7); border: 2px solid var(--neon); box-shadow: 0 0 40px rgba(70, 233, 243, 0.35); font-size: clamp(1.4rem, 3vw, 2rem); padding-left: 0.2em; transition: transform 0.2s; }
+.vp-play .disc { display: grid; place-items: center; width: clamp(64px, 9vw, 96px); aspect-ratio: 1; border-radius: 50%; background: rgb(var(--obsidian-rgb) / 0.7); border: 2px solid var(--neon); box-shadow: 0 0 40px rgb(var(--neon-rgb) / 0.35); font-size: clamp(1.4rem, 3vw, 2rem); padding-left: 0.2em; transition: transform 0.2s; }
 .vp-play:hover .disc { transform: scale(1.06); }
 .vp-play:focus-visible { outline: 2px solid var(--neon); outline-offset: -4px; }
 .vp iframe, .vp video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }

@@ -15,6 +15,15 @@
 
 **Development status, 17 December 2026: CODE FREEZE. All six phases, the targeted correction pass (PR #19, `5654c13`) and the final pre-launch pass (PR #22, `320b704`: S11, S12, responsive and CMS layout corrections) are complete and merged. No known mandatory application coding remains from the approved scope. Only genuine defects, security issues, launch blockers found in hosted verification and separately approved enhancements may be built; nothing starts automatically.** Remaining work is the unticked items below: team content tasks (`docs/content-todo.md`), owner decisions and hosted verification, and the launch-day steps in `LAUNCH.md`.
 
+## Post-freeze Enhancement 02: Brand alignment, official logo and self-hosted typography (owner-approved exception to the code freeze, 19 December 2026; draft PR, not merged)
+- [x] Audit typography, colours, logos, icons, gradients, buttons, states and font dependencies (`docs/brand.md`)
+- [x] Centralised semantic brand tokens; dark and light surface scopes; public CSS literals replaced
+- [x] Montserrat + Geist Mono self-hosted (`next/font/local`), no `next/font/google`, offline clean build proven
+- [x] Official logo in header (horizontal, symbol on compact mobile), footer, favicon, app icon, share image, JSON-LD
+- [x] Tests: `lib/brand.test.ts` (12), `brand-e2e` (186 checks), 1,584-state responsive audit, integrated regression
+- [x] Final corrections (owner review of 19 December 2026): official vector logo from the EPS files; footer column proportions; font-swap layout shifts removed (Europe CLS 0.157 to 0.000; per-weight fallback metrics and `ch` measures); performance reporting corrected
+- [ ] Owner: final visual review and merge decision
+
 ## Post-freeze Enhancement 01: Client Logo Display Manager (owner-approved exception to the code freeze, 18 December 2026; draft PR, not merged)
 - [x] Reproduced the problems on unchanged `main` with generic fixtures; causes recorded in `docs/HANDOVER.md` (fixed 110 x 30 box, 200 px upload minimum for logos, 5 px clipping of the selected first client on phones).
 - [x] Automatic fitting by proportion (portrait, square or emblem, landscape, extra-wide), uniform container heights, no cropping or stretching, ignoring transparent borders measured once by the server.

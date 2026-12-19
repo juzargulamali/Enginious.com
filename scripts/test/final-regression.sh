@@ -23,7 +23,7 @@ fi
 if has build; then fresh; run production-build bash scripts/test/start-app.sh; fi
 if has e2e; then
   # the standard production build is reused; each suite gets a fresh database and an emptied content cache
-  for s in ${E2E_SUITES:-admin-e2e public-e2e auth-e2e enquiry-e2e media-e2e pdf-e2e health-e2e correction-e2e regions-e2e cms-fixes-e2e site-fixes-e2e video-region-e2e showroom-visual-e2e showroom-lifecycle-e2e phase3-e2e phase4-e2e phase4-fix-e2e phase5-e2e reference-e2e admin-visual hosted-rehearsal redirect-outage}; do
+  for s in ${E2E_SUITES:-admin-e2e public-e2e auth-e2e enquiry-e2e media-e2e pdf-e2e health-e2e correction-e2e regions-e2e cms-fixes-e2e site-fixes-e2e video-region-e2e showroom-visual-e2e showroom-lifecycle-e2e phase3-e2e phase4-e2e phase4-fix-e2e phase5-e2e reference-e2e admin-visual hosted-rehearsal logo-display-e2e brand-e2e redirect-outage}; do
     run "$s" env REUSE_BUILD=1 bash scripts/test/e2e.sh "$s"
   done
   # PR #19 visual corrections: their own fixtures, loaded after a fresh database

@@ -18,7 +18,7 @@ export default function TeamPage() {
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Company", path: "/company" }, { name: "Team", path: "/company/team" }])} />
       <NeonController />
       <p className="eyebrow">People · Inside the Enginious world</p>
-      <h1 style={{ marginTop: 12, maxWidth: "16ch" }}>Meet the <span className="accent">minds</span> behind the experience.</h1>
+      <h1 style={{ marginTop: 12, maxWidth: "calc(16 * var(--ch-h1))" }}>Meet the <span className="accent">minds</span> behind the experience.</h1>
       <p className="lede" style={{ marginTop: "1.25rem" }}>Engineers. Creators. Problem-solvers. One connected team across Dubai, Saudi Arabia and Poland.</p>
       <TeamGallery />
       <div className="panel" style={{ position: "relative", marginTop: 56, padding: "clamp(24px, 4vw, 48px)", display: "flex", gap: 16, justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>

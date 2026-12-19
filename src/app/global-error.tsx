@@ -7,7 +7,7 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
       <body style={{ background: "#02070b", color: "#e8f3f5", fontFamily: "system-ui, sans-serif", padding: "10vh 24px", textAlign: "center" }}>
         <h1>Something went wrong.</h1>
         <p>Please try again in a moment.</p>
-        <button type="button" onClick={reset} style={{ padding: "10px 18px", borderRadius: 8, border: 0, background: "#27cdd8", color: "#00181b", fontWeight: 700, cursor: "pointer" }}>Try again</button>
+        <button type="button" onClick={reset} style={{ padding: "10px 18px", borderRadius: 8, border: 0, background: "#27cdd8", color: "#071d24", fontWeight: 700, cursor: "pointer" }}>Try again</button>
       </body>
     </html>
   );

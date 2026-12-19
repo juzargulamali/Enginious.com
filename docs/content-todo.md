@@ -121,7 +121,7 @@ One list for everyone. Each task says where to go in the CMS, what to enter, and
 - Technologies: specifications, real demo videos, equipment imagery, "how visitors interact", availability. Only Tri-Helix has a detail page; no specs are published.
 - Europe/Poland: city, address, contacts, staff, stock, which services are local vs supported from Dubai, any Europe-delivered projects.
 - Contacts: KSA contact (Lubna) and numbers come from the profile; confirm they are the right public routing. Poland has none.
-- Outlined logo files (see docs/brand.md).
+- Outlined logo files (see docs/brand.md). **Post-freeze Enhancement 02 artwork: closed (19 December 2026).** The horizontal and symbol SVGs are converted from the supplied EPS files (outlined, exact); no white version is needed now; Champagne and Bronze stay unused. Optional: an official standalone symbol file from the brand team.
 
 ## Internal review notes (previously shown on public pages; now internal only)
 - **Home:** the featured reel and stats are drawn from the profile: "16 activations across 9 booths" (Global Health Exhibition, Riyadh 2025) and "5 countries" (FIFA Arab Cup Roadshow 2025). Confirm both figures and the right to publish them. Project cards carry no photography yet; they are typographic cards.

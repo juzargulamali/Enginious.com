@@ -99,8 +99,8 @@ export default async function Solutions() {
       <JsonLd data={faqLd(shownFaqs)} />
       <section className="container" style={{ paddingBlock: "clamp(32px, 6vw, 80px)" }}>
         <p className="eyebrow">Solutions</p>
-        <h1 style={{ marginTop: 12, maxWidth: "16ch" }}>What you can commission.</h1>
-        <p className="lede" style={{ marginTop: "1.25rem", maxWidth: "62ch" }}>Enginious combines strategy, content, software, hardware and integration in one team.</p>
+        <h1 style={{ marginTop: 12, maxWidth: "calc(16 * var(--ch-h1))" }}>What you can commission.</h1>
+        <p className="lede" style={{ marginTop: "1.25rem", maxWidth: "calc(62 * var(--ch-body))" }}>Enginious combines strategy, content, software, hardware and integration in one team.</p>
         <nav className="sol-nav" aria-label="Offerings">
           {offerings.map(({ o, s }) => <a key={o.anchor} href={`#${o.anchor}`} className="chip">{s.title}</a>)}
         </nav>

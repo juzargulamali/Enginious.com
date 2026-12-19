@@ -15,7 +15,7 @@ export function SiteFooter({ content }: { content: SiteContent }) {
       <div className="container footer-grid">
         <div className="stack" style={{ ["--stack" as string]: "0.9rem" }}>
           <Logo />
-          <p style={{ maxWidth: "34ch" }}>{settings.footerText ?? "Driven by innovation. Experiential technology, engineered in Dubai and delivered worldwide."}</p>
+          <p style={{ maxWidth: "calc(34 * var(--ch-body))" }}>{settings.footerText ?? "Driven by innovation. Experiential technology, engineered in Dubai and delivered worldwide."}</p>
           <p>
             <a href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a>
             <br />

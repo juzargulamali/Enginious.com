@@ -1,19 +1,19 @@
 /* Interactive demonstrations (DemoFrame + TriHelix, SlidingScreen, KineticWall). Transform and opacity only; nothing moves off screen. */
-.demo { position: relative; border: 1px solid var(--line); border-radius: 18px; background: radial-gradient(120% 90% at 50% 0%, rgba(39, 205, 216, 0.1), transparent 62%), linear-gradient(180deg, #06141c, #02070b); padding: clamp(14px, 2.4vw, 26px); overflow: hidden; }
+.demo { position: relative; border: 1px solid var(--line); border-radius: 18px; background: radial-gradient(120% 90% at 50% 0%, rgb(var(--brand-rgb) / 0.1), transparent 62%), linear-gradient(180deg, #06141c, #02070b); padding: clamp(14px, 2.4vw, 26px); overflow: hidden; }
 .demo-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .demo-top > :first-child { min-width: 0; } /* the title may be narrower than its longest word, so the Reset button is never pushed out of the panel */
 .demo-reset { font: inherit; font-size: 0.85rem; min-height: 40px; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
 .demo-reset:hover:not([disabled]) { border-color: var(--brand); }
 .demo-reset[disabled] { opacity: 0.4; cursor: default; }
 .demo-stage { position: relative; margin-top: 12px; min-height: clamp(300px, 46vw, 470px); display: grid; }
-.demo-wait { align-self: center; justify-self: center; text-align: center; max-width: 40ch; }
+.demo-wait { align-self: center; justify-self: center; text-align: center; max-width: calc(40 * var(--ch-body)); }
 .demo-controls { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin-top: 16px; }
 .demo-controls .chip { min-height: 40px; }
 .demo-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
-.demo-status { margin: 12px auto 0; text-align: center; min-height: 3.2em; max-width: 56ch; color: #cfe3e7; font-size: 0.95rem; }
-.demo-hint { margin: 10px auto 0; text-align: center; color: #cfe3e7; font-size: 0.92rem; max-width: 62ch; }
+.demo-status { margin: 12px auto 0; text-align: center; min-height: 3.2em; max-width: calc(56 * var(--ch-body)); color: #cfe3e7; font-size: 0.95rem; }
+.demo-hint { margin: 10px auto 0; text-align: center; color: #cfe3e7; font-size: 0.92rem; max-width: calc(62 * var(--ch-body)); }
 .demo-tag { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); font-size: 0.62rem; letter-spacing: 0.12em; vertical-align: middle; }
 /* The first-use cue: sits on the stage until the visitor operates the demonstration; never takes input. */
-.demo-cue { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 3; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(2, 7, 11, 0.82); border: 1px solid var(--brand); color: #fff; font-size: 0.82rem; white-space: nowrap; pointer-events: none; animation: demo-cue-in 0.5s 0.3s both; }
+.demo-cue { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 3; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgb(var(--obsidian-rgb) / 0.82); border: 1px solid var(--brand); color: #fff; font-size: 0.82rem; white-space: nowrap; pointer-events: none; animation: demo-cue-in 0.5s 0.3s both; }
 .demo-cue i { width: 8px; height: 8px; border-radius: 50%; background: var(--brand); animation: demo-cue-dot 1.6s ease-in-out infinite; }
 .demo:not([data-demo-active]) .demo-cue i, .demo[data-demo-reduced] .demo-cue i { animation: none; }
 .demo[data-demo-reduced] .demo-cue { animation: none; }
@@ -31,38 +31,38 @@
 .dth-row { height: var(--h); cursor: grab; touch-action: pan-y; transform-style: preserve-3d; -webkit-user-select: none; user-select: none; }
 .dth-row[data-drag] { cursor: grabbing; }
 .dth-prism { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform var(--t) cubic-bezier(0.3, 0.7, 0.2, 1); }
-.dth-face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 1px; background-size: 100% 520%; background-repeat: no-repeat; box-shadow: inset 0 0 0 1px rgba(2, 7, 11, 0.55); transition: --sh var(--t) cubic-bezier(0.3, 0.7, 0.2, 1); }
+.dth-face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 1px; background-size: 100% 520%; background-repeat: no-repeat; box-shadow: inset 0 0 0 1px rgb(var(--obsidian-rgb) / 0.55); transition: --sh var(--t) cubic-bezier(0.3, 0.7, 0.2, 1); }
 .dth-face::after { content: ""; position: absolute; inset: 0; background: #010508; opacity: calc(var(--sh) * 0.78); pointer-events: none; }
 .dth[data-cascade] .dth-prism, .dth[data-cascade] .dth-face { transition-delay: calc(var(--i) * 90ms); }
 .dth-row[data-drag] .dth-prism, .dth-row[data-drag] .dth-face, .dth[data-reduced] .dth-prism, .dth[data-reduced] .dth-face { transition: none; }
 .dth-row:hover .dth-face, .dth-row:focus-visible .dth-face { box-shadow: inset 0 0 0 1px rgba(125, 243, 250, 0.9); }
 /* Three clearly different pictures, each spanning the whole stack: a sun on cyan, bold bands on white, rings on deep blue. */
-.dth-face[data-f="A"] { background-image: radial-gradient(31% 30% at 50% 46%, #ffffff 0 58%, rgba(255, 255, 255, 0.35) 60% 78%, transparent 80%), linear-gradient(180deg, #8ff6fb, #27cdd8 48%, #14606f); }
-.dth-face[data-f="B"] { background-image: linear-gradient(135deg, transparent 0 22%, #0e7f90 22% 36%, transparent 36% 50%, #27cdd8 50% 64%, transparent 64% 78%, #0b3f4c 78% 92%, transparent 92%), linear-gradient(180deg, #ffffff, #dff3f5); }
-.dth-face[data-f="C"] { background-image: repeating-radial-gradient(60% 58% at 50% 50%, transparent 0 9%, rgba(70, 233, 243, 0.85) 9% 11%, transparent 11% 20%), linear-gradient(180deg, #0d4553, #06202a 60%, #030b11); }
+.dth-face[data-f="A"] { background-image: radial-gradient(31% 30% at 50% 46%, #ffffff 0 58%, rgba(255, 255, 255, 0.35) 60% 78%, transparent 80%), linear-gradient(180deg, #8ff6fb, var(--brand) 48%, #14606f); }
+.dth-face[data-f="B"] { background-image: linear-gradient(135deg, transparent 0 22%, #0e7f90 22% 36%, transparent 36% 50%, var(--brand) 50% 64%, transparent 64% 78%, #0b3f4c 78% 92%, transparent 92%), linear-gradient(180deg, #ffffff, #dff3f5); }
+.dth-face[data-f="C"] { background-image: repeating-radial-gradient(60% 58% at 50% 50%, transparent 0 9%, rgb(var(--neon-rgb) / 0.85) 9% 11%, transparent 11% 20%), linear-gradient(180deg, #0d4553, #06202a 60%, #030b11); }
 /* The top of each section: a triangle lying flat on the prism. Only the uppermost one is normally in view. */
 .dth-cap { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--w) * 0.866); clip-path: polygon(50% 0, 0 100%, 100% 100%); background: linear-gradient(0deg, #1b6877, #0a2c36); transform: translateY(calc(var(--w) * -0.433)) translateZ(calc(var(--w) * -0.1443)) rotateX(90deg); pointer-events: none; }
-.dth-base { position: absolute; left: 50%; bottom: 0; width: 170%; height: 58px; transform: translateX(-50%); background: radial-gradient(50% 50% at 50% 42%, rgba(39, 205, 216, 0.34), rgba(39, 205, 216, 0.08) 55%, transparent 72%); pointer-events: none; }
-.dth-base::after { content: ""; position: absolute; left: 21%; right: 21%; top: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(125, 243, 250, 0.5); background: rgba(2, 7, 11, 0.6); }
+.dth-base { position: absolute; left: 50%; bottom: 0; width: 170%; height: 58px; transform: translateX(-50%); background: radial-gradient(50% 50% at 50% 42%, rgb(var(--brand-rgb) / 0.34), rgb(var(--brand-rgb) / 0.08) 55%, transparent 72%); pointer-events: none; }
+.dth-base::after { content: ""; position: absolute; left: 21%; right: 21%; top: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(125, 243, 250, 0.5); background: rgb(var(--obsidian-rgb) / 0.6); }
 
 /* ---- Sliding Screen: a screen on a rail in front of a wall. The wall is a quiet outline; the screen shows the lit version of the part
    it stands in front of, casts a shadow and spills light on the wall, and its carriage runs along the rail. */
 .dss { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-width: 0; }
 .dth, .dkw { min-width: 0; }
 .dss-track { --sw: 28%; --t: 0.55s; --ease: cubic-bezier(0.3, 0.7, 0.2, 1); position: relative; width: 100%; aspect-ratio: 10 / 3.6; min-height: 190px; margin-top: 30px; touch-action: pan-y; }
-.dss-wall { position: absolute; inset: 9% 0 12%; border-radius: 6px; overflow: hidden; border: 1px solid rgba(39, 205, 216, 0.16); }
-.dss-wall::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 56%; background: radial-gradient(50% 60% at 50% 50%, rgba(39, 205, 216, 0.22), transparent 70%); transform: translateX(calc(var(--x) * 128.57% - 25%)); transition: transform var(--t) var(--ease); }
+.dss-wall { position: absolute; inset: 9% 0 12%; border-radius: 6px; overflow: hidden; border: 1px solid rgb(var(--brand-rgb) / 0.16); }
+.dss-wall::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 56%; background: radial-gradient(50% 60% at 50% 50%, rgb(var(--brand-rgb) / 0.22), transparent 70%); transform: translateX(calc(var(--x) * 128.57% - 25%)); transition: transform var(--t) var(--ease); }
 .dss-svg, .dss-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background-size: cover; background-position: center; }
 .dss-dim { opacity: 0.26; filter: grayscale(0.6); }
 .dss-shadow { position: absolute; top: 6%; bottom: 5%; left: 0; width: var(--sw); border-radius: 12px; background: rgba(0, 0, 0, 0.6); filter: blur(14px); transform: translateX(calc(var(--x) * 257.143% + 5%)) translateY(5%); transition: transform var(--t) var(--ease); pointer-events: none; }
-.dss-screen { position: absolute; top: 0; bottom: 4%; left: 0; width: var(--sw); border-radius: 10px; background: #050d12; box-shadow: inset 0 0 0 2px #27cdd8, inset 0 0 0 5px #050d12, 0 0 34px -6px rgba(39, 205, 216, 0.6); overflow: hidden; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; transform: translateX(calc(var(--x) * 257.143%)); transition: transform var(--t) var(--ease); }
+.dss-screen { position: absolute; top: 0; bottom: 4%; left: 0; width: var(--sw); border-radius: 10px; background: #050d12; box-shadow: inset 0 0 0 2px var(--brand), inset 0 0 0 5px #050d12, 0 0 34px -6px rgb(var(--brand-rgb) / 0.6); overflow: hidden; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; transform: translateX(calc(var(--x) * 257.143%)); transition: transform var(--t) var(--ease); }
 .dss-view { position: absolute; top: calc(9% / 0.96); bottom: calc(8% / 0.96); left: 0; width: calc(100% / 0.28); transform: translateX(calc(var(--x) * -72%)); transition: transform var(--t) var(--ease); }
-.dss-glass { position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, 0.16) 0 18%, transparent 34%), linear-gradient(180deg, transparent 80%, rgba(2, 7, 11, 0.5)); box-shadow: inset 0 0 0 2px #27cdd8; border-radius: 10px; pointer-events: none; }
-.dss-grip { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: rgba(2, 7, 11, 0.85); border: 1px solid var(--line-strong); color: #fff; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; pointer-events: none; }
+.dss-glass { position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, 0.16) 0 18%, transparent 34%), linear-gradient(180deg, transparent 80%, rgb(var(--obsidian-rgb) / 0.5)); box-shadow: inset 0 0 0 2px var(--brand); border-radius: 10px; pointer-events: none; }
+.dss-grip { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: rgb(var(--obsidian-rgb) / 0.85); border: 1px solid var(--line-strong); color: #fff; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; pointer-events: none; }
 .dss-grip i { width: 0; height: 0; border: 4px solid transparent; }
 .dss-grip i:first-child { border-right-color: var(--brand); border-left-width: 0; }
 .dss-grip i:last-child { border-left-color: var(--brand); border-right-width: 0; }
-.dss-rail { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px; background: rgba(39, 205, 216, 0.28); }
+.dss-rail { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px; background: rgb(var(--brand-rgb) / 0.28); }
 .dss-rail i { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #0b2a33; border: 1px solid rgba(125, 243, 250, 0.6); transition: background-color 0.3s; }
 .dss-rail i[data-on] { background: var(--brand); }
 .dss-rail::before { content: ""; position: absolute; left: 9%; top: -5px; width: 10%; height: 13px; border-radius: 4px; background: linear-gradient(180deg, #2a4852, #0c1c22); border: 1px solid rgba(125, 243, 250, 0.45); transform: translateX(calc(var(--x) * 720%)); transition: transform var(--t) var(--ease); }
@@ -94,7 +94,7 @@
 .dkw[data-run="1"] .dkw-tile { animation-play-state: running; }
 .dkw [data-off] .dkw-tile { animation: none; }
 .dkw[data-reduced][data-pattern="touch"] .dkw-tile { animation: none; opacity: calc(1 - var(--pt, 0) * 1.6); transform: translateZ(calc((1 - min(1, var(--pt, 0) * 2.4)) * 34px)); }
-.dkw-floor { pointer-events: none; height: 30px; margin-top: 6px; background: radial-gradient(50% 70% at 50% 0%, rgba(39, 205, 216, 0.3), transparent 72%); }
+.dkw-floor { pointer-events: none; height: 30px; margin-top: 6px; background: radial-gradient(50% 70% at 50% 0%, rgb(var(--brand-rgb) / 0.3), transparent 72%); }
 /* A crest: flat for most of the cycle, then a quick rise and a slower fall, so each pattern's shape is easy to read. */
 @keyframes dkw-move { 0%, 52%, 100% { transform: translateZ(0); opacity: 0.3; } 72% { transform: translateZ(48px); opacity: 1; } }
 @keyframes dkw-tap { 0%, 100% { transform: translateZ(0); opacity: 0.3; } 22% { transform: translateZ(52px); opacity: 1; } 55% { transform: translateZ(8px); opacity: 0.5; } }
