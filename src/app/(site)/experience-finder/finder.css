@@ -44,9 +44,9 @@
 .xf-link:hover { text-decoration-color: var(--brand); }
 
 .xf-live { position: sticky; top: 96px; border: 1px solid var(--line); border-radius: 20px; padding: 22px; background: rgb(var(--obsidian-rgb) / 0.55); }
-.xf-live-n { display: flex; align-items: baseline; gap: 12px; margin: 10px 0 14px; }
+.xf-live-n { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; margin: 10px 0 14px; }
 .xf-live-n b { font-family: var(--font-code), monospace; font-size: 3rem; line-height: 1; color: var(--brand); min-width: 1.3ch; font-variant-numeric: tabular-nums; }
-.xf-live-n span { color: var(--muted); font-size: 0.88rem; max-width: 16ch; }
+.xf-live-n span { color: var(--muted); font-size: 0.88rem; max-width: 16ch; min-width: 0; overflow-wrap: break-word; }
 .xf-answers { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .xf-live .chip { cursor: default; min-height: 32px; font-size: 0.8rem; padding: 0 0.8rem; }
 .xf-live-acts { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; }

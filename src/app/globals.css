@@ -143,6 +143,7 @@ body {
    replaced, so letter-spacing is tighter on large headings only; sizes are unchanged. */
 h1, h2, h3 { font-family: var(--font-display); line-height: 1.1; letter-spacing: -0.02em; margin: 0; font-weight: 700; }
 h1 { font-size: clamp(2.5rem, 6.4vw, 5rem); font-weight: 800; letter-spacing: -0.03em; }
+h1, h2, h3 { text-wrap: balance; } /* even line lengths: no one-word last lines in headings, whatever the width or text size */
 h2 { font-size: clamp(1.8rem, 3.6vw, 3rem); }
 h3 { font-size: clamp(1.15rem, 1.6vw, 1.4rem); letter-spacing: -0.01em; }
 p { margin: 0; }
@@ -161,7 +162,7 @@ a { color: inherit; text-decoration: none; }
   text-transform: uppercase;
   color: var(--brand);
 }
-.lede { font-size: clamp(1.05rem, 1.5vw, 1.25rem); color: var(--text-secondary); max-width: 54ch; } /* a measure of about 62 Geist characters; Montserrat is wider, so fewer "ch" give the same line length */
+.lede { font-size: clamp(1.05rem, 1.5vw, 1.25rem); color: var(--text-secondary); max-width: 54ch; text-wrap: pretty; } /* a measure of about 62 Geist characters; Montserrat is wider, so fewer "ch" give the same line length */
 
 /* Focus + a11y */
 :focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: var(--focus-ring-offset); border-radius: 6px; }

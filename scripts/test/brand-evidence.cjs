@@ -46,7 +46,7 @@ const VIEWS = [["desktop", 1440, 900, 1], ["mobile", 390, 844, 2]];
         let buf;
         if (t.clip === "header") buf = await p.screenshot({ clip: { x: 0, y: 0, width: w, height: t.act ? Math.min(h, 420) : 90 } });
         else if (t.clip === "footer") { await p.evaluate(() => document.querySelector(".site-footer").scrollIntoView()); await p.waitForTimeout(600); const el = await p.locator(".site-footer").boundingBox(); buf = await p.screenshot({ clip: { x: 0, y: Math.max(0, el.y), width: w, height: Math.min(el.height, 1400) } }); }
-        else if (t.sel) { const el = p.locator(t.sel).first(); await el.scrollIntoViewIfNeeded(); await p.waitForTimeout(900); const bb = await el.boundingBox(); buf = bb ? await p.screenshot({ clip: { x: 0, y: Math.max(0, bb.y), width: w, height: Math.min(bb.height, 1500) } }) : await p.screenshot(); }
+        else if (t.sel) { const el = p.locator(t.sel).first(); await el.scrollIntoViewIfNeeded(); await p.waitForTimeout(900); const bb = await el.boundingBox(); const sy = await p.evaluate(() => scrollY); buf = bb ? await p.screenshot({ fullPage: true, clip: { x: 0, y: Math.max(0, bb.y + sy), width: w, height: Math.min(bb.height, 1500) } }) : await p.screenshot(); }
         else buf = await p.screenshot();
         shots.push(buf);
       } catch (e) { shots.push(await sharp({ create: { width: w * dpr, height: 100, channels: 4, background: "#400" } }).png().toBuffer()); console.log("  ! " + t.n, vn, String(e.message).split("\n")[0]); }
