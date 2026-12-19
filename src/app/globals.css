@@ -33,18 +33,23 @@
   --palette-mist: #eaf3f4;
   --palette-neon: #46e9f3;        /* the site's illumination colour: a brighter cyan, used only for glow, lines and light effects */
   --palette-cyan-soft: #3dd2dc;   /* the symbol colour in the dark horizontal logo */
+  --palette-champagne: #ebc58d;   /* Brand Kit 03.1 on dark: ONE focal cue per composition (selected place, active offering marker, Sensors & control) */
+  --palette-bronze: #865521;      /* metallic finishes only (fins, housings); never body copy on black */
 
   /* channels, for opacity variations */
   --brand-rgb: 39 205 216;
   --neon-rgb: 70 233 243;
   --brand-secondary-rgb: 38 121 141;
   --obsidian-rgb: 2 7 11;
+  --titanium-rgb: 184 205 210;
+  --champagne-rgb: 235 197 141;
 
   /* brand colour roles (dark surface = default) */
   --brand: var(--palette-cyan);                 /* primary */
   --brand-secondary: var(--palette-muted-teal); /* secondary */
   --brand-deep: var(--brand-secondary);         /* legacy name, same value */
   --brand-light: var(--palette-cyan-soft);
+  --champagne: var(--palette-champagne);        /* the single warm focal cue on dark compositions */
 
   /* interactive */
   --accent: var(--brand);

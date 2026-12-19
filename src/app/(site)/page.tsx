@@ -152,9 +152,10 @@ export default async function Home() {
         {/* ---- 5. global presence ---- */}
         <section id="global" className="scene home-sec" aria-labelledby="glob-h">
           <div className="container">
-            <SceneHead eyebrow="Global presence" title="Dubai headquarters. Two branches." id="glob-h" />
-            <p className="lede" style={{ marginTop: "1.1rem" }}>One headquarters in Dubai, a branch in Riyadh and a European branch in Poznań. Solid diamonds are offices; rings are places where we have delivered. Select one to see the work.</p>
-            <PlacesMap />
+            <PlacesMap head={<>
+              <SceneHead eyebrow="Global presence" title="Dubai headquarters. Two branches." id="glob-h" />
+              <p className="lede" style={{ marginTop: "1.1rem" }}>One headquarters in Dubai, a branch in Riyadh and a European branch in Poznań. Solid diamonds are offices; rings are places where we have delivered. Select one to see the work.</p>
+            </>} />
           </div>
         </section>
 

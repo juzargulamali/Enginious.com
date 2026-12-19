@@ -177,3 +177,22 @@ Final corrections after the owner's review (official vector logo, footer columns
 
 ## Post-freeze Enhancement 01: Client Logo Display Manager (18 December 2026, LOCAL stand-ins and generic labelled fixtures only)
 `npm test` 275 pass (22 in `src/lib/client-logo.test.ts`); `logo-display-e2e` 176 pass, 0 fail (includes the final-correction lifecycle, narrow-logo and animated-WebP sections); final build: `media-e2e` 82, `admin-e2e` 27, `admin-visual` 29; preceding build: `public-e2e` 49, `site-fixes-e2e` 131, `cms-fixes-e2e` 26, `visual-fixes-e2e` 466 (+61 with published clients). Nothing hosted was run. Home page JavaScript +5.7 KB raw / +2.6 KB gzip against unchanged `main`. Run: `REUSE_BUILD=1 bash scripts/test/e2e.sh logo-display-e2e`.
+
+## Hero visual enhancements (Enhancement 03, local stand-ins only, nothing hosted)
+
+Branch `claude/hero-visual-enhancements`, baseline `main` at `bd23b03` (built and served separately for before/after).
+
+| Check | Result |
+|---|---|
+| `tsc`, `eslint src` | clean |
+| `npm test` (unit) | 287 pass, 2 fail: `src/lib/seo/jsonld.test.ts` VideoObject cases. The same 2 fail on unchanged main when run through `npm test` with the local env; they pass when run alone. Not caused by this change |
+| `src/lib/brand.test.ts` | pass (no brand hex literals or `ch` units in public CSS) |
+| `scripts/test/herokit-e2e.cjs` (new) | 357 passed, 0 failed at 1920, 1440, 1280, 1024, 768, 390, 320 |
+| `site-fixes-e2e` | 131/0 on main and on branch (P1-02 expectation updated on purpose: with offices off the rail now closes instead of showing the neutral overview) |
+| `phase4-e2e` | 68/0 on main, 69/0 on branch (added check: rail shows lead plus two rows, rest on request) |
+| `phase4-fix`, `phase3`, `public-e2e` | identical to main (76/0, 71/0, 49 pass) |
+| Responsive audit (/, /solutions, /company; 10 widths; text 100 to 200 %; landscape and zoom) | 162 states, 0 sideways overflow, 0 cut off. 1 remaining finding: a 7px clip flag on the "Illustrative image" tag over /solutions thumbnails at 320 px. The tag fits its box when measured; the same flag exists on main at 320/390 |
+
+Performance (median of 5, local stand-in, see `docs/tests` evidence): desktop LCP unchanged or better, CLS 0.000. Phone LCP on `/solutions` 716 to 1332 ms and `/company` 736 to 1472 ms, because the LCP element is now the supplied hero image; CLS 0.005 and 0.002 (limit 0.1). Desktop transfer is about +200 KB per page (the image). A trade-off for the owner to accept or ask us to slim.
+
+Not run in this pass: offline clean build proof and the remaining long suites (brand-e2e, logo, phase5, SEO crawl modes). The change touches no routes, redirects, SEO output, consent or CMS contracts beyond one optional field.

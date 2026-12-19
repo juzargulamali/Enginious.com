@@ -657,6 +657,19 @@
    "proof": "Screenshots from each device and browser",
    "dep": "CON-15",
    "status": "Open (only emulated Chromium has been checked)"
+  },
+  {
+   "id": "MED-09",
+   "p": "P2",
+   "role": "MED",
+   "record": "Company story photograph (optional, new)",
+   "path": "CMS > Company story, mission, vision and process > Story > Story photograph",
+   "source": "A real, approved wide photograph of the Enginious team or workshop (no stock, no generated people)",
+   "steps": "Purpose: shows the real team beside Our Story on /company. Subject: the team at work in the workshop or on an install, people clearly visible, no client confidential material. Format and size: landscape 3:2 (for example 2400 x 1600 px), JPEG or WebP, 1800 px wide or more. Crop: keep faces and the main activity in the middle two thirds (the page crops to 3:2; set the focal point in the media library). Upload it in Media, then choose it in Story photograph. Optional: add verified milestones to the Story record (a year or short phrase, then one sentence) to show the timeline.",
+   "accept": "With a photograph the story shows it beside the text on desktop and under it on phones; without one the story runs full width and nothing looks missing. Milestones appear only if entered.",
+   "proof": "Screenshot of /company at desktop and phone width",
+   "dep": "",
+   "status": "Open (new in post-freeze Enhancement 03; optional)"
   }
  ],
  "example": {
