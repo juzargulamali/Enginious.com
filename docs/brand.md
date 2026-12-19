@@ -31,7 +31,7 @@ What changed visually: nothing the visitor would call a recolour. The site was a
 
 Contrast (WCAG AA, computed in `brand.test.ts`): cyan on obsidian 10.42:1, titanium on obsidian 12.24:1, body text 17.89:1, muted text 7.91:1, ink on cyan 8.93:1 (kit: cyan on ink 8.93), ink on neon 11.74:1, deep teal on white 7.41:1 (kit: 7.41), white on deep teal 7.41:1, ink on mist 15.39:1. For the record, the secondary colours fail as text, which is why they are fills and lines only: muted teal on obsidian is 4.05:1, teal on white 2.91:1 (kit: 2.91).
 
-Not adopted: *Champagne #EBC58D* and *Bronze #865521* are marked "proposed secondary colours" in the kit. They are not used anywhere on the site and no token exists for them.
+Adopted for three scoped uses only (owner-authorised, hero kit, 19 December 2026): *Champagne #EBC58D* (`--champagne`, `--champagne-rgb`) is a SINGLE focal cue per composition on dark: the selected place on the Global presence map, the active offering marker on /solutions, and "Sensors & control" in the /company exploded-table callouts. Selected and active states also differ by shape (ring and outline, filled circle, label), never colour alone. *Bronze #865521* (`--palette-bronze`) exists as a token for metallic finishes only; it is not used for text or fills in the interface (the bronze in the supplied renders is part of the artwork). Neither colour is used for body copy, buttons or links.
 
 ## 2. Typography
 

@@ -29,7 +29,7 @@
 /* ---- Hero kit B: split hero with the supplied miniature, numbered offering markers, strip, editorial sections ---- */
 .sx-hero { padding-block: clamp(20px, 3.5vw, 48px) 0; }
 .sx-hero-grid { display: grid; grid-template-columns: minmax(0, 0.38fr) minmax(0, 0.62fr); gap: clamp(20px, 3vw, 48px); align-items: center; }
-.sx-copy h1 { margin-top: 12px; font-size: clamp(2.4rem, 2rem + 2.2vw, 3.4rem); overflow-wrap: normal; }
+.sx-copy h1 { margin-top: 12px; font-size: clamp(2.4rem, 2rem + 2.2vw, 3.4rem); overflow-wrap: break-word; }
 .sx-copy .lede { margin-top: 1.1rem; max-width: calc(34 * var(--ch-body)); }
 .sx-cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
 .sx-fig { margin: 0; padding-top: 56px; min-width: 0; }
@@ -92,3 +92,4 @@
 .sx-hero:has(.sx-mk[data-k="permanent-installations"]:is(:hover, :focus-visible), .sx-strip a[data-k="permanent-installations"]:is(:hover, :focus-visible)) .sx-strip a[data-k="permanent-installations"] i,
 .sx-page:not(:has(.sx-hero :is(.sx-mk, .sx-strip a):is(:hover, :focus-visible))):has(#permanent-installations:target) .sx-strip a[data-k="permanent-installations"] i { color: var(--champagne); }
 .sx-strip a:is(:hover, :focus-visible) { background: rgb(var(--brand-rgb) / 0.06); }
+.sol-media .photo-tag, .sx-photo .photo-tag { right: 8px; top: 8px; max-width: calc(100% - 16px); white-space: normal; line-height: 1.25; text-align: center; padding-inline: 6px; letter-spacing: 0.04em; overflow-wrap: anywhere; font-size: 0.56rem; box-sizing: border-box; border-radius: 10px; }

@@ -553,7 +553,7 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 .pm-offices .pm-li { width: auto; grid-template-columns: 14px auto auto; min-height: 44px; padding-inline: 12px; border-color: var(--line); }
 .pm-nm > span { overflow-wrap: normal; }
 .pm-arrow { color: var(--neon); font-size: 1rem; margin-left: 4px; }
-.pm-cols { grid-auto-rows: auto; }
+.pm-cols { grid-auto-rows: 1fr; }
 .pm-cols .pm-li { height: 100%; }
 @container (min-width: 32.5rem) { .pm-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (min-width: 38rem) { .pm-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
