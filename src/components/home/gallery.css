@@ -44,7 +44,7 @@
 
 .sr-info { margin-top: 24px; }
 .sr-info h3 { font-size: clamp(1.4rem, 2.4vw, 2rem); margin-top: 4px; }
-.sr-info p:not(.eyebrow) { color: #aac1c6; margin-top: 8px; max-width: 60ch; }
+.sr-info p:not(.eyebrow) { color: #aac1c6; margin-top: 8px; max-width: calc(60 * var(--ch-body)); }
 .sr-actions { display: flex; gap: 10px; flex-wrap: wrap; grid-column: 1 / -1; }
 /* discreet hint, mouse devices only */
 .stage-hint { display: none; margin: 12px 0 0; text-align: center; font-family: var(--font-code), monospace; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }

@@ -3,11 +3,11 @@
 .sol-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; } /* the single column may be narrower than the longest word inside it (enlarged text) */
 .sol { position: relative; padding: clamp(20px, 3.4vw, 40px); }
 .sol-alias { position: absolute; top: 0; }
-.sol h2 { font-size: clamp(1.5rem, 3vw, 2.3rem); margin-top: 10px; max-width: 22ch; }
+.sol h2 { font-size: clamp(1.5rem, 3vw, 2.3rem); margin-top: 10px; max-width: calc(22 * var(--ch-h2)); }
 .sol .sol-title { font-size: clamp(1.25rem, 2.2vw, 1.7rem); margin: 0; }
 .sol h3:not(.sol-title) { font-size: 0.82rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--neon); margin: 28px 0 10px; font-family: inherit; }
-.sol-sum { margin-top: 12px; max-width: 68ch; }
-.sol-answer, .sol-body { margin-top: 12px; max-width: 70ch; }
+.sol-sum { margin-top: 12px; max-width: calc(68 * var(--ch-body)); }
+.sol-answer, .sol-body { margin-top: 12px; max-width: calc(70 * var(--ch-body)); }
 .sol-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 32px; }
 .sol-cols ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; color: #c4d7db; }
 .sol-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0; }
@@ -19,7 +19,7 @@
 .sol-steps li { display: grid; gap: 4px; align-content: start; padding-top: 12px; border-top: 1px solid var(--line); }
 .sol-steps i { font-style: normal; color: var(--neon); font-size: 0.8rem; letter-spacing: 0.1em; }
 .sol-steps span { color: var(--muted); font-size: 0.92rem; }
-.sol-faqs { display: grid; gap: 8px; max-width: 78ch; }
+.sol-faqs { display: grid; gap: 8px; max-width: calc(78 * var(--ch-body)); }
 .sol-faqs details { border: 1px solid var(--line); border-radius: 12px; padding: 0 16px; }
 .sol-faqs summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
 .sol-faqs details > div { padding-bottom: 14px; color: #c4d7db; }

@@ -119,10 +119,10 @@
 .pj-open-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(var(--obsidian-rgb) / 0.25) 0%, rgb(var(--obsidian-rgb) / 0.2) 35%, rgb(var(--obsidian-rgb) / 0.9) 100%), linear-gradient(90deg, rgb(var(--obsidian-rgb) / 0.55), transparent 65%); }
 .pj-open-bg[data-media="failed"]::after { display: none; }
 .pj-open-text { width: 100%; max-width: var(--maxw); margin-inline: auto; padding: clamp(28px, 5vw, 64px) var(--gutter); }
-.pj-open .pj-title { margin-top: 12px; max-width: 18ch; font-size: clamp(2.2rem, 6vw, 4.6rem); line-height: 1.02; text-wrap: balance; }
-.pj-open .lede { margin-top: 16px; max-width: 60ch; color: #e4f3f5; }
+.pj-open .pj-title { margin-top: 12px; max-width: calc(18 * var(--ch-h1)); font-size: clamp(2.2rem, 6vw, 4.6rem); line-height: 1.02; text-wrap: balance; }
+.pj-open .lede { margin-top: 16px; max-width: calc(60 * var(--ch-body)); color: #e4f3f5; }
 .pj-facts { margin-top: 0; border-top: 0; padding-block: 26px; }
-.pj-sections .lede { max-width: 68ch; }
+.pj-sections .lede { max-width: calc(68 * var(--ch-body)); }
 .pj-sections section > h2 { position: relative; padding-top: 18px; }
 .pj-sections section > h2::before { content: ""; position: absolute; left: 0; top: 0; width: 44px; height: 2px; background: var(--brand); }
 @media (max-width: 700px) { .pj-open { min-height: clamp(360px, 70vh, 520px); } }

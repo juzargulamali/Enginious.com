@@ -122,7 +122,7 @@ const PAGES = ["/", "/technologies", "/work", "/company", "/contact", "/uae", "/
     const r = await p.evaluate(() => { const links = [...document.querySelectorAll(".footer-grid > div:last-child a")].filter((a) => /·/.test(a.textContent)); const g = document.querySelector(".footer-grid"); return { lines: links.map((a) => Math.round(a.getBoundingClientRect().height / parseFloat(getComputedStyle(a).lineHeight) )), cols: getComputedStyle(g).gridTemplateColumns.split(" ").length, over: g.scrollWidth > g.clientWidth + 1 }; });
     ok(`footer @${w}: four columns, every region link on one line, no overflow`, r.cols === 4 && r.lines.every((n) => n <= 1.6) && !r.over, JSON.stringify(r)); await c.close();
   }
-  for (const [route, w] of [["/europe", 390], ["/europe", 430], ["/europe", 360], ["/", 390]]) {
+  for (const [route, w] of [["/europe", 390], ["/europe", 430], ["/europe", 360], ["/work", 390], ["/work", 430], ["/", 390]]) {
     const c = await b.newContext({ viewport: { width: w, height: 844 } }); const p = await c.newPage(); const o = new URL(BASE).origin; await c.route((u) => u.origin !== o && u.protocol.startsWith("http"), (r) => r.abort());
     const cdp = await c.newCDPSession(p); await cdp.send("Network.enable"); await cdp.send("Network.setCacheDisabled", { cacheDisabled: true }); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 }); await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 });
     await p.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) __cls += e.value; }).observe({ type: "layout-shift", buffered: true }); });

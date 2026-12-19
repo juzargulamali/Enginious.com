@@ -16,8 +16,8 @@ export default async function Careers() {
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Careers", path: "/careers" }])} />
       <section className="container" style={{ paddingBlock: "clamp(32px, 6vw, 80px)" }}>
         <p className="eyebrow">Careers</p>
-        <h1 style={{ marginTop: 12, maxWidth: "14ch" }}>Build what comes next.</h1>
-        <p className="lede" style={{ marginTop: "1.25rem", maxWidth: "62ch" }}>Enginious is a team of engineers, creative artists and designers working across Dubai, Saudi Arabia and Poland.</p>
+        <h1 style={{ marginTop: 12, maxWidth: "calc(14 * var(--ch-h1))" }}>Build what comes next.</h1>
+        <p className="lede" style={{ marginTop: "1.25rem", maxWidth: "calc(62 * var(--ch-body))" }}>Enginious is a team of engineers, creative artists and designers working across Dubai, Saudi Arabia and Poland.</p>
       </section>
       <section className="container section" style={{ paddingTop: 0 }}>
         {c.roles.length === 0 ? (

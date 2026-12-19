@@ -8,7 +8,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
   return (
     <div className="container section" style={{ paddingTop: "clamp(48px, 8vw, 120px)" }}>
       <p className="eyebrow">Something went wrong</p>
-      <h1 style={{ marginTop: 12, maxWidth: "14ch" }}>This page couldn&apos;t load.</h1>
+      <h1 style={{ marginTop: 12, maxWidth: "calc(14 * var(--ch-h1))" }}>This page couldn&apos;t load.</h1>
       <p className="muted" style={{ marginTop: 16 }}>Please try again. If it keeps happening, email us{error.digest ? ` and quote reference ${error.digest}` : ""}.</p>
       <div style={{ display: "flex", gap: 12, marginTop: 28, flexWrap: "wrap" }}>
         <button type="button" className="btn btn-primary" onClick={reset}>Try again</button>

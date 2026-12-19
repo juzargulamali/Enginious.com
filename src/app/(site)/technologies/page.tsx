@@ -17,7 +17,7 @@ export default async function TechnologiesPage() {
     <div className="container section" style={{ paddingTop: "clamp(32px, 5vw, 64px)" }}>
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Technologies", path: "/technologies" }])} />
       <p className="eyebrow">Technologies · Digital showroom</p>
-      <h1 style={{ marginTop: 12, maxWidth: "14ch" }}>
+      <h1 style={{ marginTop: 12, maxWidth: "calc(14 * var(--ch-h1))" }}>
         Enter the world of <span className="accent">Enginious.</span>
       </h1>
       <p className="lede" style={{ margin: "1.25rem 0 2rem" }}>

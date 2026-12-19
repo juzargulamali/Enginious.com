@@ -19,8 +19,12 @@ Nothing in the build or in the browser contacts Google Fonts or any font CDN. Al
 
 ## Fallback metrics (why `adjustFontFallback` is off)
 `globals.css` defines `"Montserrat Fallback"`: one `@font-face` per weight (400, 500, 600, 700, 800) over local Arial (Arial Bold from 600; the metric-identical Liberation Sans and Arimo count as Arial on Linux and ChromeOS), with
-`size-adjust` measured so the Arial text is as wide as Montserrat at that weight (400 111.85%, 500 113.57%, 600 107.62%, 700 109.61%,
-800 111.76%; ascent/descent overrides are Montserrat's 96.8% / 25.1% divided by it). next/font's generated fallback measures the regular
+`size-adjust` measured so the Arial text is as wide as Montserrat at that weight (400 112.36%, 500 112.54%, 600 109.92%, 700 110.14%,
+800 111.20%; medians over the real texts of 18 public pages, except 800, which is the value that keeps every public h1 (16 pages x 4 phone widths) on the same number of lines before and after the swap, bar one 320 px case; ascent/descent overrides are Montserrat's 96.8% / 25.1% divided by it). next/font's generated fallback measures the regular
 weight only, so 800-weight headings were about 5% narrower in the fallback and re-wrapped when Montserrat loaded (a 37 px layout shift on the Europe
-page). To re-measure after changing the font files: load the latin file with `FontFace` in Chromium, compare `measureText` widths of a few
-representative strings against `Arial`/`bold Arial` at 40 px, and update the five values.
+page). To re-measure after changing the font files: load the latin file with `FontFace` in Chromium, compare `measureText` widths of the site's real headings, buttons and paragraphs against `Arial`/`bold Arial` at 40 px, and update the five values.
+
+### Measures in `ch` (why there is no `ch` unit in public CSS)
+`ch` is the width of "0" in the font in use: 0.685em in Montserrat 800 but 0.624em in the fallback. A heading limited to `16ch` was 9% narrower while the
+fallback was showing, so it wrapped one way and then re-wrapped when Montserrat arrived (this, not the letter widths, was most of the Europe / Work shifts).
+Use `calc(N * var(--ch-h1|--ch-h2|--ch-body))` (Montserrat's own "0" width at 800 / 700 / 400); `src/lib/brand.test.ts` fails on a bare `ch`.

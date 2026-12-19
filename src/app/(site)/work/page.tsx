@@ -16,7 +16,7 @@ export default function WorkPage() {
     <div className="container section" style={{ paddingTop: "clamp(32px, 5vw, 64px)" }}>
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Work", path: "/work" }])} />
       <p className="eyebrow">Work</p>
-      <h1 style={{ marginTop: 12, maxWidth: "14ch" }}>Explore our <span className="accent">work.</span></h1>
+      <h1 style={{ marginTop: 12, maxWidth: "calc(14 * var(--ch-h1))" }}>Explore our <span className="accent">work.</span></h1>
       <p className="lede" style={{ marginTop: "1.25rem" }}>
         Delivered projects across the UAE, Saudi Arabia and international events. Only completed work is listed here.
       </p>

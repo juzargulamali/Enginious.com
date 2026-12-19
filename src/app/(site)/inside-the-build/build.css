@@ -2,8 +2,8 @@
    Motion is limited to transform, opacity, clip-path and stroke-dashoffset, and every media frame reserves its height. */
 .ib { --ib-strip-h: 56px; --ib-header-h: 69px; overflow-x: clip; }
 .ib-head { padding-block: clamp(32px, 6vw, 80px) clamp(24px, 4vw, 48px); }
-.ib-head h1 { margin-top: 12px; max-width: 16ch; }
-.ib-intro { margin-top: 1.25rem; max-width: 62ch; }
+.ib-head h1 { margin-top: 12px; max-width: calc(16 * var(--ch-h1)); }
+.ib-intro { margin-top: 1.25rem; max-width: calc(62 * var(--ch-body)); }
 
 /* ---- Stage rail. Phones: a sticky, horizontally scrollable strip under the site header. */
 .ib-journey { position: relative; }
@@ -35,9 +35,9 @@
 .ib-stage-no { display: flex; align-items: baseline; gap: 0.6em; font-family: var(--font-code), ui-monospace, monospace; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
 .ib-stage-no-n { color: var(--brand); font-size: 0.95rem; letter-spacing: 0.08em; }
 .ib-stage-no-of { margin-left: -0.3em; }
-.ib-stage h2 { margin-top: 14px; font-size: clamp(1.7rem, 3.4vw, 2.7rem); max-width: 22ch; text-wrap: balance; }
-.ib-stage-sum { margin-top: 16px; max-width: 64ch; }
-.ib-body { margin-top: 16px; max-width: 68ch; color: #c4d7db; }
+.ib-stage h2 { margin-top: 14px; font-size: clamp(1.7rem, 3.4vw, 2.7rem); max-width: calc(22 * var(--ch-h2)); text-wrap: balance; }
+.ib-stage-sum { margin-top: 16px; max-width: calc(64 * var(--ch-body)); }
+.ib-body { margin-top: 16px; max-width: calc(68 * var(--ch-body)); color: #c4d7db; }
 .ib-body p + p, .ib-body ul, .ib-body ol { margin-top: 0.9em; }
 .ib-body ul, .ib-body ol { padding-left: 1.2rem; display: grid; gap: 6px; }
 .ib-body h2, .ib-body h3, .ib-body h4 { margin: 1.4em 0 0.5em; font-size: 1.1rem; letter-spacing: -0.01em; max-width: none; color: var(--text); }
@@ -84,7 +84,7 @@
 .ib-point::before { content: ""; position: absolute; left: 14.5px; top: 30px; bottom: 0; width: 1px; background: var(--line); }
 .ib-point:last-child::before { display: none; }
 .ib-point-t { font-weight: 600; line-height: 1.35; color: var(--text); }
-.ib-point-b { margin-top: 4px; font-size: 0.94rem; line-height: 1.55; color: var(--muted); max-width: 56ch; }
+.ib-point-b { margin-top: 4px; font-size: 0.94rem; line-height: 1.55; color: var(--muted); max-width: calc(56 * var(--ch-body)); }
 /* Stacked: the label sits beside the spine, which climbs to the bottom edge of the visual and ends in a dot. */
 .ib-show[data-visual] .ib-notes { position: relative; }
 .ib-show[data-visual] .ib-label { margin-left: 46px; }

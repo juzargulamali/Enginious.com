@@ -1,6 +1,6 @@
 .co-hero { position: relative; padding-block: clamp(110px, 11vw, 170px) clamp(40px, 6vw, 80px); overflow: clip; isolation: isolate; }
 .co-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(900px 520px at 80% 20%, rgb(var(--brand-rgb) / 0.18), transparent 62%), radial-gradient(700px 500px at 5% 80%, rgb(var(--brand-secondary-rgb) / 0.28), transparent 62%); }
-.co-hero h1 { max-width: 14ch; margin-top: 14px; }
+.co-hero h1 { max-width: calc(14 * var(--ch-h1)); margin-top: 14px; }
 .co-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(24px, 6vw, 96px); align-items: start; }
 .co-story p { color: #b9ced2; font-size: 1.08rem; } .co-story p + p { margin-top: 1rem; }
 .co-mv { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(14px, 2vw, 28px); margin-top: 48px; }
@@ -37,7 +37,7 @@
   .co-step .ico { grid-row: auto; }
   .co-step .n { margin-top: 14px; }
   .co-step h3 { margin-top: 6px; align-self: start; }
-  .co-step p { margin-top: 8px; align-self: start; max-width: 24ch; }
+  .co-step p { margin-top: 8px; align-self: start; max-width: calc(24 * var(--ch-body)); }
   .co-track { left: calc(var(--gap) / -2); right: calc(var(--gap) / -2); top: 36px; bottom: auto; width: auto; height: 2px; overflow: visible; background: linear-gradient(90deg, var(--neon-soft), var(--neon-dim)); }
   .co-step[data-first] .co-track, .co-step[data-last] .co-track { top: 36px; height: 2px; }
   .co-step[data-half-first] .co-track { left: 50%; } .co-step[data-half-last] .co-track { right: 50%; }

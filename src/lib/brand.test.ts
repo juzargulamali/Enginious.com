@@ -63,6 +63,13 @@ test("fonts: unicode ranges in src/fonts/index.ts equal the subsetting script, a
   assert.ok(!inRanges(0x600, r), "no Arabic is implemented yet");
 });
 
+test("measures: no public CSS or page uses the ch unit (it changes when the font swaps); the ch tokens are Montserrat's own zero widths", () => {
+  const files = walk("src").filter((f) => /\.(css|tsx)$/.test(f) && !/\(admin\)|components\/admin|\.test\./.test(f));
+  const bad = files.filter((f) => /(?<![\w.-])\d+(\.\d+)?ch\b/.test(read(f).replace(/\/\*[\s\S]*?\*\//g, "")));
+  assert.deepEqual(bad, [], "use calc(N * var(--ch-body|--ch-h2|--ch-h1)) instead of Nch");
+  const css = read("src/app/globals.css"); assert.match(css, /--ch-body: 0\.662em; --ch-h2: 0\.679em; --ch-h1: 0\.685em;/);
+});
+
 test("fonts: preload and display policy (text never invisible, only the primary face preloaded)", () => {
   const idx = read("src/fonts/index.ts").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.equal((idx.match(/display: "swap"/g) ?? []).length, 4);

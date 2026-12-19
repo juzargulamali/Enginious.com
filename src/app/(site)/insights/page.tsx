@@ -20,8 +20,8 @@ export default async function Insights() {
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Insights", path: "/insights" }])} />
       <section className="container" style={{ paddingBlock: "clamp(32px, 6vw, 80px)" }}>
         <p className="eyebrow">Insights</p>
-        <h1 style={{ marginTop: 12, maxWidth: "14ch" }}>Stories and guidance.</h1>
-        <p className="lede" style={{ marginTop: "1.25rem", maxWidth: "62ch" }}>Project stories, technology explainers and behind-the-scenes engineering from the Enginious team.</p>
+        <h1 style={{ marginTop: 12, maxWidth: "calc(14 * var(--ch-h1))" }}>Stories and guidance.</h1>
+        <p className="lede" style={{ marginTop: "1.25rem", maxWidth: "calc(62 * var(--ch-body))" }}>Project stories, technology explainers and behind-the-scenes engineering from the Enginious team.</p>
       </section>
       <section className="container section" style={{ paddingTop: 0 }}>
         {!lead ? (
