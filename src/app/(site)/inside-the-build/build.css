@@ -18,7 +18,7 @@
 .ib-rail-n { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 50%; background: var(--bg); font-family: var(--font-code), ui-monospace, monospace; font-size: 0.66rem; letter-spacing: 0.04em; color: var(--muted); transition: color 0.2s, border-color 0.2s, background-color 0.2s; }
 .ib-rail-item[data-done] .ib-rail-n { border-color: var(--brand-deep); color: var(--brand); }
 .ib-rail-link[aria-current="step"] { color: var(--text); }
-.ib-rail-link[aria-current="step"] .ib-rail-n { border-color: var(--brand); background: var(--brand); color: #00181b; font-weight: 600; }
+.ib-rail-link[aria-current="step"] .ib-rail-n { border-color: var(--brand); background: var(--brand); color: var(--on-brand); font-weight: 600; }
 /* Progress line: one segment after each step (track = ::before, fill = ::after, scaled in when the step is behind the reader). */
 .ib-rail-item::before, .ib-rail-item::after { content: ""; position: absolute; left: 100%; top: 50%; width: 28px; height: 1px; margin-left: 0; background: var(--line); pointer-events: none; }
 .ib-rail-item::after { background: var(--brand); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
@@ -56,7 +56,7 @@
 
 /* Built-in drawing: a faint drafting grid with corner marks, always tagged as an illustration. */
 .ib-drawing { color: var(--brand); }
-.ib-drawing::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(39, 205, 216, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(39, 205, 216, 0.07) 1px, transparent 1px); background-size: 6.25% 10%; mask-image: radial-gradient(120% 100% at 50% 50%, #000 40%, transparent 100%); -webkit-mask-image: radial-gradient(120% 100% at 50% 50%, #000 40%, transparent 100%); }
+.ib-drawing::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgb(var(--brand-rgb) / 0.07) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--brand-rgb) / 0.07) 1px, transparent 1px); background-size: 6.25% 10%; mask-image: radial-gradient(120% 100% at 50% 50%, #000 40%, transparent 100%); -webkit-mask-image: radial-gradient(120% 100% at 50% 50%, #000 40%, transparent 100%); }
 .ib-drawing::after { content: ""; position: absolute; inset: 12px; pointer-events: none; background:
     linear-gradient(var(--line-strong), var(--line-strong)) 0 0 / 14px 1px, linear-gradient(var(--line-strong), var(--line-strong)) 0 0 / 1px 14px,
     linear-gradient(var(--line-strong), var(--line-strong)) 100% 0 / 14px 1px, linear-gradient(var(--line-strong), var(--line-strong)) 100% 0 / 1px 14px,
@@ -66,7 +66,7 @@
 .ib-dgm { position: absolute; inset: 0; width: 100%; height: 100%; padding: 4% 6%; }
 .ib-d { stroke-dasharray: 1.02; stroke-dashoffset: 0; }
 .ib-d-dim { opacity: 0.45; }
-.ib-tag { position: absolute; left: 22px; bottom: 20px; z-index: 2; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: rgba(2, 7, 11, 0.7); font-family: var(--font-code), ui-monospace, monospace; font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: #9fc3c9; }
+.ib-tag { position: absolute; left: 22px; bottom: 20px; z-index: 2; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: rgb(var(--obsidian-rgb) / 0.7); font-family: var(--font-code), ui-monospace, monospace; font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: #9fc3c9; }
 
 /* Further photographs: a scroll-snap strip. */
 .ib-strip { display: flex; gap: 12px; margin: 0; padding: 2px 2px 8px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--brand-deep) transparent; }
@@ -115,13 +115,13 @@
 .ib-cmp { --pos: 50%; touch-action: pan-y; }
 .ib-cmp-layer { position: absolute; inset: 0; }
 .ib-cmp-top { clip-path: inset(0 calc(100% - var(--pos)) 0 0); }
-.ib-cmp-label { position: absolute; bottom: 12px; z-index: 2; max-width: 44%; padding: 4px 10px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 999px; background: rgba(2, 7, 11, 0.68); font-family: var(--font-code), ui-monospace, monospace; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: #e8f3f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ib-cmp-label { position: absolute; bottom: 12px; z-index: 2; max-width: 44%; padding: 4px 10px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 999px; background: rgb(var(--obsidian-rgb) / 0.68); font-family: var(--font-code), ui-monospace, monospace; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: #e8f3f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ib-cmp-label-before { left: 12px; }
 .ib-cmp-label-after { right: 12px; }
 /* The handle is a full-width layer moved by transform, so its percentage is the frame's width. */
 .ib-cmp-handle { position: absolute; inset: 0; z-index: 3; pointer-events: none; transform: translateX(var(--pos)); }
-.ib-cmp-handle::before { content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; background: var(--brand); box-shadow: 0 0 0 1px rgba(2, 7, 11, 0.35); }
-.ib-cmp-grip { position: absolute; left: -22px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border: 2px solid var(--brand); border-radius: 50%; background: rgba(2, 7, 11, 0.82); }
+.ib-cmp-handle::before { content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; background: var(--brand); box-shadow: 0 0 0 1px rgb(var(--obsidian-rgb) / 0.35); }
+.ib-cmp-grip { position: absolute; left: -22px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border: 2px solid var(--brand); border-radius: 50%; background: rgb(var(--obsidian-rgb) / 0.82); }
 .ib-cmp-grip::before, .ib-cmp-grip::after { content: ""; position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border: solid var(--brand); border-width: 0 0 2px 2px; }
 .ib-cmp-grip::before { left: 10px; transform: rotate(45deg); }
 .ib-cmp-grip::after { right: 10px; transform: rotate(-135deg); }
@@ -135,7 +135,7 @@
 .ib-cmp:focus-within .ib-cmp-grip { background: var(--brand-deep); }
 @supports selector(:has(*)) {
   .ib-cmp:focus-within { outline: none; }
-  .ib-cmp:focus-within .ib-cmp-grip { background: rgba(2, 7, 11, 0.82); }
+  .ib-cmp:focus-within .ib-cmp-grip { background: rgb(var(--obsidian-rgb) / 0.82); }
   .ib-cmp:has(.ib-cmp-range:focus-visible) { outline: 2px solid var(--brand); outline-offset: 3px; }
   .ib-cmp:has(.ib-cmp-range:focus-visible) .ib-cmp-grip { background: var(--brand-deep); }
 }

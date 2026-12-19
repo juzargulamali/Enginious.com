@@ -1,7 +1,7 @@
 /* Client logo node: the rounded container, its states and the logo inside it. Shared by the public client showcase and the CMS live preview,
    so the preview shows exactly what the website shows. Geometry numbers here are mirrored in lib/client-logo.ts (GEOMETRY) and a test
    keeps the two in step. */
-.cl-node, .cl-stage .cl-node { --neon: var(--neon-c, #46e9f3); --cl-h: 72px; --cl-inset: 6px; --cl-scale: 1; --cl-w-portrait: 92px; --cl-w-square: 92px; --cl-w-landscape: 176px; --cl-w-wide: 232px; }
+.cl-node, .cl-stage .cl-node { --neon: var(--neon-c, var(--neon)); --cl-h: 72px; --cl-inset: 6px; --cl-scale: 1; --cl-w-portrait: 92px; --cl-w-square: 92px; --cl-w-landscape: 176px; --cl-w-wide: 232px; }
 @media (max-width: 1024px) { .cl-node { --cl-h: 68px; --cl-scale: 0.94; --cl-w-portrait: 86px; --cl-w-square: 86px; --cl-w-landscape: 164px; --cl-w-wide: 216px; } }
 @media (max-width: 760px) { .cl-node { --cl-h: 64px; --cl-inset: 5px; --cl-scale: 0.88; --cl-w-portrait: 80px; --cl-w-square: 80px; --cl-w-landscape: 148px; --cl-w-wide: 188px; } }
 /* The CMS preview picks the mode itself (a narrow editor column is not a narrow phone). Same numbers, chosen by attribute. */
@@ -9,10 +9,10 @@
 .cl-stage[data-mode="tablet"] .cl-node { --cl-h: 68px; --cl-inset: 6px; --cl-scale: 0.94; --cl-w-portrait: 86px; --cl-w-square: 86px; --cl-w-landscape: 164px; --cl-w-wide: 216px; }
 .cl-stage[data-mode="mobile"] .cl-node { --cl-h: 64px; --cl-inset: 5px; --cl-scale: 0.88; --cl-w-portrait: 80px; --cl-w-square: 80px; --cl-w-landscape: 148px; --cl-w-wide: 188px; }
 
-.cl-node { min-height: 46px; padding: 0 1.05rem; border-radius: 999px; border: 1px solid rgba(70, 233, 243, 0.2); background: rgba(3, 14, 22, 0.88); color: #cfe6ea; cursor: pointer; font: inherit; font-size: 0.9rem; transition: border-color 0.25s, color 0.25s, transform 0.25s, background 0.25s; }
-.cl-node:hover, .cl-node[data-state="hover"] { border-color: rgba(70, 233, 243, 0.6); color: #fff; }
+.cl-node { min-height: 46px; padding: 0 1.05rem; border-radius: 999px; border: 1px solid rgb(var(--neon-rgb) / 0.2); background: rgba(3, 14, 22, 0.88); color: #cfe6ea; cursor: pointer; font: inherit; font-size: 0.9rem; transition: border-color 0.25s, color 0.25s, transform 0.25s, background 0.25s; }
+.cl-node:hover, .cl-node[data-state="hover"] { border-color: rgb(var(--neon-rgb) / 0.6); color: #fff; }
 .cl-node:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.cl-node[data-on], .cl-node[data-state="selected"] { border-color: var(--neon); background: rgba(70, 233, 243, 0.16); color: #fff; transform: scale(1.12); box-shadow: 0 0 28px rgba(70, 233, 243, 0.35); position: relative; z-index: 2; }
+.cl-node[data-on], .cl-node[data-state="selected"] { border-color: var(--neon); background: rgb(var(--neon-rgb) / 0.16); color: #fff; transform: scale(1.12); box-shadow: 0 0 28px rgb(var(--neon-rgb) / 0.35); position: relative; z-index: 2; }
 .cl-node[data-rel="agency"], .cl-node[data-rel="partner"] { border-style: dashed; }
 
 /* A node that shows a logo: every logo container has the same height; only the width follows the logo's shape (four standard widths). */
@@ -43,7 +43,7 @@
 .cl-node .nm { display: block; }
 
 /* The CMS preview stage uses the site's own dark field look. */
-.cl-stage { --neon-c: #46e9f3; position: relative; border-radius: 22px; border: 1px solid rgba(39, 205, 216, 0.2); background: radial-gradient(90% 120% at 50% 0%, rgba(39, 205, 216, 0.1), transparent 70%), rgba(2, 10, 16, 0.92); padding: 22px 18px; color: #cfe6ea; }
+.cl-stage { --neon-c: var(--neon); position: relative; border-radius: 22px; border: 1px solid rgb(var(--brand-rgb) / 0.2); background: radial-gradient(90% 120% at 50% 0%, rgb(var(--brand-rgb) / 0.1), transparent 70%), rgba(2, 10, 16, 0.92); padding: 22px 18px; color: #cfe6ea; }
 .cl-stage-row { display: flex; flex-wrap: wrap; gap: 12px 18px; justify-content: center; align-items: center; list-style: none; margin: 0; padding: 14px 10px; }
 .cl-stage .cl-node { cursor: default; }
 .cl-node .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

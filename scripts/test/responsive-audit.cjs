@@ -59,6 +59,8 @@ const measure = () => {
   const worker = async () => {
     for (;;) { const j = jobs.shift(); if (!j) return;
       const ctx = await b.newContext({ viewport: { width: j.vp.w, height: j.vp.h }, deviceScaleFactor: process.env.SHOTS ? j.vp.dpr : 1 }); const p = await ctx.newPage();
+      // anything outside the app under test (video thumbnails, embeds) fails at once instead of waiting on the build session's blocked network; both builds are measured the same way
+      if (process.env.BLOCK_EXTERNAL) await ctx.route((u) => !u.href.startsWith(BASE) && u.protocol.startsWith("http"), (r) => r.abort());
       if (j.text !== 100) await p.addInitScript((z) => { const put = () => { const s = document.createElement("style"); s.textContent = `html { font-size: ${z}% !important; }`; (document.head || document.documentElement).appendChild(s); }; if (document.head) put(); else document.addEventListener("DOMContentLoaded", put); }, j.text);
       const row = { route: j.route, viewport: j.vp.name, mode: j.vp.mode, text: j.text, side: [], clip: [], cut: [], scrolls: false };
       try {

@@ -52,7 +52,7 @@ export function organizationLd(c: SiteContent) {
     ...withOrigin((o) => ({ url: o })),
     ...(s.tagline ? { slogan: s.tagline } : { slogan: "Driven by innovation" }),
     ...(s.defaultSeo.description ? { description: s.defaultSeo.description } : {}),
-    ...withOrigin(() => ({ logo: abs("/brand/enginious-mark.svg") })),
+    ...withOrigin(() => ({ logo: abs("/brand/enginious-horizontal-light.png") })),
     email: s.contactEmail,
     telephone: s.contactPhone,
     address: { "@type": "PostalAddress", addressLocality: OFFICE_STANDARD.uae.city, addressCountry: OFFICE_STANDARD.uae.countryCode },

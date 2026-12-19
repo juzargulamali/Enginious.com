@@ -1,0 +1,18 @@
+# Self-hosted fonts
+
+Nothing in the build or in the browser contacts Google Fonts or any font CDN. All fonts are committed here and loaded with `next/font/local` from `src/fonts/index.ts`.
+
+| Font | Used for | Source | Licence | Files (variable, subset) |
+|---|---|---|---|---|
+| **Montserrat** | All headings, body text, navigation, buttons (the brand typeface, kit slide 5) | Official repository <https://github.com/JulietaUla/Montserrat>, `fonts/variable/Montserrat[wght].ttf`, commit `555facfb2a18c72c3c0380f0d9c0f060453a9058` (27 March 2026) | SIL Open Font License 1.1 (`montserrat/OFL.txt`) | `Montserrat-Variable-latin.woff2` (37 KB), `Montserrat-Variable-latin-ext.woff2` (40 KB); weight axis 400 to 800 |
+| **Geist Mono** | Small technical labels, counters, references (the existing specialist typography, kept) | npm package `geist` 1.10.0 by Vercel, `dist/fonts/geist-mono/GeistMono-Variable.ttf` (<https://github.com/vercel/geist-font>) | SIL Open Font License 1.1 (`geist-mono/OFL.txt`) | `GeistMono-Variable-latin.woff2` (14 KB), `GeistMono-Variable-latin-ext.woff2` (8 KB); weight axis 400 to 600 |
+
+**Not included, on purpose:** Besan (the logo typeface; only a demo was supplied and it must not be embedded; the logo is used as supplied artwork), "GE SS Two" (licensed Arabic face named in the kit, not supplied), italics (the site uses none), Geist Sans and Sora (removed in this change).
+
+## Character coverage
+`latin` = Basic Latin, Latin-1, general punctuation, euro, trademark, a few arrows. `latin-ext` = Latin Extended-A and B (Polish, Czech, Hungarian, Romanian, Turkish, Baltic and more) and currency symbols. Each is its own `@font-face` with a `unicode-range`, so a page of plain English downloads only the `latin` file; a page with "Poznań" or "Łódź" also downloads `latin-ext`. Polish is covered completely (tested in `src/fonts/fonts.test.ts`). Vietnamese, Cyrillic and Greek are not included.
+
+## Maintenance
+* To change a subset or update a font, edit and run `scripts/fonts/subset.sh` (needs `pip install fonttools brotli`), review the size change and commit the new WOFF2 files. The build never runs it.
+* Keep the licence files next to the fonts. Do not add a font without an open licence that allows self-hosting and embedding.
+* Arabic later: add a third `localFont` (a licensed or OFL Arabic face, e.g. Noto Sans Arabic) with `declarations: [{ prop: "unicode-range", value: "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF" }]` and `preload: false`, put its variable in the `fontVariables` string in `index.ts`, and insert `var(--font-arabic)` into `--font-sans` and `--font-display` (`src/app/globals.css`, "FONT STACKS") before `system-ui`. Nothing else changes: per-glyph fallback picks it only for Arabic characters. Right-to-left layout (`dir="rtl"`, logical properties) is a separate piece of work and is not done.
