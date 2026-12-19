@@ -16,3 +16,11 @@ Nothing in the build or in the browser contacts Google Fonts or any font CDN. Al
 * To change a subset or update a font, edit and run `scripts/fonts/subset.sh` (needs `pip install fonttools brotli`), review the size change and commit the new WOFF2 files. The build never runs it.
 * Keep the licence files next to the fonts. Do not add a font without an open licence that allows self-hosting and embedding.
 * Arabic later: add a third `localFont` (a licensed or OFL Arabic face, e.g. Noto Sans Arabic) with `declarations: [{ prop: "unicode-range", value: "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF" }]` and `preload: false`, put its variable in the `fontVariables` string in `index.ts`, and insert `var(--font-arabic)` into `--font-sans` and `--font-display` (`src/app/globals.css`, "FONT STACKS") before `system-ui`. Nothing else changes: per-glyph fallback picks it only for Arabic characters. Right-to-left layout (`dir="rtl"`, logical properties) is a separate piece of work and is not done.
+
+## Fallback metrics (why `adjustFontFallback` is off)
+`globals.css` defines `"Montserrat Fallback"`: one `@font-face` per weight (400, 500, 600, 700, 800) over local Arial (Arial Bold from 600; the metric-identical Liberation Sans and Arimo count as Arial on Linux and ChromeOS), with
+`size-adjust` measured so the Arial text is as wide as Montserrat at that weight (400 111.85%, 500 113.57%, 600 107.62%, 700 109.61%,
+800 111.76%; ascent/descent overrides are Montserrat's 96.8% / 25.1% divided by it). next/font's generated fallback measures the regular
+weight only, so 800-weight headings were about 5% narrower in the fallback and re-wrapped when Montserrat loaded (a 37 px layout shift on the Europe
+page). To re-measure after changing the font files: load the latin file with `FontFace` in Chromium, compare `measureText` widths of a few
+representative strings against `Arial`/`bold Arial` at 40 px, and update the five values.

@@ -51,7 +51,7 @@ Montserrat replaces Sora (display) and Geist (body). Geist Mono stays because th
 ### Self-hosting
 * Files, sources, licences and the exact subsetting commands: `src/fonts/README.md`. Loaded with `next/font/local` in `src/fonts/index.ts`; nothing is fetched from Google or any CDN at build time or in the browser.
 * Variable WOFF2, weight axis only, Latin and Latin Extended as separate faces with `unicode-range` (Polish, Czech, Hungarian, Romanian, Turkish, Baltic and more are covered; tested). A page of plain English downloads one Montserrat file (37 KB); a page with "Poznań" also downloads the Latin Extended file (40 KB).
-* `font-display: swap` (text is never invisible) with a size-adjusted Arial fallback generated from the font's own metrics; only the Montserrat Latin file is preloaded.
+* `font-display: swap` (text is never invisible) with a per-weight metric-matched Arial fallback (`Montserrat Fallback` in `globals.css`; Arial Bold from weight 600, sizes measured against Montserrat at each weight so headings do not re-wrap when the font arrives); only the Montserrat Latin file is preloaded.
 * **Arabic later:** `src/fonts/README.md`, "Arabic later". Nothing Arabic is implemented.
 * The earlier production deployment that failed during Google Font processing (and passed on redeploy) cannot recur from this cause: `next build` was run with no network at all (`unshare -rn`, no cache) and passes.
 

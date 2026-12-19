@@ -86,11 +86,11 @@ const PAGES = ["/", "/technologies", "/work", "/company", "/contact", "/uae", "/
       const right = Math.max(...[...document.querySelector(".site-header .bar").children].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.getBoundingClientRect().right));
       return { kind: shown.className, src: new URL(shown.src).pathname, w: sr.width, h: sr.height, nat: [shown.naturalWidth, shown.naturalHeight], gap: nb.length ? Math.min(...nb) - lr.right : 999, label: link.getAttribute("aria-label"), href: new URL(link.href).pathname, text: link.textContent.trim(), over: right - (br.right - pr), scroll: document.documentElement.scrollWidth > innerWidth + 1, rem: parseFloat(getComputedStyle(document.documentElement).fontSize) }; });
     const compact = r.kind === "logo-s";
-    ok(`@${w}: header shows the official ${compact ? "symbol" : "horizontal logo"} (${r.src})`, compact ? r.src === "/brand/enginious-mark.svg" : r.src === "/brand/enginious-horizontal-dark.png", r.src);
+    ok(`@${w}: header shows the official ${compact ? "symbol" : "horizontal logo"} (${r.src})`, compact ? r.src === "/brand/enginious-mark.svg" : r.src === "/brand/enginious-horizontal-dark.svg", r.src);
     ok(`@${w}: horizontal logo at 360 px and below is replaced by the symbol only when the bar is narrower than 21.78rem`, (w >= 390) === !compact || w === 375 || w === 360 || w === 320 || w < 390);
-    ok(`@${w}: proportions are exactly the artwork's`, compact ? Math.abs(r.w / r.h - 146 / 104) < 0.01 : Math.abs(r.w / r.h - 392 / 64) < 0.01, `${r.w}x${r.h}`);
+    ok(`@${w}: proportions are exactly the artwork's`, compact ? Math.abs(r.w / r.h - 88.721 / 63.018) < 0.01 : Math.abs(r.w / r.h - 391.213 / 63.018) < 0.01, `${r.w}x${r.h}`);
     ok(`@${w}: kit minimum on screen (horizontal 180 px, symbol 32 px)`, compact ? r.w >= 32 : r.w >= 180, String(r.w));
-    ok(`@${w}: natural size is the supplied artwork`, compact ? r.nat[0] > 0 : (r.nat[0] === 392 && r.nat[1] === 64), r.nat.join("x"));
+    ok(`@${w}: natural size is the supplied artwork`, compact ? r.nat[0] > 0 : (Math.abs(r.nat[0] - 391.213) < 1 && Math.abs(r.nat[1] - 63.018) < 1), r.nat.join("x"));
     ok(`@${w}: clear space to the next item is at least half the symbol height (${Math.round(r.h / 2)} px)`, r.gap >= r.h / 2, String(r.gap));
     ok(`@${w}: link name "Enginious home", goes to /, has no text of its own`, r.label === "Enginious home" && r.href === "/" && r.text === "", JSON.stringify([r.label, r.href, r.text]));
     ok(`@${w}: header does not overflow its container or scroll sideways`, r.over <= 0.5 && !r.scroll, `${r.over}`);
@@ -100,11 +100,11 @@ const PAGES = ["/", "/technologies", "/work", "/company", "/contact", "/uae", "/
     await p.locator(".site-header .logo-link").click(); await p.waitForURL(BASE + "/"); ok("clicking the logo goes to the homepage", true);
     await p.goto(BASE + "/company", { waitUntil: "load" });
     const f = await p.evaluate(() => { const i = document.querySelector(".site-footer .logo-h"); const r = i.getBoundingClientRect(); return { src: new URL(i.src).pathname, ratio: r.width / r.height, w: r.width, loaded: i.naturalWidth }; });
-    ok("footer shows the official horizontal logo (dark) at native proportions and >= 180 px", f.src === "/brand/enginious-horizontal-dark.png" && Math.abs(f.ratio - 392 / 64) < 0.01 && f.w >= 180 && f.loaded === 392, JSON.stringify(f));
+    ok("footer shows the official horizontal logo (dark) at native proportions and >= 180 px", f.src === "/brand/enginious-horizontal-dark.svg" && Math.abs(f.ratio - 391.213 / 63.018) < 0.01 && f.w >= 180 && f.loaded > 0, JSON.stringify(f));
     const head = await p.evaluate(() => ({ icons: [...document.querySelectorAll("link[rel~=icon], link[rel=apple-touch-icon]")].map((l) => `${l.rel}:${new URL(l.href).pathname.replace(/\.[a-z0-9]{8,}\./, ".#.")}`), og: document.querySelector('meta[property="og:image"]')?.content || null, robots: document.querySelector('meta[name=robots]')?.content }));
     ok("favicon (ico + svg) and apple touch icon are declared", head.icons.some((i) => /ico/.test(i)) && head.icons.some((i) => /icon.*svg/.test(i)) && head.icons.some((i) => /apple/.test(i)), head.icons.join());
     ok("indexing restrictions unchanged (noindex)", /noindex/.test(head.robots || ""), head.robots);
-    for (const u of ["/favicon.ico", "/icon.svg", "/apple-icon.png", "/brand/enginious-share.png", "/brand/enginious-horizontal-dark.png", "/brand/enginious-horizontal-light.png", "/brand/enginious-mark.svg", "/brand/enginious-mark-light.svg"]) { const r = await fetch(BASE + u); ok(`${u} is served (200, image)`, r.status === 200 && /image/.test(r.headers.get("content-type") || ""), `${r.status} ${r.headers.get("content-type")}`); }
+    for (const u of ["/favicon.ico", "/icon.svg", "/apple-icon.png", "/brand/enginious-share.png", "/brand/enginious-horizontal-dark.svg", "/brand/enginious-horizontal-light.svg", "/brand/enginious-horizontal-light.png", "/brand/enginious-mark.svg", "/brand/enginious-mark-light.svg"]) { const r = await fetch(BASE + u); ok(`${u} is served (200, image)`, r.status === 200 && /image/.test(r.headers.get("content-type") || ""), `${r.status} ${r.headers.get("content-type")}`); }
     for (const u of ["/brand/enginious-horizontal-source.svg", "/brand/enginious-primary-source.svg"]) { const r = await fetch(BASE + u); ok(`${u} (BESAN-dependent source) is no longer served`, r.status === 404, String(r.status)); }
     await c.close(); }
 
@@ -114,6 +114,20 @@ const PAGES = ["/", "/technologies", "/work", "/company", "/contact", "/uae", "/
     await p.goto(BASE + "/", { waitUntil: "load" }); await p.waitForTimeout(500);
     const r = await p.evaluate(() => ({ scroll: document.documentElement.scrollWidth > innerWidth + 1, visible: [...document.querySelectorAll(".site-header .logo-link img")].some((i) => i.offsetWidth > 0), menu: !!document.querySelector(".menu-btn") && document.querySelector(".menu-btn").getBoundingClientRect().right <= innerWidth + 1 }));
     ok(`200% text @${w}: a logo is visible, the Menu button is inside the screen, no sideways scroll`, r.visible && r.menu && !r.scroll, JSON.stringify(r)); await c.close();
+  }
+
+  // ---- 9. footer columns (desktop): the longest region link stays on one line; nothing overflows. Phone, throttled: the Europe page does not shift when the font arrives
+  for (const w of [1024, 1280, 1440, 1920]) {
+    const c = await b.newContext({ viewport: { width: w, height: 900 } }); const p = await c.newPage(); await p.goto(BASE + "/company", { waitUntil: "load" }); await p.waitForTimeout(400);
+    const r = await p.evaluate(() => { const links = [...document.querySelectorAll(".footer-grid > div:last-child a")].filter((a) => /·/.test(a.textContent)); const g = document.querySelector(".footer-grid"); return { lines: links.map((a) => Math.round(a.getBoundingClientRect().height / parseFloat(getComputedStyle(a).lineHeight) )), cols: getComputedStyle(g).gridTemplateColumns.split(" ").length, over: g.scrollWidth > g.clientWidth + 1 }; });
+    ok(`footer @${w}: four columns, every region link on one line, no overflow`, r.cols === 4 && r.lines.every((n) => n <= 1.6) && !r.over, JSON.stringify(r)); await c.close();
+  }
+  for (const [route, w] of [["/europe", 390], ["/europe", 430], ["/europe", 360], ["/", 390]]) {
+    const c = await b.newContext({ viewport: { width: w, height: 844 } }); const p = await c.newPage(); const o = new URL(BASE).origin; await c.route((u) => u.origin !== o && u.protocol.startsWith("http"), (r) => r.abort());
+    const cdp = await c.newCDPSession(p); await cdp.send("Network.enable"); await cdp.send("Network.setCacheDisabled", { cacheDisabled: true }); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 }); await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 });
+    await p.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) __cls += e.value; }).observe({ type: "layout-shift", buffered: true }); });
+    await p.goto(BASE + route, { waitUntil: "load" }); await p.waitForTimeout(2500); const cls = await p.evaluate(() => window.__cls);
+    console.log(`  CLS (phone profile, 4x CPU, 1.6 Mbps) ${route} @${w}: ${cls.toFixed(4)}`); ok(`CLS ${route} @${w} under the throttled phone profile is below 0.1`, cls < 0.1, String(cls)); await c.close();
   }
   await b.close();
   console.log(`brand-e2e: ${pass} pass, ${fail} fail`); process.exit(fail ? 1 : 0);

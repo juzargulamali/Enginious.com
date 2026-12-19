@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+/* MONTSERRAT FALLBACK (metric-matched, per weight). The faces below stand in for Montserrat while it loads, sized so that Arial
+   (Bold for 600 and up) takes the same width as Montserrat at that weight: line breaks, and therefore heights, stay the same when the
+   real font arrives. size-adjust is measured (see src/fonts/README.md); ascent/descent are Montserrat's 96.8% / 25.1% divided by it.
+   next/font's own single generated fallback is switched off for the same reason: it is measured on the regular weight only, so
+   800-weight headings came out about 5% narrower and re-wrapped on swap (a 37px shift on the Europe page). */
+@font-face { font-family: "Montserrat Fallback"; font-weight: 400; font-style: normal; src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Arimo"), local("Helvetica"); size-adjust: 111.85%; ascent-override: 86.54%; descent-override: 22.44%; line-gap-override: 0%; }
+@font-face { font-family: "Montserrat Fallback"; font-weight: 500; font-style: normal; src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Arimo"), local("Helvetica"); size-adjust: 113.57%; ascent-override: 85.23%; descent-override: 22.10%; line-gap-override: 0%; }
+@font-face { font-family: "Montserrat Fallback"; font-weight: 600; font-style: normal; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Arimo Bold"), local("Helvetica Bold"); size-adjust: 107.62%; ascent-override: 89.95%; descent-override: 23.32%; line-gap-override: 0%; }
+@font-face { font-family: "Montserrat Fallback"; font-weight: 700; font-style: normal; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Arimo Bold"), local("Helvetica Bold"); size-adjust: 109.61%; ascent-override: 88.31%; descent-override: 22.90%; line-gap-override: 0%; }
+@font-face { font-family: "Montserrat Fallback"; font-weight: 800; font-style: normal; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Arimo Bold"), local("Helvetica Bold"); size-adjust: 111.76%; ascent-override: 86.61%; descent-override: 22.46%; line-gap-override: 0%; }
+
 /*
   ENGINIOUS BRAND TOKENS. The single place where colour and type are defined for the public website.
   Source: Enginious Brand Kit 03.1 (slides 6 to 8). Raw palette first, then SEMANTIC tokens; components use the semantic ones.
@@ -85,7 +96,7 @@
   /* FONT STACKS. The variables --font-montserrat(-ext) and --font-mono-latin / --font-mono-ext are defined on <html> by src/fonts/index.ts.
      The -ext face is listed first: it only has Latin Extended glyphs, so Latin text falls straight through to the next face.
      Arabic later: add its variable before system-ui (src/fonts/README.md). */
-  --font-body: var(--font-montserrat-ext), var(--font-montserrat), system-ui, "Segoe UI", sans-serif;
+  --font-body: var(--font-montserrat-ext), var(--font-montserrat), "Montserrat Fallback", system-ui, "Segoe UI", sans-serif;
   --font-display: var(--font-body);
   --font-code: var(--font-mono-ext), var(--font-mono-latin), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
@@ -260,12 +271,14 @@ a { color: inherit; text-decoration: none; }
 
 /* Footer */
 .site-footer { border-top: 1px solid var(--line); padding-block: 56px 36px; margin-top: 40px; color: var(--muted); font-size: 0.9rem; }
-.footer-grid { display: grid; gap: 2rem; grid-template-columns: 1.4fr repeat(3, 1fr); }
+/* Column weights follow the content: the Regions column holds the longest single-line links ("Saudi Arabia · Saudi Arabia Branch") and gets the
+   widest share with a floor of 15.5rem, the blurb column (a paragraph) is the one that gives. Four columns only from 981px, where that floor fits. */
+.footer-grid { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(15.5rem, 1.3fr); }
 .footer-grid h2 { line-height: inherit; margin: 0 0 0.75rem; color: #fff; font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; font-family: var(--font-code), monospace; font-weight: 500; }
 .footer-grid > div:not(:first-child) a { display: block; padding: 0.2rem 0; }
 .footer-grid a:hover { color: #fff; }
 /* minmax(0, 1fr) and wrapping: with enlarged text a long link shrinks its column and wraps instead of widening the page. */
-@media (max-width: 800px) { .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 980px) { .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .footer-grid > div { min-width: 0; overflow-wrap: break-word; }
 /* Under 20rem of footer width (only reached with enlarged text; a 320 px screen at the default size is exactly 20rem) the columns stack. */
 .site-footer { container: ftr / inline-size; }

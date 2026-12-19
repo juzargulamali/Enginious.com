@@ -3,7 +3,9 @@
 // supplied, the colour tokens of Brand Kit 03.1 and their contrast. (Rendering, loading and overflow are in scripts/test/brand-e2e.cjs.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, existsSync, mkdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const ROOT = new URL("../..", import.meta.url).pathname;
@@ -65,13 +67,16 @@ test("fonts: preload and display policy (text never invisible, only the primary 
   const idx = read("src/fonts/index.ts").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.equal((idx.match(/display: "swap"/g) ?? []).length, 4);
   assert.equal((idx.match(/preload: true/g) ?? []).length, 1, "exactly one preloaded font file");
-  assert.match(idx, /Montserrat-Variable-latin\.woff2",\s*\n\s*weight: "400 800", style: "normal", display: "swap", preload: true, adjustFontFallback: "Arial"/);
+  assert.match(idx, /Montserrat-Variable-latin\.woff2",\s*\n\s*weight: "400 800", style: "normal", display: "swap", preload: true, adjustFontFallback: false/);
+  const css = read("src/app/globals.css");
+  for (const w of [400, 500, 600, 700, 800]) assert.match(css, new RegExp(`font-family: "Montserrat Fallback"; font-weight: ${w};[^}]*size-adjust: 1\\d\\d\\.\\d+%`), `metric-matched fallback face for weight ${w}`);
+  assert.match(css, /--font-body: var\(--font-montserrat-ext\), var\(--font-montserrat\), "Montserrat Fallback"/);
   assert.equal(read("src/app/layout.tsx").includes("fontVariables"), true);
 });
 
 test("typography tokens: Montserrat leads body and display stacks, Geist Mono only for technical labels", () => {
   const css = read("src/app/globals.css");
-  assert.match(css, /--font-body: var\(--font-montserrat-ext\), var\(--font-montserrat\), system-ui/);
+  assert.match(css, /--font-body: var\(--font-montserrat-ext\), var\(--font-montserrat\), "Montserrat Fallback", system-ui/);
   assert.match(css, /--font-display: var\(--font-body\);/);
   assert.match(css, /--font-code: var\(--font-mono-ext\), var\(--font-mono-latin\)/);
   assert.ok(!/Sora|Geist\b(?! Mono)/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
@@ -80,28 +85,55 @@ test("typography tokens: Montserrat leads body and display stacks, Geist Mono on
 // ---------- logo assets ----------
 const png = (f: string) => { const b = readFileSync(join(ROOT, f)); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), alpha: b[25] === 6 || b[25] === 4 }; };
 
-test("logo: supplied horizontal PNGs are present, byte-for-byte official dimensions, transparent", () => {
-  for (const t of ["dark", "light"]) { const p = png(`public/brand/enginious-horizontal-${t}.png`); assert.deepEqual([p.w, p.h, p.alpha], [392, 64, true]); }
+test("logo: the light PNG (JSON-LD only) and the share image and icons have the official sizes", () => {
+  const p = png("public/brand/enginious-horizontal-light.png"); assert.deepEqual([p.w, p.h, p.alpha], [392, 64, true]);
   const share = png("public/brand/enginious-share.png"); assert.deepEqual([share.w, share.h], [1200, 630]);
   assert.deepEqual(png("src/app/apple-icon.png"), { w: 180, h: 180, alpha: true });
+  assert.ok(!existsSync(join(ROOT, "public/brand/enginious-horizontal-dark.png")), "the dark horizontal logo is served as SVG only");
 });
 
-test("logo: symbol SVGs are vector shapes only (no text) with the official colours; icon.svg is the dark symbol", () => {
-  const dark = read("public/brand/enginious-mark.svg"), light = read("public/brand/enginious-mark-light.svg");
-  assert.deepEqual([...new Set(dark.match(/rgb\([^)]*\)/g))].sort(), ["rgb(38,121,141)", "rgb(39,205,216)"]);
-  assert.deepEqual([...new Set(light.match(/rgb\([^)]*\)/g))].sort(), ["rgb(29,93,108)", "rgb(32,167,176)"]);
-  assert.equal((dark.match(/<path/g) ?? []).length, 4); assert.equal((light.match(/<path/g) ?? []).length, 4);
-  assert.equal(read("src/app/icon.svg"), dark);
-  assert.match(dark, /viewBox="34\.37 0 145\.91 104"/);
+const SVGS: Record<string, { paths: number; viewBox: string; colours: string[] }> = {
+  "enginious-horizontal-dark.svg": { paths: 31, viewBox: "0 0 391.213 63.018", colours: ["#26798d", "#27cdd8", "#3dd2dc"] },
+  "enginious-horizontal-light.svg": { paths: 31, viewBox: "0 0 391.213 63.018", colours: ["#1d5d6c", "#20a7b0"] },
+  "enginious-mark.svg": { paths: 4, viewBox: "-0.048 0 88.721 63.018", colours: ["#26798d", "#3dd2dc"] },
+  "enginious-mark-light.svg": { paths: 4, viewBox: "-0.048 0 88.721 63.018", colours: ["#1d5d6c", "#20a7b0"] },
+};
+test("logo: every served logo SVG is outlined vector artwork only (paths and fills; no text, font, script, style, image or reference)", () => {
+  for (const [f, want] of Object.entries(SVGS)) {
+    const t = read(`public/brand/${f}`);
+    const tags = [...new Set([...t.matchAll(/<([a-zA-Z][\w:-]*)/g)].map((m) => m[1]))].sort();
+    assert.deepEqual(tags, ["path", "svg"], `${f}: only <svg> and <path>`);
+    assert.ok(!/<text|<tspan|font|<script|<style|<image|<use|<foreignObject|<defs|href|url\(|@import|on\w+=|BESAN/i.test(t), `${f}: no live text, fonts, scripts, styles or references`);
+    assert.equal((t.match(/<path/g) ?? []).length, want.paths, `${f}: path count`);
+    assert.equal(t.match(/viewBox="([^"]*)"/)?.[1].replace(/^0 0 /, "0 0 "), want.viewBox, `${f}: viewBox is the exact artwork box`);
+    assert.deepEqual([...new Set(t.match(/fill="#[0-9a-f]{6}"/g))].map((x) => x.slice(6, 13)).sort(), want.colours, `${f}: official colours only`);
+    assert.ok(statSync(join(ROOT, `public/brand/${f}`)).size < 20000, `${f}: small`);
+  }
+  assert.equal(read("src/app/icon.svg"), read("public/brand/enginious-mark.svg"));
+});
+
+test("logo: the SVGs are reproduced byte for byte from the supplied EPS files (no hand edits), and the EPS files hold no font", () => {
+  for (const f of ["horizontal-dark", "horizontal-light", "primary-dark", "primary-light"]) {
+    const eps = read(`docs/brand-source/eps/${f}.eps`);
+    assert.ok(!/findfont|selectfont|\bshow\b|BESAN/i.test(eps.replace(/showpage/g, "")), `${f}.eps: no font operators`);
+  }
+  const py = spawnSync("python3", ["--version"]);
+  if (py.status !== 0) return;
+  const out = join(tmpdir(), `brand-svg-${process.pid}`); mkdirSync(out, { recursive: true });
+  const run = (src: string, dst: string, extra: string[] = []) => { const r = spawnSync("python3", [join(ROOT, "scripts/brand/eps-to-svg.py"), join(ROOT, `docs/brand-source/eps/${src}.eps`), join(out, dst), ...extra]); assert.equal(r.status, 0, String(r.stderr)); };
+  run("horizontal-dark", "h-d.svg"); run("horizontal-light", "h-l.svg"); run("horizontal-dark", "m-d.svg", ["--symbol", "100"]); run("horizontal-light", "m-l.svg", ["--symbol", "100"]);
+  for (const [a, b] of [["h-d.svg", "enginious-horizontal-dark.svg"], ["h-l.svg", "enginious-horizontal-light.svg"], ["m-d.svg", "enginious-mark.svg"], ["m-l.svg", "enginious-mark-light.svg"]])
+    assert.equal(readFileSync(join(out, a), "utf8"), read(`public/brand/${b}`), b);
 });
 
 test("logo: the component uses the official artwork, never live text, and keeps proportions and the accessible name", () => {
   const t = read("src/components/Logo.tsx");
-  assert.match(t, /width=\{H\.width\} height=\{H\.height\}/); assert.match(t, /const H = \{ width: 392, height: 64 \}/);
+  assert.match(t, /width=\{H\.width\} height=\{H\.height\}/); assert.match(t, /const H = \{ width: 391\.213, height: 63\.018 \}/);
+  assert.match(t, /enginious-horizontal-\$\{surface\}\.svg/);
   assert.match(t, /aria-label="Enginious home"/); assert.ok(!/ENGINIOUS<|logo-word|fontFamily/.test(t));
   const css = read("src/app/globals.css");
   assert.match(css, /\.logo-link \.logo-h \{[^}]*height: 30px; width: auto;/, "only the height is set; the width follows the artwork");
-  assert.ok(30 * (392 / 64) >= 180, "kit minimum width for the horizontal logo on screen is 180 px");
+  assert.ok(30 * (391.213 / 63.018) >= 180, "kit minimum width for the horizontal logo on screen is 180 px");
   assert.ok(32 >= 32, "kit minimum width for the symbol on screen is 32 px"); assert.match(css, /\.logo-link \.logo-s \{[^}]*height: 32px/);
 });
 
