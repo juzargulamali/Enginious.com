@@ -55,26 +55,28 @@ Montserrat replaces Sora (display) and Geist (body). Geist Mono stays because th
 * **Arabic later:** `src/fonts/README.md`, "Arabic later". Nothing Arabic is implemented.
 * The earlier production deployment that failed during Google Font processing (and passed on redeploy) cannot recur from this cause: `next build` was run with no network at all (`unshare -rn`, no cache) and passes.
 
+* **No layout shift when the font arrives.** `Montserrat Fallback` (in `globals.css`) is metric-matched per weight, and measures use `calc(N * var(--ch-h1|--ch-h2|--ch-body))` instead of the `ch` unit (the width of "0" is 9% narrower in the fallback, which re-wrapped headings). Phone CLS under 4x CPU and 1.6 Mbps: Europe 0.198 (main) to 0.000, Work 0.2058 at 360 px (main) to 0.000; a 64-state sweep of 16 templates at 320/360/390/430 px has a worst case of 0.061 (main: 0.250). Details in `src/fonts/README.md`.
+
 ## 3. Logo
 
-Supplied artwork, used unmodified:
+Official artwork, used unmodified. The header and footer logos are **vector SVG converted from the supplied EPS files**, in which the name and the tagline are already outlined (the four EPS files contain only `moveto/lineto/curveto/closepath` paths, fills and colours: no font, no text, no transform; checked by `src/lib/brand.test.ts`).
 
 | Placement | Asset |
 |---|---|
-| Header, desktop and wide phones | `public/brand/enginious-horizontal-dark.png` (392 x 64 transparent PNG, shown 30 px high = 184 px wide; kit minimum 180 px) |
-| Header, narrow bar (under 21.78rem, about a phone under 380 px, or enlarged text) | `public/brand/enginious-mark.svg` (the circuit symbol alone, 32 px high; kit minimum 32 px) |
-| Footer | the dark horizontal PNG |
-| Light surfaces | `enginious-horizontal-light.png`, `enginious-mark-light.svg` (`<Logo surface="light">`); no light surface exists on the public site today |
+| Header, desktop and wide phones | `public/brand/enginious-horizontal-dark.svg` (391.213 x 63.018, 31 paths, shown 30 px high = 186 px wide; kit minimum 180 px) |
+| Header, narrow bar (under 21.78rem, about a phone under 380 px, or enlarged text) | `public/brand/enginious-mark.svg` (the circuit symbol alone, the 4 symbol paths of the same EPS, 32 px high; kit minimum 32 px) |
+| Footer | the dark horizontal SVG |
+| Light surfaces | `enginious-horizontal-light.svg`, `enginious-mark-light.svg` (`<Logo surface="light">`); no light surface exists on the public site today |
 | Favicon | `src/app/favicon.ico` + `src/app/icon.svg` (symbol), `src/app/apple-icon.png` (symbol on obsidian, 180 px) |
 | Social sharing | `public/brand/enginious-share.png`, 1200 x 630: the supplied Primary (stacked) dark logo, high resolution, centred on the obsidian background with a soft glow |
-| Structured data | `enginious-horizontal-light.png` (suitable on white) |
+| Structured data (JSON-LD `logo`) | `enginious-horizontal-light.png` (the supplied raster; crawlers handle PNG more reliably than SVG) |
 
-* **The supplied SVGs cannot be deployed.** In all four, the name (or the name and tagline) is a live `<text>` element in the font BESAN, which only renders with Besan installed. They are kept, unserved, in `docs/brand-source/supplied/`. The website uses the supplied PNGs and a symbol-only SVG made from the vector shapes of the official Primary SVG (the four circuit paths, nothing added, redrawn or recoloured; compared with the official PNG: 1.2% edge-pixel difference, which is anti-aliasing). `scripts/brand/make-brand-assets.cjs` regenerates the derived icon files.
+* **How the SVGs are made:** `python3 scripts/brand/eps-to-svg.py in.eps out.svg [--symbol 100]` copies every coordinate verbatim from the EPS (only the y axis is flipped, because PostScript counts from the bottom), writes the exact artwork box as the viewBox, and maps the EPS colours to hex (`#26798d #27cdd8 #3dd2dc` dark; `#1d5d6c #20a7b0` light). The sources are kept in `docs/brand-source/eps/`; `brand.test.ts` regenerates the four SVGs from them and fails on any difference, so a hand edit cannot slip in. Nothing is redrawn or approximated.
+* **Verification against the supplied PNGs** (headless Chromium, `scripts/test/logo-density.cjs`): the stacked Primary dark SVG against the supplied 906 x 594 high-resolution PNG differs in 0.002% of pixels (mean difference 0.25 of 255); the horizontal dark / light SVGs against the supplied 392 x 64 PNGs differ in 0.020% / 0.028% of pixels (anti-aliasing only). The supplied horizontal PNG is the artwork scaled to fill its 392 x 64 canvas, about 1.6% taller than the EPS proportions (391.213 x 63.018); the SVG keeps the EPS proportions. At 30 px high on 1x, 2x and 3x screens, the share of soft (half-transparent) edge pixels falls from 48 / 32 / 32% (PNG) to 43 / 26 / 19% (SVG, light and dark alike).
+* **The supplied SVGs still cannot be deployed**: the name is a live `<text>` in BESAN. They are kept, unserved, in `docs/brand-source/supplied/`.
 * The artwork is never stretched, cropped or approximated by HTML text. Only the height is set; the width follows. Clear space (half the symbol's height) is measured by `scripts/test/brand-e2e.cjs` at 12 widths.
 * Accessible name: the link is "Enginious home" and goes to `/`; the images are decorative.
 * Do not change the client logo display manager (PR #24); it is untouched.
 
-### Outstanding artwork requirements (owner)
-1. **An outlined (text converted to curves) SVG** of the horizontal and stacked logos in both themes. It would give perfectly sharp rendering at any density. Until then the 392 px PNG is shown at 184 px wide: sharp at 2x displays, slightly soft at 3x.
-2. **A standalone circuit-symbol file** from the brand team. The symbol used here is derived from the Primary SVG (see above); confirm it, or supply the official file and rerun the asset script.
-3. **A white (all-white) logo version** (kit slides 3 and 29 mention it). Not needed by the site now.
+### Remaining artwork requirements (owner)
+None blocking. Decided on 19 December 2026: a white logo version is not required now; Champagne `#EBC58D` and Bronze `#865521` stay unused. Optional: the brand team may supply an official standalone symbol file; the symbol used is the four symbol paths of the supplied horizontal EPS.

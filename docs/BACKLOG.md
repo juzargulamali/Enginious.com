@@ -21,8 +21,8 @@
 - [x] Montserrat + Geist Mono self-hosted (`next/font/local`), no `next/font/google`, offline clean build proven
 - [x] Official logo in header (horizontal, symbol on compact mobile), footer, favicon, app icon, share image, JSON-LD
 - [x] Tests: `lib/brand.test.ts` (12), `brand-e2e` (186 checks), 1,584-state responsive audit, integrated regression
-- [ ] Owner: visual review and merge decision
-- [ ] Owner artwork (see `docs/content-todo.md`): outlined/transparent wordmark SVG, official standalone symbol file, white logo, higher-resolution PNG
+- [x] Final corrections (owner review of 19 December 2026): official vector logo from the EPS files; footer column proportions; font-swap layout shifts removed (Europe CLS 0.157 to 0.000; per-weight fallback metrics and `ch` measures); performance reporting corrected
+- [ ] Owner: final visual review and merge decision
 
 ## Post-freeze Enhancement 01: Client Logo Display Manager (owner-approved exception to the code freeze, 18 December 2026; draft PR, not merged)
 - [x] Reproduced the problems on unchanged `main` with generic fixtures; causes recorded in `docs/HANDOVER.md` (fixed 110 x 30 box, 200 px upload minimum for logos, 5 px clipping of the selected first client on phones).
