@@ -15,7 +15,7 @@
 
 **Development status, 17 December 2026: CODE FREEZE. All six phases, the targeted correction pass (PR #19, `5654c13`) and the final pre-launch pass (PR #22, `320b704`: S11, S12, responsive and CMS layout corrections) are complete and merged. No known mandatory application coding remains from the approved scope. Only genuine defects, security issues, launch blockers found in hosted verification and separately approved enhancements may be built; nothing starts automatically.** Remaining work is the unticked items below: team content tasks (`docs/content-todo.md`), owner decisions and hosted verification, and the launch-day steps in `LAUNCH.md`.
 
-## Post-freeze Enhancement 03: hero kit (Global presence layout, /solutions and /company heroes) (owner-authorised, scoped exception to the code freeze, 19 December 2026; DRAFT PR, not merged; freeze otherwise unchanged)
+## Post-freeze Enhancement 03: hero kit (Global presence layout, /solutions and /company heroes) (owner-authorised, scoped exception to the code freeze, 19 December 2026; MERGED as PR #27, `a013c5d`; freeze reinstated)
 - [x] A: Global presence rebuilt as two independent columns, closable rail, Champagne selection, network lines, Offices row, narrow summary
 - [x] B: /solutions split hero with the supplied miniature, 01/02/03 markers, numbered strip, three editorial sections, supporting-services sequence
 - [x] C: /company split hero with live callouts, story thread, optional photo and milestones, paired Mission / Vision; process untouched
@@ -24,8 +24,9 @@
 - [x] Final cosmetic corrections: hero artwork blend (Company and Solutions), Company phone key vs thread, headline last line on wide screens (`herokit-cosmetic-e2e`)
 - [ ] Follow-up (optional): measure hero LCP on the hosted preview; decide whether the remaining phone LCP gap to main (about +0.4 to 1.3 s locally on throttled 3G-class links) is acceptable or whether to ask for lighter artwork
 - [ ] Follow-up: intermittent `enquiry-e2e` failure (detail view attachment) seen once in a long run
-- [ ] Owner: review the preview and approve; real story photograph and verified milestones (MED-09, optional); owner-supplied renders are conceptual and must stay labelled as such
-- [ ] Owner decision: whether to merge (no production change has been made)
+- [ ] Owner (open, post-launch content): real story photograph and verified milestones (MED-09, optional); owner-supplied renders are conceptual and must stay labelled as such
+- [x] Owner approval and merge (PR #27, `a013c5d`); production deployment succeeded
+- [ ] Hosted verification: recheck the intermittent `enquiry-e2e` failure (detail view attachment) and measure hero LCP on the hosted site
 
 ## Post-freeze Enhancement 02: Brand alignment, official logo and self-hosted typography (owner-approved exception to the code freeze, 19 December 2026; MERGED as PR #25, `0a46382`; freeze reinstated)
 - [x] Audit typography, colours, logos, icons, gradients, buttons, states and font dependencies (`docs/brand.md`)
