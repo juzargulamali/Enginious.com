@@ -44,7 +44,7 @@ const solutions = async (p, click) => {
 };
 const company = async (p, click, dev) => {
   await p.goto(BASE + "/company", { waitUntil: "load" }); await sleep(2600);
-  if (dev === "desktop") { for (let i = 0; i < 4; i++) { await p.locator(".cx-labels li").nth(i).hover(); await sleep(1100); } }
+  if (dev === "desktop") { await p.locator(".cx-art").scrollIntoViewIfNeeded(); await sleep(1500); await p.evaluate(() => window.scrollBy(0, 160)); await sleep(2200); }
   else { await p.locator(".cx-art").scrollIntoViewIfNeeded(); await sleep(1200); await p.evaluate(() => window.scrollBy(0, 220)); await sleep(2200); }
   await p.locator("#story-h").scrollIntoViewIfNeeded(); await sleep(1500);
 };

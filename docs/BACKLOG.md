@@ -20,6 +20,9 @@
 - [x] B: /solutions split hero with the supplied miniature, 01/02/03 markers, numbered strip, three editorial sections, supporting-services sequence
 - [x] C: /company split hero with live callouts, story thread, optional photo and milestones, paired Mission / Vision; process untouched
 - [x] Tests: `herokit-e2e` (357 checks), baseline-vs-branch comparison of site-fixes / phase3 / phase4 / phase4-fix / public suites, brand tests
+- [x] PR #27 review round: mobile map focus order and summary toggle, hero LCP (AVIF, exact sizes), QA gaps (jsonld isolation, tag clip, 1,584-state matrix, offline build, story photo lifecycle), visual review pack
+- [ ] Follow-up (optional): measure hero LCP on the hosted preview; decide whether the remaining phone LCP gap to main (about +0.4 to 1.3 s locally on throttled 3G-class links) is acceptable or whether to ask for lighter artwork
+- [ ] Follow-up: intermittent `enquiry-e2e` failure (detail view attachment) seen once in a long run
 - [ ] Owner: review the preview and approve; real story photograph and verified milestones (MED-09, optional); owner-supplied renders are conceptual and must stay labelled as such
 - [ ] Owner decision: whether to merge (no production change has been made)
 

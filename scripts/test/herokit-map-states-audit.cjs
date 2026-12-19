@@ -11,6 +11,8 @@ const measure = (p) => p.evaluate(() => {
   for (const e of document.querySelectorAll("#global *")) {
     const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden" || e.closest(".pm-frame")) continue;
     const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    let scrolls = false; for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) { const o = getComputedStyle(n).overflowX; if (o === "auto" || o === "scroll") { scrolls = true; break; } } // inside a deliberate horizontal scroller (the chip rows on phones)
+    if (scrolls) continue;
     if (r.right > vw + 1 || r.left < -1) out.push(`outside: ${e.tagName}.${String(e.className).slice(0, 24)} ${Math.round(r.left)}..${Math.round(r.right)}`);
     if ((cs.overflowX === "hidden" || cs.overflowX === "clip") && e.scrollWidth > e.clientWidth + 2 && e.textContent.trim() && cs.textOverflow !== "ellipsis") out.push(`cut off: ${e.tagName}.${String(e.className).slice(0, 24)} +${e.scrollWidth - e.clientWidth}`);
   }
