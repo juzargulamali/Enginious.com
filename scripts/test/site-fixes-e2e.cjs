@@ -359,7 +359,7 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
     await pg.locator(".pm-list .pm-li", { hasText: "Riyadh" }).first().click(); await sleep(1300);
     ok(`P1-02 ${label}: a list choice outside the zoom brings its pin into view`, (await h3()) === "Riyadh" && (await pressedView()) === "Gulf" && (await inFrame("Riyadh")));
     await pg.getByRole("button", { name: "Europe", exact: true }).click(); await sleep(400); await pg.getByRole("button", { name: /Offices$/ }).click(); await sleep(700);
-    ok(`P1-02 ${label}: with offices switched off in Europe the panel is a neutral overview, with nothing pressed`, (await pg.locator(".pm-panel[data-overview]").count()) === 1 && (await pressedList()) === "");
+    ok(`P1-02 ${label}: with offices switched off in Europe the rail closes (hero kit: no neutral overview panel any more) and nothing is pressed`, (await pg.locator(".pm-panel").count()) === 0 && (await pg.locator(".pm").getAttribute("data-panel")) === "closed" && (await pressedList()) === "");
     await pg.locator(".pm-list .pm-li", { hasText: "Poznań" }).click(); await sleep(900);
     ok(`P1-02 ${label}: choosing an office from the list switches its layer back on`, (await h3()) === "Poznań" && (await inFrame("Poznań")));
     await pg.locator(".pm-list .pm-li", { hasText: "Abu Dhabi" }).focus(); await pg.keyboard.press("Enter"); await sleep(1200);

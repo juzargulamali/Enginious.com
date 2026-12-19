@@ -41,7 +41,7 @@ export interface Faq { slug: string; question: string; answer: string; category?
 export interface Solution { slug: string; title: string; summary: string; body?: string; benefits: string[]; process: { title: string; body?: string }[]; technologies: string[]; projects: string[]; media: string[]; order: number; featured: boolean; /** Commercial offering this record is (event | centre | permanent), or undefined for a supporting service. */ kind?: string; audience: string[]; applications: string[]; ctaLabel?: string }
 export interface Article { slug: string; title: string; excerpt: string; body: string; category?: string; author?: string; publishedOn?: string; cover?: string; technologies: string[]; projects: string[]; featured: boolean; seo: SeoFields; updatedAt?: string }
 export interface JobRole { slug: string; title: string; department?: string; location: string; employmentType?: string; description: string; requirements?: string; applyUrl?: string; applyEmail?: string; closesOn?: string; order: number; seo: SeoFields; publishedAt?: string }
-export interface CompanySection { slug: string; title: string; body: string; steps: { title: string; body?: string }[] }
+export interface CompanySection { slug: string; title: string; body: string; /** Optional story photograph (media id). */ photo?: string; steps: { title: string; body?: string }[] }
 
 export interface RegionContent extends Region {
   /** Contact-page card: optional title, subtitle and photograph (media id) from the CMS. */

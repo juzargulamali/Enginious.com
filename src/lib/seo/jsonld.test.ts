@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 process.env.NEXT_PUBLIC_SITE_URL = "https://www.example.org";
-process.env.NEXT_PUBLIC_SUPABASE_URL ??= "https://media.example.org";
+process.env.NEXT_PUBLIC_SUPABASE_URL = "https://media.example.org"; // pinned, not defaulted: a local stand-in URL from the shell (scripts/test/env.sh) must not change what the thumbnails assert
 const { assemble } = await import("../content/assemble.ts");
 const { projectLd, recordVideoLd, technologyVideoLd, videoLd } = await import("./jsonld.ts");
 import type { MediaRow, PublishedRow } from "../content/types.ts";

@@ -92,6 +92,9 @@ Set **Commercial offering** on the record that is the page's main entry for Even
 
 > Today one record covers experience centres **and** permanent installations. Until it is split into two records, the Permanent installations section shows a short built-in introduction with matching projects and technologies.
 
+### Solutions page layout (hero kit, 19 December 2026)
+The page opens with a split hero (the supplied exhibition miniature with numbered 01/02/03 markers that link to the three offerings) and a numbered strip, then one editorial section per offering. **Photographs:** the first picture in an offering's **Media** list becomes the large photograph beside its text (offering 01 left, 02 right, 03 left); further pictures appear as small thumbnails under the text. Without a picture the section is text only; nothing is needed to publish. Strip labels are fixed UI wording ("Events & exhibitions", "Experience centres", "Permanent installations"); the section titles stay your record titles. Supporting services show a small line drawing taken from their first linked technology.
+
 ## 6. FAQs
 
 Write the question and answer once. Under **Where it appears**, choose the solutions, technologies and regional pages that should show it. It always stays on the Contact page list.
@@ -106,6 +109,9 @@ Optional additions on each region record: highlighted technologies, industries s
 - In CMS > Enquiries the enquiry shows *Selected experiences (n)* exactly as the visitor sent them, and *Reference project* with the title at the time of sending. If the project was renamed since, it says "now titled"; if it was unpublished or removed, it says so. An enquiry can carry the reference project with no technologies at all (the visitor cleared the suggestions).
 - Renaming a project or changing its slug does not break links or past enquiries. Do not reuse an old slug for a different project if you can avoid it.
 - Contact opens on the office the visitor last chose, otherwise the default office. For a project in one country it only suggests that country's office. Check the *Region* shown on the enquiry rather than assuming it matches the project's location.
+
+### Company story: photograph and milestones (hero kit, 19 December 2026)
+In **Company story, mission, vision and process > Story** there are two optional additions: **Story photograph** (a real, wide photograph, about 3:2 and 1800 px or more; shown beside the story, and the story runs full width without it) and **Steps / milestones** (a verified year or short phrase in the first box, one sentence in the second; they appear as a timeline under the story, and no timeline is drawn when empty). Never enter a date or event that has not been confirmed. The same Steps box still holds the stages of the **Process** record, unchanged.
 
 ## 8. Before publishing: the editor helps
 

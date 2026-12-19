@@ -12,6 +12,8 @@ const SHOT = new Set((process.env.SHOT_WIDTHS || "1920,1440,1280,1024,768,390,32
 fs.mkdirSync(OUT, { recursive: true });
 let pass = 0, fail = 0; const failures = [];
 const ok = (c, name, detail = "") => { if (c) pass++; else { fail++; failures.push(name + (detail ? " :: " + detail : "")); } console.log(`${c ? "PASS" : "FAIL"}  ${name}${!c && detail ? "  [" + detail + "]" : ""}`); };
+// On a narrow screen the selected place is a compact summary (hero kit): "Show details" opens the rest of the rail, so chips and project rows are visible.
+const revealDetail = async (p) => { const t = p.locator("[data-map-summary-toggle]"); if ((await t.count()) && (await t.isVisible()) && (await t.getAttribute("aria-expanded")) === "false") await t.click(); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const shot = async (loc, name, w) => { if (!SHOT.has(w)) return; try { await loc.screenshot({ path: path.join(OUT, `${LABEL}-${name}-${w}.png`), animations: "disabled" }); } catch (e) { console.log("  (no screenshot " + name + ": " + e.message.split("\n")[0] + ")"); } };
 const noScroll = (p) => p.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth + 1);
@@ -64,7 +66,7 @@ async function header(b) {
 // ---------- 1 and 2: map panel technologies and the delivery-location directory
 async function map(p, w) {
   await p.goto(BASE + "/#global", { waitUntil: "load" }); await p.waitForSelector(".pm-list"); await sleep(600);
-  await p.locator(".pm-cols .pm-li", { hasText: "Dubai" }).first().click(); await p.waitForSelector("[data-map-techs]");
+  await p.locator(".pm-cols .pm-li", { hasText: "Dubai" }).first().click(); await revealDetail(p); await p.waitForSelector("[data-map-techs]");
   const chips = (label) => p.evaluate((label) => {
     const out = { label, n: 0, bad: [] };
     const list = [...document.querySelectorAll(".pm-techs li a")]; out.n = list.length;
@@ -113,7 +115,8 @@ async function map(p, w) {
   });
   ok(d.bad.length === 0, `${w} locations: no name split inside a word; marker, name and count aligned`, d.bad.slice(0, 5).join(" | "));
   ok(d.wSpread < 1.5 && d.hSpread < 1.5, `${w} locations: equal column widths and row heights`, `width spread ${d.wSpread.toFixed(1)}, height spread ${d.hSpread.toFixed(1)}`);
-  const want = w >= 1280 ? [4] : w >= 1024 ? [3, 4] : w >= 700 ? [2, 3] : w >= 380 ? [2] : [1, 2];
+  // Hero kit: the list is the full width of the left column and holds up to four columns whenever the container is wide enough (768 px: one column page, 681 px list).
+  const want = w >= 1280 ? [4] : w >= 1024 ? [3, 4] : w >= 700 ? [2, 3, 4] : w >= 380 ? [2] : [1, 2];
   ok(want.includes(d.cols), `${w} locations: ${d.cols} column(s) in ${Math.round(d.width)} px`, `expected ${want.join(" or ")}`);
   ok(d.n === 20 && d.country.join() === "Bahrain,Kuwait,Brazil" && d.offices.join() === "Dubai,Riyadh,Poznań", `${w} locations: all 20 kept, Bahrain, Kuwait and Brazil still country level, three offices`, `${d.n} / ${d.country} / ${d.offices}`);
   // selection still synchronised: list -> panel and marker
@@ -278,7 +281,7 @@ async function brief(ctx, w, name, own, ref, zoom) {
   if (only.includes("map") && process.env.ZOOM !== "0") for (const [w, z] of [[1280, 150], [390, 130]]) { // enlarged text on the other three areas
     const ctx = await b.newContext({ viewport: { width: w, height: 900 } }); const p = await ctx.newPage();
     await p.addInitScript((z) => document.addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = `html { font-size: ${z}% !important; }`; document.head.appendChild(s); }), z);
-    await p.goto(BASE + "/#global", { waitUntil: "load" }); await p.waitForSelector(".pm-list"); await sleep(500); await p.locator(".pm-cols .pm-li", { hasText: "Dubai" }).first().click(); await p.waitForSelector("[data-map-techs]");
+    await p.goto(BASE + "/#global", { waitUntil: "load" }); await p.waitForSelector(".pm-list"); await sleep(500); await p.locator(".pm-cols .pm-li", { hasText: "Dubai" }).first().click(); await revealDetail(p); await p.waitForSelector("[data-map-techs]");
     const z1 = await p.evaluate(() => { const bad = []; for (const a of document.querySelectorAll(".pm-techs li a")) { const r = a.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(a); const t = g.getBoundingClientRect(); if (t.left - r.left < 11 || r.right - t.right < 11) bad.push(a.textContent); }
       for (const bEl of document.querySelectorAll(".pm-cols .pm-li b")) { const node = bEl.firstChild, name = bEl.textContent; let at = 0; for (const word of name.split(/\s+/)) { const s = name.indexOf(word, at), g = document.createRange(); g.setStart(node, s); g.setEnd(node, s + word.length); at = s + word.length; if (g.getClientRects().length > 1) bad.push(name + " split"); } }
       return { bad, scroll: [...document.querySelectorAll(".pm-list, .pm-list *, .pm-panel, .pm-panel *")].every((e) => e.getBoundingClientRect().right <= innerWidth + 1) }; });

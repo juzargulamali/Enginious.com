@@ -1,3 +1,4 @@
+import { HeroArt } from "@/components/HeroArt";
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./company.css";
@@ -47,6 +48,15 @@ const CAPS = [
 const LIFE_FORMS = ["touch-and-throw", "holofan", "ar-vr", "robotic-arm", "tri-helix", "kinetic-wall-ceiling", "circular-dial", "ai-assistant", "interactive-wall", "sliding-screen"];
 const DEFAULT_STORY = "Enginious is a tribe of engineers, creative artists and designers who push the boundaries of technology to captivate audiences, elevate brands and deliver transformative experiences.\n\nWe work with brands, agencies, corporate marketing teams, government organisations and teams developing permanent experience spaces, from kinetic displays and interactive installations to immersive environments, AI activations, AR and VR, and bespoke applications.\n\nOur global headquarters is in Dubai, with a branch in Saudi Arabia and a branch in Poland serving Europe.";
 
+// The supplied exploded-table render: where each live label points, in percent of the full uncropped image (design-assets/hero-kit/anchors.json).
+const PINS = [
+  { k: "content", label: "Interactive content", x: 83, y: 15 },
+  { k: "display", label: "Touch display", x: 85, y: 25 },
+  { k: "sensors", label: "Sensors & control", x: 83, y: 34 },
+  { k: "structure", label: "Structure", x: 85, y: 57 },
+];
+const IW = 1448, IH = 1086, GUT = 1.3333, ELBOW: [number, number] = [56, -30], LABEL_X = 1.03;
+
 export default async function CompanyPage() {
   const c = await getContent();
   const LEADS = c.people.filter((p) => p.dept === "leadership");
@@ -55,23 +65,53 @@ export default async function CompanyPage() {
   const story = (c.company.story?.body || DEFAULT_STORY).split(/\n\s*\n/).filter(Boolean);
   const mission = c.company.mission?.body || MISSION;
   const vision = c.company.vision?.body || VISION;
+  const storyPhoto = c.company.story?.photo && c.images[c.company.story.photo] ? c.company.story.photo : undefined; // approved media only; without it the story runs full width
+  const milestones = c.company.story?.steps ?? []; // only what the CMS records; nothing is invented
   const steps = c.company.process?.steps ?? []; // exactly the CMS list: its order, headings and descriptions, never merged or deduplicated here
   const life: [string, string, string][] = steps.length ? steps.map((s, i) => [s.title, s.body ?? "", LIFE_FORMS[i % LIFE_FORMS.length]]) : LIFE;
   return (
     <>
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Company", path: "/company" }])} />
       <NeonController />
-      <section className="co-hero">
-        <div className="container">
-          <p className="eyebrow">Company</p>
-          <h1>One team, from first idea to <span className="accent">last day on site.</span></h1>
-          <p className="lede" style={{ marginTop: "1.4rem" }}>
-            Enginious brings creative thinking, engineering, software, hardware and content together to deliver experiential technology for events, exhibitions, brand activations, experience centres and permanent installations.
-          </p>
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 28 }}>
-            <Link href="/contact" className="btn btn-primary">Start a project →</Link>
-            <Link href="/company/team" className="btn">Meet the team</Link>
+      <section className="co-hero" aria-labelledby="co-h">
+        <div className="container co-hero-grid">
+          <div className="co-hero-copy">
+            <p className="eyebrow">Company</p>
+            <h1 id="co-h">One team, from first idea to <span className="accent">last day on site.</span></h1>
+            <p className="lede">
+              Enginious brings creative thinking, engineering, software, hardware and content together to deliver experiential technology for events, exhibitions, brand activations, experience centres and permanent installations.
+            </p>
+            <div className="co-hero-cta">
+              <Link href="/contact" className="btn btn-primary">Start a project →</Link>
+              <Link href="/company/team" className="btn">Meet the team</Link>
+            </div>
           </div>
+          <figure className="cx-art" data-hero-art="company">
+            <div className="cx-wrap">
+              <div className="cx-img">
+                <HeroArt name="company" avif={[640, 800, 1080, 1448]} webp={[640, 1080, 1448]} w={IW} h={IH} sizes="(max-width: 900px) calc(100vw - 2 * clamp(16px, 4vw, 40px)), 46vw" alt="Concept render of an exploded interactive table: a layer of interactive content on upper glass, a touch display panel below it, a bronze rail of sensors above the exposed computer, and the metal frame and legs." />
+                {PINS.map((q, i) => <span key={q.k} className="cx-dot" data-warm={q.k === "sensors" || undefined} aria-hidden="true" style={{ left: `${q.x}%`, top: `${q.y}%` }}>{i + 1}</span>)}
+              </div>
+              <svg className="cx-leaders" viewBox={`0 0 ${(IW * GUT).toFixed(0)} ${IH}`} aria-hidden="true" focusable="false">
+                {PINS.map((q) => {
+                  const ax = (q.x / 100) * IW, ay = (q.y / 100) * IH, lx = IW * LABEL_X;
+                  return (
+                    <g key={q.k} data-warm={q.k === "sensors" || undefined}>
+                      <path d={`M${ax.toFixed(1)} ${ay.toFixed(1)}l${ELBOW[0]} ${ELBOW[1]}H${lx.toFixed(1)}`} pathLength={1} vectorEffect="non-scaling-stroke" />
+                      <circle cx={ax.toFixed(1)} cy={ay.toFixed(1)} r={7} />
+                    </g>
+                  );
+                })}
+              </svg>
+              <ol className="cx-labels" aria-label="What the picture shows">
+                {PINS.map((q, i) => (
+                  <li key={q.k} data-pin={q.k} data-warm={q.k === "sensors" || undefined} style={{ ["--lx" as string]: `${LABEL_X * 100}%`, ["--ly" as string]: `${((q.y / 100) * IH + ELBOW[1]) / IH * 100}%` }}>
+                    <i aria-hidden="true">{i + 1}</i><span>{q.label}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </figure>
         </div>
       </section>
 
@@ -81,14 +121,26 @@ export default async function CompanyPage() {
         <section className="scene" aria-labelledby="story-h">
           <div className="container">
             <SceneHead eyebrow="Our story" title={c.company.story?.title ?? "Where innovators meet artisans."} id="story-h" />
-            <div className="co-two" style={{ marginTop: 36 }}>
+            <div className="co-tale" data-photo={storyPhoto ? "" : undefined}>
               <div className="co-story">
                 {story.map((t) => <p key={t}>{t}</p>)}
+                {milestones.length > 0 && (
+                  <ol className="co-tl" aria-label="Milestones">
+                    {milestones.map((m, i) => <li key={`${m.title}-${i}`}><b>{m.title}</b>{m.body && <span>{m.body}</span>}</li>)}
+                  </ol>
+                )}
               </div>
-              <div className="co-mv" style={{ marginTop: 0 }}>
-                <article className="co-card"><Edge variant="top" duration={11} /><p className="eyebrow">Mission</p><p>{mission}</p></article>
-                <article className="co-card"><Edge variant="bottom-right" duration={11} /><p className="eyebrow">Vision</p><p>{vision}</p></article>
-              </div>
+              {storyPhoto && <figure className="co-photo" data-media="pending"><Photo id={storyPhoto} sizes="(max-width: 900px) 100vw, 52vw" /></figure>}
+            </div>
+            <div className="co-mv2" aria-label="Mission and vision">
+              <article className="co-mv2-a" data-motif="precision">
+                <svg viewBox="0 0 120 80" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" strokeWidth="1"><circle cx="60" cy="40" r="28" /><circle cx="60" cy="40" r="17" /><circle cx="60" cy="40" r="2.4" fill="currentColor" stroke="none" /><path d="M60 4V76M16 40H104" /><path d="M10 74H110" strokeDasharray="1 5" /></g></svg>
+                <p className="eyebrow">Mission</p><p>{mission}</p>
+              </article>
+              <article className="co-mv2-b" data-motif="future">
+                <svg viewBox="0 0 120 80" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" strokeWidth="1"><path d="M8 66Q34 8 60 38T112 14" /><path d="M8 66Q50 70 112 14" opacity=".55" /></g><g fill="currentColor"><circle cx="8" cy="66" r="2.6" /><circle cx="60" cy="38" r="2.6" /><circle cx="112" cy="14" r="2.6" /></g></svg>
+                <p className="eyebrow">Vision</p><p>{vision}</p>
+              </article>
             </div>
           </div>
         </section>

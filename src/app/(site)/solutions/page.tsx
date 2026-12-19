@@ -1,9 +1,11 @@
+import { HeroArt } from "@/components/HeroArt";
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./solutions.css";
 import { Markdown } from "@/components/Markdown";
 import { JsonLd } from "@/components/JsonLd";
 import { Photo } from "@/components/Photo";
+import { TechForm } from "@/components/TechForm";
 import { RegionProjects } from "@/components/RegionProjects";
 import { getContent } from "@/lib/content/load";
 import { faqsFor, projectsForSolution, technologiesForSolution } from "@/lib/content/related";
@@ -25,10 +27,10 @@ export async function generateMetadata(): Promise<Metadata> {
  * offering falls back to its introduction. Every other Solution is listed below as a supporting service. Empty parts are not rendered.
  */
 type Kind = "event" | "centre" | "permanent";
-const OFFERINGS: { kind: Kind; anchor: string; title: string; summary: string; legacy: string[]; cta: string }[] = [
-  { kind: "event", anchor: "events", title: "Events, exhibitions and brand activations", summary: "Technology and content for stands, roadshows and brand moments, built to draw a crowd and keep it.", legacy: ["events-exhibitions-and-activations"], cta: "Plan an event or activation" },
-  { kind: "centre", anchor: "experience-centres", title: "Experience centres", summary: "Immersive, interactive spaces that explain a brand, product or place.", legacy: ["experience-centres", "experience-centres-and-permanent-installations"], cta: "Plan an experience centre" },
-  { kind: "permanent", anchor: "permanent-installations", title: "Permanent installations", summary: "Experiential spaces tailored to your needs, with maintenance and support that keeps them running.", legacy: ["permanent-installations"], cta: "Plan a permanent installation" },
+const OFFERINGS: { kind: Kind; anchor: string; short: string; x: number; y: number; title: string; summary: string; legacy: string[]; cta: string }[] = [
+  { kind: "event", anchor: "events", short: "Events & exhibitions", x: 24, y: 38, title: "Events, exhibitions and brand activations", summary: "Technology and content for stands, roadshows and brand moments, built to draw a crowd and keep it.", legacy: ["events-exhibitions-and-activations"], cta: "Plan an event or activation" },
+  { kind: "centre", anchor: "experience-centres", short: "Experience centres", x: 57, y: 23, title: "Experience centres", summary: "Immersive, interactive spaces that explain a brand, product or place.", legacy: ["experience-centres", "experience-centres-and-permanent-installations"], cta: "Plan an experience centre" },
+  { kind: "permanent", anchor: "permanent-installations", short: "Permanent installations", x: 86, y: 19, title: "Permanent installations", summary: "Experiential spaces tailored to your needs, with maintenance and support that keeps them running.", legacy: ["permanent-installations"], cta: "Plan a permanent installation" },
 ];
 const blank = (o: (typeof OFFERINGS)[number]): Solution => ({ slug: o.anchor, title: o.title, summary: o.summary, benefits: [], process: [], technologies: [], projects: [], media: [], order: 0, featured: false, kind: o.kind, audience: [], applications: [] });
 
@@ -44,11 +46,11 @@ export default async function Solutions() {
   const allFaqs = [...offerings.map((x) => x.s), ...supporting].flatMap((s) => faqsFor(c.faqs, "solutions", s.slug));
   const shownFaqs = allFaqs.filter((f, i) => allFaqs.findIndex((x) => x.slug === f.slug) === i);
 
-  const parts = (s: Solution, cta: string, anchor: string) => {
+  const parts = (s: Solution, cta: string, anchor: string, lead = false) => {
     const techs = technologiesForSolution(s, c.technologies);
     const projects = projectsForSolution(s, c.projects, 3);
     const faqs = faqsFor(c.faqs, "solutions", s.slug);
-    const media = s.media.filter((id) => c.images[id]).slice(0, 3);
+    const media = s.media.filter((id) => c.images[id]).slice(0, 3).slice(lead ? 1 : 0); // an offering's first photograph is the large image beside its text
     const answer = c.shortAnswers.solution[s.slug];
     return (
       <>
@@ -97,46 +99,89 @@ export default async function Solutions() {
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Solutions", path: "/solutions" }])} />
       <JsonLd data={servicesLd(c)} />
       <JsonLd data={faqLd(shownFaqs)} />
-      <section className="container" style={{ paddingBlock: "clamp(32px, 6vw, 80px)" }}>
-        <p className="eyebrow">Solutions</p>
-        <h1 style={{ marginTop: 12, maxWidth: "calc(16 * var(--ch-h1))" }}>What you can commission.</h1>
-        <p className="lede" style={{ marginTop: "1.25rem", maxWidth: "calc(62 * var(--ch-body))" }}>Enginious combines strategy, content, software, hardware and integration in one team.</p>
-        <nav className="sol-nav" aria-label="Offerings">
-          {offerings.map(({ o, s }) => <a key={o.anchor} href={`#${o.anchor}`} className="chip">{s.title}</a>)}
-        </nav>
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 22 }}>
-          <Link href="/contact" className="btn btn-primary">Start a project →</Link>
-          <Link href="/technologies" className="btn">Explore technologies</Link>
-          {finderPublic(c).readiness.ready && <Link href="/experience-finder" className="btn" data-finder-entry="solutions">Find the right technology</Link>}
-          {c.build.live && <Link href="/inside-the-build" className="btn" data-build-entry="solutions">Inside the build</Link>}
+      <div className="sx-page">
+      <section className="sx-hero" aria-labelledby="sol-h">
+        <div className="container sx-hero-grid">
+          <div className="sx-copy">
+            <p className="eyebrow">Solutions</p>
+            <h1 id="sol-h">What you can <span className="accent">commission.</span></h1>
+            <p className="lede">Enginious combines strategy, content, software, hardware and integration in one team.</p>
+            <div className="sx-cta">
+              <Link href="/contact" className="btn btn-primary">Start a project →</Link>
+              <Link href="/technologies" className="btn">Explore technologies</Link>
+              {finderPublic(c).readiness.ready && <Link href="/experience-finder" className="btn" data-finder-entry="solutions">Find the right technology</Link>}
+              {c.build.live && <Link href="/inside-the-build" className="btn" data-build-entry="solutions">Inside the build</Link>}
+            </div>
+          </div>
+          <figure className="sx-fig" data-hero-art="solutions">
+            <div className="sx-stage">
+              <HeroArt name="solutions" avif={[640, 800, 1080, 1902]} webp={[640, 1080, 1902]} w={1902} h={827} sizes="(max-width: 900px) calc(100vw - 2 * clamp(16px, 4vw, 40px)), 62vw" alt="Concept render of one connected exhibition miniature: an event pavilion with interactive tables on the left, a curved panoramic experience centre in the middle and a permanent installation with bronze fins on the right." />
+              <ul className="sx-marks" aria-label="Offerings in the picture">
+                {offerings.map(({ o }, i) => (
+                  <li key={o.anchor}>
+                    <a className="sx-mk" href={`#${o.anchor}`} data-k={o.anchor} data-hero-marker={o.anchor} aria-label={`${String(i + 1).padStart(2, "0")}, ${o.short}`} style={{ ["--x" as string]: `${o.x}%`, ["--y" as string]: `${o.y}%` }}>
+                      <span className="n" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+                      <span className="stem" aria-hidden="true" />
+                      <span className="dot" aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </figure>
+        </div>
+        <div className="container">
+          <nav className="sol-nav sx-strip" aria-label="Offerings">
+            {offerings.map(({ o }, i) => (
+              <a key={o.anchor} href={`#${o.anchor}`} data-k={o.anchor} data-strip={o.anchor}>
+                <i aria-hidden="true">{String(i + 1).padStart(2, "0")}</i>
+                <span>{o.short}</span>
+                <b aria-hidden="true">→</b>
+              </a>
+            ))}
+          </nav>
         </div>
       </section>
-      <section className="container section" style={{ paddingTop: 0 }}>
+      <section className="container section sx-body" style={{ paddingTop: 0 }}>
         <div className="sol-list">
-          {offerings.map(({ o, s, fromCms }, i) => (
-            <article key={o.anchor} id={o.anchor} className="panel sol" data-solution={o.kind} data-solution-source={fromCms ? "cms" : "built-in"}>
-              {/* Links to the record's own address (/solutions#its-slug) keep working. */}
-              {fromCms && s.slug !== o.anchor && <span id={s.slug} className="sol-alias" aria-hidden="true" />}
-              <p className="eyebrow">{String(i + 1).padStart(2, "0")} · Offering</p>
-              <h2>{s.title}</h2>
-              {parts(s, o.cta, o.anchor)}
-            </article>
-          ))}
+          {offerings.map(({ o, s, fromCms }, i) => {
+            const lead = s.media.find((id) => c.images[id]);
+            return (
+              <article key={o.anchor} id={o.anchor} className="sol sx-ed" data-solution={o.kind} data-solution-source={fromCms ? "cms" : "built-in"} data-flip={i % 2 === 1 || undefined} data-photo={lead ? "" : undefined}>
+                {/* Links to the record's own address (/solutions#its-slug) keep working. */}
+                {fromCms && s.slug !== o.anchor && <span id={s.slug} className="sol-alias" aria-hidden="true" />}
+                {lead && <div className="sx-photo" data-solution-part="lead-photo"><Photo id={lead} sizes="(max-width: 900px) 100vw, 56vw" /></div>}
+                <div className="sx-text">
+                  <p className="eyebrow">{String(i + 1).padStart(2, "0")} · Offering</p>
+                  <h2>{s.title}</h2>
+                  {parts(s, o.cta, o.anchor, !!lead)}
+                </div>
+              </article>
+            );
+          })}
         </div>
         {supporting.length > 0 && (
           <>
             <h2 className="sol-more-h">Supporting services</h2>
-            <div className="sol-list">
-              {supporting.map((s) => (
-                <article key={s.slug} id={s.slug} className="panel sol" data-solution="service">
-                  <h3 className="sol-title">{s.title}</h3>
-                  {parts(s, "Talk to us about this", s.slug)}
-                </article>
-              ))}
+            <div className="sx-svcs">
+              {supporting.map((s, i) => {
+                const tech = technologiesForSolution(s, c.technologies)[0];
+                return (
+                  <article key={s.slug} id={s.slug} className="sol sx-svc" data-solution="service">
+                    <div className="sx-svc-h">
+                      <span className="sx-svc-n" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+                      {tech && <span className="sx-svc-art" aria-hidden="true"><TechForm slug={tech.slug} size={56} /></span>}
+                      <h3 className="sol-title">{s.title}</h3>
+                    </div>
+                    <div className="sx-svc-b">{parts(s, "Talk to us about this", s.slug)}</div>
+                  </article>
+                );
+              })}
             </div>
           </>
         )}
       </section>
+      </div>
     </>
   );
 }

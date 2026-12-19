@@ -256,7 +256,8 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
     path: null, orderable: true, featurable: false, seo: false,
     fields: [
       { key: "body", label: "Text", type: "markdown", required: true, group: "Content" },
-      { key: "steps", label: "Steps (for the process section)", type: "records", group: "Content", fields: [{ key: "title", label: "Step", type: "text", max: 60 }, { key: "body", label: "What happens", type: "textarea", max: 200 }] },
+      { key: "steps", label: "Steps (process section) or milestones (story section)", type: "records", group: "Content", help: "Process: the stages, in order. Story: optional milestones for the timeline; put a verified year or short phrase in the first box. Leave empty for no timeline.", fields: [{ key: "title", label: "Step, or year / phrase for a milestone", type: "text", max: 60 }, { key: "body", label: "What happens", type: "textarea", max: 200 }] },
+      { key: "photo", label: "Story photograph (story section)", type: "media", mediaKind: "image", group: "Content", help: "Optional. A real, wide photograph of the team or workshop (about 3:2, 1800 px or more). Shown beside the story. Without one the story simply runs full width." },
       { key: "_note", label: "Internal note", type: "textarea", internal: true, group: "Content" },
     ],
   },

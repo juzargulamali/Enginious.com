@@ -216,7 +216,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     closesOn: str(r.data.closes_on), order: r.sort_order, seo: seoOf(r.data), publishedAt: r.published_at,
   }));
   const company: Record<string, CompanySection> = {};
-  for (const r of byType.company_section) company[r.slug] = { slug: r.slug, title: r.title, body: str(r.data.body) ?? "", steps: recs(r.data.steps).map((s) => ({ title: str(s.title) ?? "", body: str(s.body) })).filter((s) => s.title) };
+  for (const r of byType.company_section) company[r.slug] = { slug: r.slug, title: r.title, body: str(r.data.body) ?? "", photo: str(r.data.photo), steps: recs(r.data.steps).map((s) => ({ title: str(s.title) ?? "", body: str(s.body) })).filter((s) => s.title) };
   const pageSeo: Record<string, SeoFields> = {};
   for (const r of byType.page_seo) pageSeo[r.slug] = seoOf(r.data);
   const shortAnswers: SiteContent["shortAnswers"] = { technology: {}, solution: {}, region: {} };

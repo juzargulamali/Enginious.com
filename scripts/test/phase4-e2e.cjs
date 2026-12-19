@@ -163,6 +163,8 @@ const SHOW = "*{content-visibility:visible!important}";
   const sum = await w.$$eval(".pm-li .pm-n", (x) => x.reduce((a, e) => a + Number(e.textContent), 0));
   ok("the map total counts each published project once, even when it matches several places", shown > 0 && shown <= liveProjects && sum >= shown, `shown ${shown} live ${liveProjects} sum ${sum}`);
   await w.locator(".pm-li", { hasText: "Riyadh" }).last().click(); await sleep(500);
+  ok("hero kit: the rail shows the lead photograph and two rows, the rest on request", (await w.locator("[data-map-project]").count()) === 3 && (await w.locator("[data-map-projects-more]").count()) === 1);
+  await w.locator("[data-map-projects-more]").click(); await sleep(300); // the rail folds to a lead and two rows; the thumbnails check below reads the full list
   ok("a place lists its delivered projects with thumbnails and the technologies used there", (await w.locator("[data-map-project]").count()) >= 2 && (await w.locator("[data-map-project] .pm-thumb img").count()) >= 1 && (await w.locator("[data-map-techs] a").count()) >= 1);
   ok("project rows lead to the case study", /^\/work\//.test(await w.locator("[data-map-project] a").first().getAttribute("href")));
   await shot(w, "map-desktop");
