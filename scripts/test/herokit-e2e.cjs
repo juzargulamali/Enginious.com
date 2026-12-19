@@ -25,7 +25,7 @@ async function map(b) {
     ok(open.panel && open.mode === "open", `map ${w}: opens with the intended initial selection (Dubai)`, JSON.stringify(open));
     const wide = w > 900;
     if (wide) {
-      const m = await box(p, ".pm-main"), r = await box(p, ".pm-panel"), h = await box(p, ".pm-head");
+      const m = await box(p, ".pm-frame"), r = await box(p, ".pm-panel"), h = await box(p, ".pm-head");
       const share = m.w / (m.w + r.w);
       ok(share > 0.58 && share < 0.67, `map ${w}: left column is about 60-65% of the two columns`, share.toFixed(3));
       ok(Math.abs(r.y - h.y) < 40, `map ${w}: the rail starts at the heading`, `rail ${r.y.toFixed(0)} heading ${h.y.toFixed(0)}`);

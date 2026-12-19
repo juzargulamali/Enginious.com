@@ -539,9 +539,12 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 
 /* ---- Hero kit A: Global presence. Two independent columns. The map, its heading, figures, controls, key, offices and locations are ONE flow (.pm-main);
    the selected-place rail is a sibling that starts at the heading. Neither column sizes the other, so a tall projects panel never leaves a gap under the map. ---- */
-.pm-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(20px, 3vw, 48px); align-items: start; }
-.pm[data-panel="open"] .pm-layout { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
-.pm-main { min-width: 0; }
+.pm-layout { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: clamp(20px, 3vw, 48px); row-gap: 0; align-items: start; }
+.pm-layout > * { grid-column: 1; min-width: 0; }
+/* The rail is a flat sibling placed in column 2 across every row; the last row (the lists) is the flexible one, so a tall rail adds space only below the lists and never between the map and its key.
+   The DOM order is the reading and focus order on a narrow screen too: heading, figures, controls, map, summary, rail, key, lists. */
+.pm[data-panel="open"] .pm-layout { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); grid-template-rows: repeat(5, auto) minmax(0, 1fr); }
+.pm[data-panel="open"] .pm-layout > .pm-panel { grid-column: 2; grid-row: 1 / -1; align-self: start; }
 .pm-head > .lede { max-width: calc(36 * var(--ch-body)); }
 .pm-bar { margin-top: 22px; }
 .pm-totals { margin-top: 18px; }
@@ -581,9 +584,7 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
 /* narrow: one column; the selected place is a compact summary, the rail follows the map (never between map and lists as a long block) */
 @media (max-width: 900px) {
   .pm[data-panel="open"] .pm-layout, .pm-layout { grid-template-columns: minmax(0, 1fr); }
-  .pm-layout { display: flex; flex-direction: column; align-items: stretch; }
-  .pm-main { display: contents; }
-  .pm-head { order: 1; } .pm-totals { order: 2; } .pm-bar { order: 3; } .pm-frame { order: 4; } .pm-summary { order: 5; } .pm-panel { order: 6; } .pm-legend { order: 7; } .pm-list { order: 8; }
+  .pm-layout { display: flex; flex-direction: column; align-items: stretch; gap: clamp(20px, 3vw, 48px); }
   .pm-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .pm-panel { margin-top: 10px; padding-top: 16px; }
   .pm-panel:not([data-expanded]) > :not(.pm-close):not(h3):not(.eyebrow):not(.pm-badges):not(.btn) { display: none; }
