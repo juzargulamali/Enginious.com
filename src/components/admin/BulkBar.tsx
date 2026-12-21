@@ -24,22 +24,38 @@ export function BulkBar({ adopted, isAdmin, type, plural, featurable, featureLab
   const [busy, start] = useTransition();
 
   useEffect(() => {
-    const read = () => setSel([...document.querySelectorAll<HTMLInputElement>("input[data-bulk]:checked")].map((i) => ({ id: i.value, title: i.dataset.title ?? "", state: i.dataset.state ?? "" })));
+    const boxes = () => [...document.querySelectorAll<HTMLInputElement>("input[data-bulk]")];
+    /** The "select this page" boxes (one in the table header, one above the cards on phones) always mirror the rows: ticked when every
+     *  row is ticked, mixed when only some are, empty otherwise, and disabled when there are no rows. */
+    const syncMaster = () => {
+      const all = boxes(), n = all.filter((i) => i.checked).length;
+      document.querySelectorAll<HTMLInputElement>("input[data-bulk-all]").forEach((m) => { m.disabled = all.length === 0; m.checked = all.length > 0 && n === all.length; m.indeterminate = n > 0 && n < all.length; });
+    };
+    const read = () => {
+      const next = boxes().filter((i) => i.checked).map((i) => ({ id: i.value, title: i.dataset.title ?? "", state: i.dataset.state ?? "" }));
+      // Keep the same array when nothing changed so an unrelated DOM change never re-renders (or re-asks) anything.
+      setSel((prev) => (prev.length === next.length && prev.every((p, k) => p.id === next[k].id && p.state === next[k].state) ? prev : next));
+      syncMaster();
+    };
     const onChange = (e: Event) => {
       const t = e.target as HTMLInputElement | null;
-      if (t?.matches?.("input[data-bulk-all]")) document.querySelectorAll<HTMLInputElement>("input[data-bulk]").forEach((i) => { i.checked = t.checked; });
+      if (t?.matches?.("input[data-bulk-all]")) boxes().forEach((i) => { i.checked = t.checked; });
       if (t?.matches?.("input[data-bulk], input[data-bulk-all]")) { read(); setAsk(null); }
     };
     document.addEventListener("change", onChange);
     // Back/forward cache and refresh can restore ticked boxes; start from what is actually ticked now.
     const show = () => read();
     window.addEventListener("pageshow", show);
+    // Rows can be replaced without this component remounting (refresh after an action): re-read what is really ticked.
+    const mo = new MutationObserver(() => read());
+    const wrap = document.querySelector(".adm-tablewrap");
+    if (wrap) mo.observe(wrap, { childList: true, subtree: true });
     read();
-    return () => { document.removeEventListener("change", onChange); window.removeEventListener("pageshow", show); selection.clear(); };
+    return () => { document.removeEventListener("change", onChange); window.removeEventListener("pageshow", show); mo.disconnect(); selection.clear(); };
   }, []);
   useEffect(() => { selection.set(sel); }, [sel]);
 
-  const clear = () => { document.querySelectorAll<HTMLInputElement>("input[data-bulk], input[data-bulk-all]").forEach((i) => { i.checked = false; }); setSel([]); setAsk(null); };
+  const clear = () => { document.querySelectorAll<HTMLInputElement>("input[data-bulk], input[data-bulk-all]").forEach((i) => { i.checked = false; i.indeterminate = false; }); setSel([]); setAsk(null); };
   /** Tick again only the records of one outcome that are on this page. Retrying asks for confirmation again; nothing re-runs by itself. */
   function selectResults(kind: "failed" | "done") {
     const wanted = new Set(results?.filter(r => kind === "failed" ? r.kind === "failed" : r.kind === "done").map(r=>r.id));

@@ -127,6 +127,13 @@
   .adm-table td::before { content: attr(data-label); color: var(--a-muted); font-size: 0.78rem; flex: none; }
   .adm-table td:first-child::before { display: none; }
 }
+.bulk-all-card { display: none; }
+@media (max-width: 760px) {
+  .bulk-all-card { display: block; padding: 8px 14px 10px; border-bottom: 1px solid var(--a-line); background: rgba(255, 255, 255, 0.025); }
+  .bulk-all-card label { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; cursor: pointer; }
+  .bulk-all-card input { width: 22px; height: 22px; flex: none; }
+  .bulk-all-card .adm-help { display: block; margin: 0; }
+}
 .adm-pager { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-top: 14px; color: var(--a-muted); font-size: 0.88rem; }
 .adm-pager div { display: flex; gap: 6px; }
 

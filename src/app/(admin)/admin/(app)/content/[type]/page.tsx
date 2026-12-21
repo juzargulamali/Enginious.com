@@ -6,6 +6,7 @@ import { listItems, listItemsFiltered, typeOutline, type Status } from "@/lib/cm
 import { duplicateGroups } from "@/lib/listing";
 import { loadHealth } from "@/lib/cms/health-load";
 import { BulkBar } from "@/components/admin/BulkBar";
+import { BULK_MAX } from "@/lib/cms/bulk";
 import "../../../health.css";
 import { typeDef } from "@/lib/cms/schema";
 import { timeAgo } from "@/lib/cms/format";
@@ -309,6 +310,11 @@ export default async function ContentList({ params, searchParams }: { params: Pr
         </div>
       ) : (
         <div className="adm-tablewrap">
+          {/* Phones: the table header is hidden, so the page-wide box is shown here instead. Exactly one of the two is visible in any layout. */}
+          <div className="bulk-all-card">
+            <label><input type="checkbox" data-bulk-all aria-label={`Select this page (${rows.length} rows)`} aria-describedby="bulk-all-hint" /><span aria-hidden="true">Select this page ({rows.length} rows)</span></label>
+            <span id="bulk-all-hint" className="adm-help">Only the rows shown on this page. At most {BULK_MAX} at once; nothing is published until you confirm.</span>
+          </div>
           <table className="adm-table">
             <thead>
               <tr>
