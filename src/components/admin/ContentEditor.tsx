@@ -10,6 +10,7 @@ import { SearchPreview } from "./SearchPreview";
 import { VideoCheck } from "./VideoCheck";
 import type { MediaOption, RefMap } from "./fields/types";
 import type { ContentType, Data, Field } from "@/lib/cms/schema";
+import { validateForPublish, TYPE_DEFS } from "@/lib/cms/schema";
 import { reviewNotes, type ReviewContext } from "@/lib/cms/review";
 import { pickRefIds } from "@/lib/cms/refs";
 import { dateTime, timeAgo } from "@/lib/cms/format";
@@ -236,7 +237,18 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
   const groupHasError = (g: { fields: Field[] }) => g.fields.some((f) => Object.keys(errors).some((k) => k === f.key || k.startsWith(`${f.key}.`)));
   const gid = (name: string) => `g-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   // What still stands between this record and a good public page: needed to publish, and recommended (never blocking).
-  const needed = [...(state.title.trim() ? [] : [{ key: "title", label: def.titleLabel, group: "" }]), ...def.fields.filter((f) => f.required && !filled(f)).map((f) => ({ key: f.key, label: f.label, group: f.group ?? "Details" }))];
+  // The SAME rule set the server enforces on publish (validateForPublish), so this list, the content list filters, Content health and the server agree.
+  const needed = (() => {
+    const out: { key: string; label: string; group: string }[] = [];
+    for (const [k, msg] of Object.entries(validateForPublish(TYPE_DEFS[def.type as ContentType], state.title, state.data))) {
+      const base = k.split(".")[0];
+      if (out.some((n) => n.key === base)) continue;
+      if (base === "title") { out.push({ key: "title", label: def.titleLabel, group: "" }); continue; }
+      const f = def.fields.find((x) => x.key === base);
+      out.push({ key: base, label: f ? f.label : msg, group: f ? (f.group ?? "Details") : "" });
+    }
+    return out;
+  })();
   const advised = def.fields.filter((f) => f.recommended && !f.required && !filled(f)).map((f) => ({ key: f.key, label: f.label, group: f.group ?? "Details" }));
 
   // Review notes follow what is typed. They never stop a draft from being saved; a "block" note stops publishing (the server checks it too).
