@@ -17,6 +17,8 @@ import { canImport } from "@/lib/content/seed";
 import { supabaseUser } from "@/lib/supabase/server";
 import { resolveTechCategories, resolveTechTags, techCategoryCounts, type TechCategoryCounts, type TechCategoryDef, type TechTagDef } from "@/content/technologies";
 import { liveTechCategories, type PublishCheckClient } from "@/lib/cms/publish-check";
+import { buildView } from "@/lib/cms/feature-visibility";
+import { FeatureVisibility } from "@/components/admin/FeatureVisibility";
 import { readAll } from "@/lib/cms/media-list";
 
 export const metadata: Metadata = { title: "Content" };
@@ -162,6 +164,22 @@ export default async function ContentList({ params, searchParams }: { params: Pr
   const bulkField = bulkDef ? { key: bulkDef.key, label: bulkDef.label, options: bulkDef.key === "category" && catOptions.length ? catOptions : bulkDef.options ?? [] } : undefined;
   const fixedLeft = def.fixedSlugs ? def.fixedSlugs.length - rows.length : 1;
 
+  let buildPanel: ReturnType<typeof buildView> | null = null;
+  if (def.type === "build_stage") {
+    const sbB = await supabaseUser();
+    if (sbB) {
+      const [{ data: sDraft }, { data: sLive }, { data: stagesLive }, { data: stagesAll }] = await Promise.all([
+        sbB.from("content_items").select("draft").eq("type", "setting").eq("slug", "site").maybeSingle(),
+        sbB.from("content_published").select("data").eq("type", "setting").eq("slug", "site").maybeSingle(),
+        sbB.from("content_published").select("data").eq("type", "build_stage"),
+        sbB.from("content_items").select("status").eq("type", "build_stage").neq("status", "archived"),
+      ]);
+      const shown = (stagesLive ?? []).filter((r) => { const d = (r.data ?? {}) as Record<string, unknown>; return d.hidden !== true && typeof d.summary === "string" && d.summary.trim() !== ""; }).length;
+      const total = stagesAll?.length ?? 0;
+      buildPanel = buildView({ siteDraftOn: ((sDraft?.draft ?? {}) as Record<string, unknown>).build_enabled === true, siteLive: sLive ? { enabled: ((sLive.data ?? {}) as Record<string, unknown>).build_enabled === true } : null, stagesPublished: shown, stagesTotal: total, stagesDraftOnly: (stagesAll ?? []).filter((r) => r.status !== "published").length });
+    }
+  }
+
   return (
     <>
       <div className="adm-head">
@@ -176,6 +194,7 @@ export default async function ContentList({ params, searchParams }: { params: Pr
         </div>
       </div>
 
+      {buildPanel && <FeatureVisibility view={buildPanel} editHref="/admin/content/setting" editLabel="Open Site settings" />}
       {adopted && /^\d{1,4}$/.test(sp.activated ?? "") && <p className="adm-alert adm-alert-info" role="status" data-activation-done>Published {sp.activated} {Number(sp.activated) === 1 ? "item" : "items"} and switched {def.plural.toLowerCase()} to the CMS. Other drafts stay private. Publish more one by one, or select several and use Publish selected.</p>}
       {canImport(def.type) && !adopted && (
         <p className="adm-alert" role="status">The live site still shows the built-in starter content for {def.plural.toLowerCase()}. An administrator must switch this section to CMS content. {def.type==="client" && "Select one or more drafts below to start with only those clients. The full review above includes every imported draft."}</p>

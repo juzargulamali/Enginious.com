@@ -6,6 +6,8 @@ import { readAll } from "@/lib/cms/media-list";
 import { PROJECT_TYPE_OPTS } from "@/lib/cms/schema";
 import { resolveTechCategories, resolveTechTags } from "@/content/technologies";
 import { finderReadiness, resolveFinder, techFit, type FinderTech } from "@/lib/finder";
+import { finderView } from "@/lib/cms/feature-visibility";
+import { FeatureVisibility } from "@/components/admin/FeatureVisibility";
 import { FinderLab, type LabTech } from "@/components/admin/FinderLab";
 
 export const metadata: Metadata = { title: "Finder preview and suitability" };
@@ -42,6 +44,7 @@ export default async function FinderAdmin() {
     tags: Object.fromEntries(resolveTechTags(sd.technology_tags).map((t) => [t.key, t.label])),
     projectTypes: Object.fromEntries(PROJECT_TYPE_OPTS.map((o) => [o.value, o.label])),
   };
+  const view = finderView({ record: fItem ? { status: fItem.status, version: fItem.version, publishedVersion: fItem.published_version } : null, live: fLive ? live : null, liveTechs, workTechs });
   const rows: LabTech[] = techs.rows.map((r) => ({ id: r.id, version: r.version, status: r.status, slug: r.slug, title: r.title, category: typeof r.draft?.category === "string" ? r.draft.category : "", fit_events: strs(r.draft?.fit_events), fit_objectives: strs(r.draft?.fit_objectives), fit_preferences: strs(r.draft?.fit_preferences), fit_spaces: strs(r.draft?.fit_spaces) }));
   const pendingFinder = !!fItem && (fItem.status !== "published" || fItem.published_version !== fItem.version);
   return (
@@ -55,6 +58,7 @@ export default async function FinderAdmin() {
         <div className="adm-actions">{fItem ? <Link className="adm-btn" href={`/admin/content/finder/${fItem.id}`}>Edit questions and answers</Link> : <Link className="adm-btn adm-btn-primary" href="/admin/content/finder/new">Create the Experience Finder record</Link>}</div>
       </div>
       {!(techs.complete && pubs.complete) && <p className="adm-alert adm-alert-warn" role="alert">Not every technology could be read; the figures below may be incomplete. Reload the page.</p>}
+      <FeatureVisibility view={view} editHref={fItem ? `/admin/content/finder/${fItem.id}` : "/admin/content/finder/new"} editLabel={fItem ? "Open the Finder record" : "Create the Finder record"} />
       <section className="adm-card" aria-labelledby="fr-h" data-finder-readiness={liveReady.ready ? "ready" : "off"}>
         <h2 id="fr-h">Is the Finder public?</h2>
         <p>{fItem ? "Working copy available" : "No saved configuration found. The preview can use defaults."} · <Link href="/admin/content/finder">Review configuration</Link> · <Link href="/admin/content/build_stage">Review Inside the Build stages separately</Link></p>
