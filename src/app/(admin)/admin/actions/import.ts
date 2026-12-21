@@ -1,16 +1,12 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { newInvalidRefs, refFieldsOf, refIdsOf, storedSlugs, type TargetLite } from "@/lib/cms/refs";
-import { readSlugEvidence } from "@/lib/cms/slug-evidence";
 import { readAll } from "@/lib/cms/media-list";
-import { CONTENT_TYPES } from "@/lib/cms/schema";
 import { supabaseUser } from "@/lib/supabase/server";
 import { AuthError, assertAdministrator, assertStaff } from "@/lib/cms/auth";
 import { cleanData, typeDef } from "@/lib/cms/schema";
 import { fail, friendlyDbError, type ActionResult } from "@/lib/cms/result";
 import { canImport, seedItems } from "@/lib/content/seed";
-import { liveTechCategories, publishErrors, type PublishCheckClient } from "@/lib/cms/publish-check";
 import { sameReviewed, selectionError, type ReviewRow } from "@/lib/cms/activation";
 import { reviewReasons } from "@/lib/cms/reasons";
 
@@ -49,7 +45,6 @@ export async function importStarterContent(type: string): Promise<ActionResult<{
 }
 
 type Review = { rows: ReviewRow[]; published?: number; canStart?: boolean; replaces?: string[] };
-type Mode = "preview" | "publish";
 
 /** Is the database function for first activation installed? Probed with a refused call (not confirmed): nothing can change. */
 async function startFunctionInstalled(sb: Awaited<ReturnType<typeof supabaseUser>>): Promise<boolean | null> {

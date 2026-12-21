@@ -83,7 +83,7 @@ export default async function ContentList({ params, searchParams }: { params: Pr
   const issueCount = new Map<string, number>();
   const blockers = new Map<string, string[]>();
   const readiness = new Map<string, RecordReadiness>();
-  let incomplete = false, checked = false;
+  let incomplete = false;
   // Publication readiness (field and link checks, the same code as first activation). Counted for the whole type, not for the current page.
   const needsCheck = outline.filter((r) => r.status !== "archived" && !(r.status === "published" && r.version === r.published_version)).length;
   const READY_LIMIT = 400;
@@ -97,7 +97,7 @@ export default async function ContentList({ params, searchParams }: { params: Pr
         (from, to) => db.from("content_items").select("id,title,draft,status,version,published_version").eq("type", def.type).neq("status", "archived").order("id").range(from, to));
       const todo = input.rows.filter((r) => !(r.status === "published" && r.version === r.published_version));
       const found = input.complete ? await reviewReasons(db, def, todo.map((r) => ({ id: r.id, title: r.title, draft: r.draft }))) : null;
-      checked = !!found?.ok;
+
       if (!found || !found.ok) incomplete = true;
       for (const r of input.rows) {
         const res = classify(r, found && found.ok ? found.value.get(r.id) ?? [] : null, sectionActive);
@@ -107,7 +107,6 @@ export default async function ContentList({ params, searchParams }: { params: Pr
     }
   }
   const readyCounts = countStates([...readiness.values()]);
-  const SHOW_STATES = ["ready", "blocked", "awaiting", "unknown"] as const;
   if (show === "ready" || show === "blocked" || show === "awaiting" || show === "unknown") ids = new Set([...readiness].filter(([, v]) => v.state === show).map(([k]) => k));
   if (show === "dup") ids = new Set(dupGroups.flat().map((r) => r.id));
   if (show === "issues") {
@@ -306,7 +305,7 @@ export default async function ContentList({ params, searchParams }: { params: Pr
                 return (
                   <tr key={r.id+qs({page})+String(adopted)}>
                     <td className="sel" data-label="Select"><input type="checkbox" data-bulk value={r.id} data-title={r.title} data-state={r.status === "archived" ? "archived" : r.status === "draft" ? "draft" : pending ? "pending" : "live"} aria-label={`Select ${r.title}`} /></td>
-                    <td data-label="Title"><Link className="t" href={base+"/"+r.id+"?"+new URLSearchParams({back:qs({page}),queue:rows.map(x=>x.id).join(",")})}>{r.title}</Link>{blockers.get(r.id)?.map((reason,j)=><div className="adm-err" key={j}>{reason}</div>)}{issueCount.get(r.id) ? <> <Link className="adm-badge" data-s="failed" href={`/admin/health?q=${encodeURIComponent(r.title)}`}>{issueCount.get(r.id)} issue{issueCount.get(r.id) === 1 ? "" : "s"}</Link></> : null}{dupIds.has(r.id) ? <> <span className="adm-badge" data-s="new" title="Another record has the same title">possible duplicate</span></> : null}<span className="sub adm-mono">{def.path ? def.path(r.slug) : r.slug}</span></td>
+                    <td data-label="Title"><Link className="t" href={base+"/"+r.id+"?"+new URLSearchParams({back:qs({page}),queue:rows.map(x=>x.id).join(","),pg:`${page}.${pages}`})}>{r.title}</Link>{blockers.get(r.id)?.map((reason,j)=><div className="adm-err" key={j}>{reason}</div>)}{issueCount.get(r.id) ? <> <Link className="adm-badge" data-s="failed" href={`/admin/health?q=${encodeURIComponent(r.title)}`}>{issueCount.get(r.id)} issue{issueCount.get(r.id) === 1 ? "" : "s"}</Link></> : null}{dupIds.has(r.id) ? <> <span className="adm-badge" data-s="new" title="Another record has the same title">possible duplicate</span></> : null}<span className="sub adm-mono">{def.path ? def.path(r.slug) : r.slug}</span></td>
                     <td data-label="Status"><span className="adm-badge" data-s={r.status}>{r.status}</span>{pending && <> <span className="adm-badge" data-s="pending">unpublished edits</span></>}</td>
                     {(def.listKeys ?? []).map((k) => {
                       if (!(cats && k === "category")) return <td key={k} data-label={k}>{String(r.draft[k] ?? "") || <span className="muted">-</span>}</td>;

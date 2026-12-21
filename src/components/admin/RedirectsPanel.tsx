@@ -25,7 +25,7 @@ export function RedirectsPanel({ rows }: { rows: R[] }) {
   };
   return (
     <>
-      <RedirectBatch existing={rows.map(r=>r.source_path)} />
+      <RedirectBatch />
       <section className="adm-card" aria-labelledby="rd-h">
         <h2 id="rd-h">{f.id ? "Edit redirect" : "Add a redirect"}</h2>
         <form className="adm-form" style={{ marginTop: 12 }} onSubmit={submit} noValidate>

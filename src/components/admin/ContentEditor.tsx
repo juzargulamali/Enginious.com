@@ -129,6 +129,12 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
   const back = params.get("back") || "";
   const queue = (params.get("queue") || "").split(",").slice(0,50).filter(id=>/^[a-f0-9-]{36}$/i.test(id));
   const pos = queue.indexOf(item.id);
+  const pg = /^(\d{1,4})\.(\d{1,4})$/.exec(params.get("pg") || "");
+  const pageNo = pg ? Number(pg[1]) : 1, pageCount = pg ? Number(pg[2]) : 1;
+  const nextPageHref = (() => {
+    if (!(pos >= 0 && pos === queue.length - 1 && pageNo < pageCount && back.startsWith("?"))) return "";
+    const q = new URLSearchParams(back.slice(1)); q.set("page", String(pageNo + 1)); return list + "?" + q.toString();
+  })();
   const adjacent = (i:number) => list+"/"+queue[i]+"?"+params.toString();
   const next = pos>=0 && pos+1<queue.length ? adjacent(pos+1) : "";
   const [advance,setAdvance] = useState(false);
@@ -258,7 +264,9 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
         </div>
         <div className="adm-actions">
           {def.publicPath && live && <a className="adm-btn" href={def.publicPath} target="_blank" rel="noopener">View live page</a>}
-          {pos>=0 && <Link className="adm-btn" href={list+(back.startsWith("?")?back:"")}>Back to results</Link>}
+          {pos>=0 && <span className="adm-hint" data-queue-position>Record {pos + 1} of {queue.length} on page {pageNo} of {pageCount}</span>}
+          {pos>=0 && <Link className="adm-btn" href={list+(back.startsWith("?")?back:"")} data-back-to-results>Back to results</Link>}
+          {nextPageHref && <Link className="adm-btn" href={nextPageHref} data-next-page>End of this page: continue on page {pageNo + 1}</Link>}
           {pos>0 && <Link className="adm-btn" href={adjacent(pos-1)}>Previous</Link>}
           {next && <Link className="adm-btn" href={next}>Next</Link>}
           <a className="adm-btn" href={`/admin/content/${item.type}/${item.id}/preview`} target="_blank" rel="noopener">Preview draft</a>

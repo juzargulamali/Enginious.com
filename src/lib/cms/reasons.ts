@@ -8,6 +8,7 @@ import { CONTENT_TYPES, cleanData, type TypeDef } from "./schema.ts";
 import { liveTechCategories, publishErrors, type Checked, type PublishCheckClient } from "./publish-check.ts";
 import type { Reason } from "./activation.ts";
 
+/* eslint-disable-next-line @typescript-eslint/no-explicit-any */
 type Db = { from: (t: string) => any; rpc: (f: string, a?: object) => any };
 
 export async function reviewReasons(sb: unknown, def: TypeDef, drafts: { id: string; title: string; draft: unknown }[]): Promise<Checked<Map<string, Reason[]>>> {

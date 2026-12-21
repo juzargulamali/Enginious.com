@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useReducer, useRef, useSyncExternalStore } from "react";
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { previewImport, publishReviewedImport } from "@/app/(admin)/admin/actions/import";
 import { fieldAnchor, initialReview, reviewReducer, summarise, type Scope } from "@/lib/cms/activation";
 import { selection } from "@/lib/admin/selection";
@@ -15,14 +15,13 @@ import { selection } from "@/lib/admin/selection";
 export function ActivationReview({ type, scope, ids, total, names, onDone }: { type: string; scope: Scope; ids: string[] | null; total: number; names?: string[]; onDone?: () => void }) {
   const router = useRouter();
   const [s, dispatch] = useReducer(reviewReducer, initialReview);
-  const epoch = useRef(0); epoch.current = s.epoch;
+  const epoch = useRef(0); useEffect(() => { epoch.current = s.epoch; }, [s.epoch]);
   const mounted = useRef(true);
   const picked = useSyncExternalStore(selection.subscribe, selection.get, selection.serverSnapshot);
-  const replaces = useRef<string[]>([]);
-  const canStart = useRef(true);
+  const [replaces, setReplaces] = useState<string[]>([]);
+  const [canStart, setCanStart] = useState(true);
   const heading = useRef<HTMLHeadingElement>(null);
-  const blockedOnly = useRef(false);
-  const [, force] = useReducer((n: number) => n + 1, 0);
+  const [blockedOnly, setBlockedOnly] = useState(false);
   const rowsSelectedElsewhere = scope === "all" && picked.length > 0;
 
   useEffect(() => { mounted.current = true; const show = (e: PageTransitionEvent) => { if (e.persisted) dispatch({ type: "reset" }); }; window.addEventListener("pageshow", show); return () => { mounted.current = false; window.removeEventListener("pageshow", show); }; }, []);
@@ -37,7 +36,7 @@ export function ActivationReview({ type, scope, ids, total, names, onDone }: { t
       const r = await previewImport(type, ids);
       if (!mounted.current) return;
       if (!r.ok) { dispatch({ type: "failed", epoch: e, error: r.error }); return; }
-      replaces.current = r.data.replaces ?? []; canStart.current = r.data.canStart !== false;
+      setReplaces(r.data.replaces ?? []); setCanStart(r.data.canStart !== false);
       dispatch({ type: "checked", epoch: e, rows: r.data.rows });
     } catch { if (mounted.current) dispatch({ type: "failed", epoch: e, error: "The check did not finish. Nothing was published. Try again." }); }
   };
@@ -73,18 +72,18 @@ export function ActivationReview({ type, scope, ids, total, names, onDone }: { t
         <legend><span ref={heading} tabIndex={-1}>{scope === "selected" ? "Selected clients only" : "All imported drafts on every page"}</span></legend>
         <p role="status" data-activation-summary>{sum.reviewed} reviewed · {sum.blockedRecords} blocked record{sum.blockedRecords === 1 ? "" : "s"} · {sum.reasons} reason{sum.reasons === 1 ? "" : "s"} · {sum.passed} passed initial checks</p>
         {type === "client"
-          ? <p data-activation-warning><b>This replaces the starter client list.</b> Today visitors see {replaces.current.length || "the"} starter client names. After this step only the {s.rows.length} client{s.rows.length === 1 ? "" : "s"} below will appear{scope === "selected" ? "; every other draft stays private and can be published one by one later" : ""}. It is a replacement, not an addition.</p>
+          ? <p data-activation-warning><b>This replaces the starter client list.</b> Today visitors see {replaces.length || "the"} starter client names. After this step only the {s.rows.length} client{s.rows.length === 1 ? "" : "s"} below will appear{scope === "selected" ? "; every other draft stays private and can be published one by one later" : ""}. It is a replacement, not an addition.</p>
           : <p data-activation-warning><b>This switches the whole section from built-in content to the CMS.</b> Only the {s.rows.length} draft{s.rows.length === 1 ? "" : "s"} below go live; nothing built in remains visible.</p>}
-        {!!blocked.length && <button type="button" className="adm-btn adm-btn-sm" aria-pressed={blockedOnly.current} onClick={() => { blockedOnly.current = !blockedOnly.current; force(); }}>{blockedOnly.current ? "Show all" : "Show blocked only"}</button>}
+        {!!blocked.length && <button type="button" className="adm-btn adm-btn-sm" aria-pressed={blockedOnly} onClick={() => setBlockedOnly((v) => !v)}>{blockedOnly ? "Show all" : "Show blocked only"}</button>}
         <ul style={{ maxHeight: "40vh", overflowY: "auto", paddingLeft: "1.1rem" }} tabIndex={0} aria-label="Reviewed clients" data-activation-list>
-          {(blockedOnly.current ? blocked : s.rows).map((r) => <li key={r.id} data-record={r.id}>
+          {(blockedOnly ? blocked : s.rows).map((r) => <li key={r.id} data-record={r.id}>
             <a href={fieldAnchor(type, r.id, null)} target="_blank" rel="noopener">{r.title} · v{r.version} ↗</a>
             {r.reasons.length === 0 && <span className="adm-muted"> · passes</span>}
             {r.reasons.map((reason, i) => <div className="adm-err" key={i} data-reason>{reason.text}{reason.field && <> <a href={fieldAnchor(type, r.id, reason.field)} target="_blank" rel="noopener">Go to field ↗</a></>}</div>)}
           </li>)}
         </ul>
         {blocked.length ? <p data-activation-blocked>Nothing is published while any record is blocked. Fix the listed drafts, then use Check again (no re-import needed){scope === "all" ? ", or cancel and start with a smaller selection" : ""}.</p>
-          : !canStart.current && scope === "selected" ? <p role="alert" className="adm-err" data-activation-setup>Starting with selected clients is not installed on this database yet. Ask an administrator to apply the pending CMS migration. Nothing was published.</p>
+          : !canStart && scope === "selected" ? <p role="alert" className="adm-err" data-activation-setup>Starting with selected clients is not installed on this database yet. Ask an administrator to apply the pending CMS migration. Nothing was published.</p>
           : <>
             <label style={{ display: "block", margin: ".6rem 0" }}><input type="checkbox" checked={s.approved} disabled={s.phase === "publishing"} onChange={(e) => dispatch({ type: "approve", value: e.target.checked })} data-activation-approve /> I reviewed {s.rows.length === 1 ? "this draft" : `these ${s.rows.length} drafts`} and approve {type === "client" ? "replacing the starter list" : "switching this section to the CMS"}.</label>
             <button type="button" className="adm-btn adm-btn-primary" disabled={!s.approved || busy} onClick={publish} data-activation-publish>{s.phase === "publishing" ? "Publishing…" : `Publish ${s.rows.length} and switch to the CMS`}</button>
