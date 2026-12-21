@@ -16,6 +16,7 @@ import { resolveTechCategories, resolveTechTags } from "@/content/technologies";
 import { bindLookups, bindRefIds, newInvalidRefs, refFieldsOf, refIdsOf, storedSlugs, type TargetLite } from "@/lib/cms/refs";
 import { CONTENT_TYPES, type ContentType } from "@/lib/cms/schema";
 import { readAll } from "@/lib/cms/media-list";
+import { BULK_MAX, bulkKind, type BulkKind } from "@/lib/cms/bulk";
 
 const authFail = (e: unknown) => {
   if (e instanceof AuthError) return fail(e.kind === "unauthenticated" ? "Your session has expired. Sign in again." : "You do not have permission to do that.", e.kind);
@@ -378,7 +379,7 @@ export async function applyOrder(type: string, reviewed?: string): Promise<Actio
   return { ok: true, data: { changed: Number(data) || 0 } };
 }
 
-export interface BulkResult { id: string; title: string; ok: boolean; message?: string }
+export interface BulkResult { id: string; title: string; ok: boolean; message?: string; kind?: BulkKind }
 const BULK_FIELDS: Partial<Record<ContentType, string[]>> = { technology: ["category"], project: ["region"], client: ["relationship"] };
 
 /**
@@ -392,7 +393,7 @@ export async function bulkUpdate(input: { type: string; ids: string[]; action: "
   if (!def) return fail("Unknown content type.", "validation");
   const ids = [...new Set((Array.isArray(input.ids) ? input.ids : []).filter((x) => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x)))];
   if (!ids.length) return fail("Select at least one record.", "validation");
-  if (ids.length > 50) return fail("Select at most 50 records at a time.", "validation");
+  if (ids.length > BULK_MAX) return fail(`Select at most ${BULK_MAX} records at a time. Nothing was changed. Use a filter or the next page for the rest.`, "validation");
   const sb = await supabaseUser();
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
   const { data, error } = await sb.from("content_items").select("id,title,status,version,published_version,draft").eq("type", def.type).in("id", ids).limit(100);
@@ -446,7 +447,7 @@ export async function bulkUpdate(input: { type: string; ids: string[]; action: "
   }
   for (const id of ids) if (!rows.some((r) => r.id === id)) results.push({ id, title: "(not found)", ok: false, message: "This record no longer exists." });
   await sb.rpc("cms_audit_log", { p_action: `content.bulk_${input.action}`, p_target: def.type, p_detail: { selected: ids.length, ok: results.filter((r) => r.ok).length, field: input.field ?? null, value: input.value ?? null } });
-  return { ok: true, data: { results } };
+  return { ok: true, data: { results: results.map((r) => ({ ...r, kind: bulkKind(r) })) } };
 }
 
 /**
@@ -563,5 +564,5 @@ export async function saveSuitability(input: { field: string; rows: { id: string
     results.push(e3 ? { id: it.id, title: it.title, ok: false, message: friendlyDbError(e3).error } : !saved?.length ? { id: it.id, title: it.title, ok: false, message: "Changed by someone else at the same moment; left untouched." } : { id: it.id, title: it.title, ok: true, message: it.status === "published" ? "Saved as an unpublished edit (not live yet)." : "Saved." });
   }
   revalidatePath("/admin/finder");
-  return { ok: true, data: { results } };
+  return { ok: true, data: { results: results.map((r) => ({ ...r, kind: bulkKind(r) })) } };
 }

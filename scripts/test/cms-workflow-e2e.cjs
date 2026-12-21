@@ -107,5 +107,61 @@ async function login(ctx, email) { const p = await ctx.newPage(); await p.goto(B
   ok("08 last record on a page links to the next page of the same results", /page=2/.test(np || "") && /sort=title/.test(np || ""), np);
   ok("08 navigation actions are never Publish", (await p.getByRole("link", { name: /publish/i }).count()) === 0);
 
+  // ===== 06 selection cap and 07 named results (technologies: 85 starter records, several pages)
+  await p.goto(BASE + "/admin/content/technology", { waitUntil: "load" });
+  const rowsOnPage = await p.locator("input[data-bulk]").count();
+  ok("06 the header checkbox says it selects this page only", new RegExp(`Select this page \\(${rowsOnPage} rows\\)`).test(await p.locator("input[data-bulk-all]").getAttribute("aria-label")));
+  ok("06 nothing is selected on arrival (no hidden cross-page selection)", (await p.locator("[data-bulk-bar]").count()) === 0);
+  await p.locator("input[data-bulk-all]").check();
+  ok("06 selecting a page shows the exact count", new RegExp(`^${rowsOnPage} selected`).test(await p.locator("[data-bulk-count]").innerText()));
+  ok("06 20 rows: no cap warning", (await p.locator("[data-bulk-cap]").count()) === 0 && !(await p.locator("[data-bulk-publish]").isDisabled()));
+  // Navigating to another page or filter drops the selection.
+  await p.goto(BASE + "/admin/content/technology?page=2", { waitUntil: "load" });
+  ok("06 a new page starts with no selection", (await p.locator("[data-bulk-bar]").count()) === 0);
+  // 50 / 51 / 100 selected: clone checkboxes into the page (test-only DOM) to exceed what one page holds.
+  const grow = (n) => p.evaluate((n) => {
+    const box = document.querySelector("input[data-bulk]"); const tb = box.closest("td").parentElement.parentElement;
+    document.querySelectorAll("input[data-bulk].fake").forEach((x) => x.closest("tr").remove());
+    const have = document.querySelectorAll("input[data-bulk]").length;
+    for (let i = have; i < n; i++) { const tr = box.closest("tr").cloneNode(true); const c = tr.querySelector("input[data-bulk]"); c.className = "fake"; c.value = "00000000-0000-4000-8000-" + String(i).padStart(12, "0"); c.dataset.title = "Fake " + i; tb.appendChild(tr); }
+    document.querySelectorAll("input[data-bulk]").forEach((c) => { c.checked = true; });
+    document.querySelector("input[data-bulk]").dispatchEvent(new Event("change", { bubbles: true }));
+  }, n);
+  for (const [n, capped] of [[50, false], [51, true], [100, true]]) {
+    await p.goto(BASE + "/admin/content/technology", { waitUntil: "load" }); await grow(n);
+    const cnt = await p.locator("[data-bulk-count]").innerText();
+    ok(`06 ${n} selected: count ${cnt.trim()} and ${capped ? "cap explained, publish disabled" : "no cap warning"}`, cnt.startsWith(String(n)) && ((await p.locator("[data-bulk-cap]").count()) === 1) === capped && (await p.locator("[data-bulk-publish]").isDisabled()) === capped);
+  }
+  ok("06 cap text explains the limit and the way forward", /at most 50 records at once/.test(await p.locator("[data-bulk-cap]").innerText()) && /groups of 50/.test(await p.locator("[data-bulk-cap]").innerText()));
+  // 07 outcomes
+  let ids4 = sql("select string_agg(id::text,',' order by sort_order,title) from (select id,sort_order,title from content_items where type='technology' and status='published' order by sort_order,title limit 4) q").split(",");
+  const [A, B, C, D] = ids4;
+  sql(`update content_items set draft = jsonb_set(draft,'{summary}','"Reviewed wording A"'), version = version + 1 where id='${A}'`);
+  sql(`update content_items set draft = draft - 'summary', version = version + 1 where id='${D}'`);
+  ids4 = [A, B, D];
+  await p.goto(BASE + "/admin/content/technology?status=all&sort=order", { waitUntil: "load" });
+  for (const id of ids4) { const cb = p.locator(`input[data-bulk][value="${id}"]`); if (await cb.count()) await cb.check(); }
+  const selected = await p.locator("input[data-bulk]:checked").count();
+  if (selected === 3) {
+    const publishedBefore = sql(`select version from content_published where item_id='${A}'`);
+    let captured = null; p.on("request", (rq) => { if (rq.method() === "POST" && rq.headers()["next-action"] && !captured) captured = { action: rq.headers()["next-action"], body: rq.postData() }; });
+    await p.locator("[data-bulk-publish]").click(); await p.locator("[data-bulk-run]").click(); await p.waitForSelector("[data-bulk-results]");
+    // 06 server-side cap: replay the same server action with 51 ids (what a modified page could send).
+    const big = JSON.stringify(Array.from({ length: 51 }, (_, i) => "00000000-0000-4000-8000-" + String(i).padStart(12, "0")));
+    const replay = captured && await p.evaluate(async ([c, big]) => { const r = await fetch(location.pathname, { method: "POST", headers: { "next-action": c.action, "content-type": "text/plain;charset=UTF-8", accept: "text/x-component" }, body: c.body.replace(/"ids":\[[^\]]*\]/, '"ids":' + big) }); return await r.text(); }, [captured, big]);
+    ok("06 the server refuses 51 ids and names the limit", !!replay && /at most 50 records/.test(replay) && !/"results"/.test(replay), String(replay).slice(0, 200));
+    const sum = await p.locator("[data-bulk-summary]").innerText();
+    ok("07 results name each outcome", /3 selected: 1 newly published, 1 already live, 0 skipped, 1 failed/.test(sum), sum + " :: " + (await p.locator("[data-bulk-results]").innerText()).replace(/\n/g, " | "));
+    ok("07 each row is labelled with its outcome", (await p.locator("[data-bulk-outcome=done]").count()) === 1 && (await p.locator("[data-bulk-outcome=unchanged]").count()) === 1 && (await p.locator("[data-bulk-outcome=failed]").count()) === 1);
+    ok("07 only the valid pending record was published", sql(`select version from content_published where item_id='${A}'`) !== publishedBefore && sql(`select count(*) from content_published where item_id='${D}' and data ? 'summary'`) === "1");
+    const vA = sql(`select version from content_published where item_id='${A}'`);
+    await p.locator("[data-bulk-retry-failed]").click(); await p.waitForSelector("[data-bulk-confirm]");
+    ok("07 Retry failed only selects just the failed record and asks to confirm again", (await p.locator("input[data-bulk]:checked").count()) === 1 && /Publish 1 of the 1 selected/.test(await p.locator("[data-bulk-confirm]").innerText()));
+    sql(`update content_items set draft = jsonb_set(draft,'{summary}','"Fixed wording D"'), version = version + 1 where id='${D}'`);
+    await p.goto(BASE + "/admin/content/technology?status=all&sort=order", { waitUntil: "load" });
+    await p.locator(`input[data-bulk][value="${D}"]`).check(); await p.locator("[data-bulk-publish]").click(); await p.locator("[data-bulk-run]").click(); await p.waitForSelector("[data-bulk-results]");
+    ok("07 the retried record is published and the earlier success was not republished", /1 newly published/.test(await p.locator("[data-bulk-summary]").innerText()) && sql(`select version from content_published where item_id='${A}'`) === vA);
+  } else ok("07 fixture: three records selectable", false, String(selected));
+
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();

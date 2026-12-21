@@ -293,7 +293,7 @@ export default async function ContentList({ params, searchParams }: { params: Pr
           <table className="adm-table">
             <thead>
               <tr>
-                <th scope="col" className="sel"><input type="checkbox" data-bulk-all aria-label="Select all on this page" /></th>
+                <th scope="col" className="sel"><input type="checkbox" data-bulk-all aria-label={`Select this page (${rows.length} rows)`} title="Selects only the rows shown on this page" /></th>
                 <th scope="col">{def.titleLabel.replace(/ \(internal\)/, "")}</th><th scope="col">Status</th>
                 {(def.listKeys ?? []).map((k) => <th key={k} scope="col">{def.fields.find((f) => f.key === k)?.label ?? k}{cats && k === "category" ? " (working copy)" : ""}</th>)}
                 <th scope="col">Added</th><th scope="col">Edited</th><th scope="col" className="num">Order and featured</th>
