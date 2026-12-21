@@ -18,10 +18,10 @@ const publish = (p) => pubBtn(p).click().then(() => p.waitForFunction(() => /Pub
 
 const reviewAndPublishPlain = async (p) => {
   await p.goto(`${BASE}/admin/content/client`, { waitUntil: "load" });
-  await p.getByRole("button", { name: "Review and publish imported content" }).click();
-  await p.getByLabel(/I have opened and reviewed every imported item/).check();
-  await p.getByRole("button", { name: "Publish reviewed content" }).click();
-  await p.waitForFunction(() => /Published \d+ reviewed item/.test(document.body.innerText), null, { timeout: 40000 });
+  await p.getByRole("button", { name: /^Review all \d+ imported drafts$/ }).click(); await p.waitForSelector("[data-activation-approve]", { timeout: 60000 });
+  await p.locator("[data-activation-approve]").check();
+  await p.locator("[data-activation-publish]").click();
+  await p.waitForSelector("[data-activation-done]", { timeout: 60000 });
 };
 
 (async () => {
@@ -37,9 +37,8 @@ const reviewAndPublishPlain = async (p) => {
   await importDrafts(p, BASE, "client");
   const clients = sql("select string_agg(slug, ',' order by sort_order, title) from content_items where type='client'").split(",");
   await p.goto(`${BASE}/admin/content/client`, { waitUntil: "load" });
-  await p.getByRole("button", { name: "Review and publish imported content" }).click();
-  await p.getByLabel(/I have opened and reviewed every imported item/).check();
-  await p.getByRole("button", { name: "Publish reviewed content" }).click(); await sleep(4000);
+  await p.getByRole("button", { name: /^Review all \d+ imported drafts$/ }).click(); await p.waitForSelector("[data-activation-panel]", { timeout: 60000 }); await sleep(500);
+  ok("reviewed import: the review offers no publish step while clients lack name permission", (await p.locator("[data-activation-publish]").count()) === 0 && (await p.locator("[data-activation-blocked]").count()) === 1);
   ok("reviewed import: clients without name permission are not published (nothing goes live)", liveClients() === 0, `live=${liveClients()}`);
   ok("reviewed import: the refusal says what is missing", /permission/i.test(await p.locator("body").innerText()));
   await shot(p, "client-import-refused");

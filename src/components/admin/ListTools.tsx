@@ -26,7 +26,7 @@ export function ListTools({ type, orderable, canImport, isAdmin, adopted, pendin
     <>
       {canImport && !adopted && !pendingImported && <button type="button" className="adm-btn" onClick={importNow} disabled={pending}>Import starter content as drafts</button>}
       {canImport && !adopted && pendingImported > 0 && isAdmin &&
-        <ActivationReview type={type} count={pendingImported} ids={null} />}
+        <ActivationReview type={type} scope="all" total={pendingImported} ids={null} />}
       {orderable && adopted && <button type="button" className="adm-btn" onClick={apply} disabled={pending} title="Applies order and featured flags only, never draft text">Apply order to live site</button>}
       {msg && <span className={msg.ok ? "adm-help" : "adm-err"} role="status">{msg.text}</span>}
     </>

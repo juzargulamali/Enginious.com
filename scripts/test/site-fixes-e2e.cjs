@@ -35,12 +35,11 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
     let body = await tryPublish();
     ok("single publish is refused for a draft-only category (imported settings never published)", !/Published\. The public page/.test(body) && (await p.locator(".adm-alert-error").count()) >= 1);
     await p.goto(BASE + "/admin/content/technology", { waitUntil: "load" });
-    await p.getByRole("button", { name: "Review and publish imported content" }).click(); await p.getByLabel(/I have opened and reviewed every imported item/).check(); await p.getByRole("button", { name: "Publish reviewed content" }).click();
-    await p.waitForFunction(() => /Nothing was published|Published \d+ reviewed item/.test(document.body.innerText), null, { timeout: 40000 });
-    const bulk = await p.locator(".adm-err").first().innerText().catch(() => "");
-    ok("bulk reviewed import is refused as a whole and names the record and the reason", /Nothing was published/.test(bulk) && bulk.includes(title) && /not in the published category list|has not been published/.test(bulk), bulk.slice(0, 300));
+    await p.getByRole("button", { name: /^Review all \d+ imported drafts$/ }).click(); await p.waitForSelector("[data-activation-panel]", { timeout: 60000 });
+    const bulk = await p.locator("[data-activation-panel]").innerText().catch(() => "");
+    ok("bulk reviewed import is refused as a whole and names the record and the reason", /Nothing is published while any record is blocked/.test(bulk) && bulk.includes(title) && /not in the published category list|has not been published/.test(bulk) && (await p.locator("[data-activation-publish]").count()) === 0, bulk.slice(0, 300));
     await p.reload({ waitUntil: "load" });
-    ok("nothing went live: the technologies are still waiting for the reviewed publishing step", (await p.getByRole("button", { name: "Review and publish imported content" }).count()) === 1 && (await get("/technologies")).status === 200 && !(await get("/technologies")).text.includes(PROBE));
+    ok("nothing went live: the technologies are still waiting for the reviewed publishing step", (await p.getByRole("button", { name: /Review all \d+ imported drafts/ }).count()) === 1 && (await get("/technologies")).status === 200 && !(await get("/technologies")).text.includes(PROBE));
     await openTech(); await sel.selectOption(original); await saveDraft(); await dropProbe(); await saveDraft();
     await adoptAll(p, BASE, ["project"]); await reviewAndPublish(p, BASE, "technology"); await reviewAndPublish(p, BASE, "setting");
     ok("with valid categories the bulk reviewed import still publishes", true);

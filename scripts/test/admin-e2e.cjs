@@ -61,7 +61,7 @@ async function login(ctx, email, password = "correct-horse-battery") {
   const imported = await p.locator("table.adm-table tbody tr").count();
   ok("import starter content creates the existing projects as drafts", imported >= 20, String(imported));
   ok("every imported project is a draft (nothing published by the import)", (await p.locator("table.adm-table tbody .adm-badge[data-s=published]").count()) === 0);
-  ok("an editor does not get the reviewed-publish button", (await p.getByRole("button", { name: "Review and publish imported content" }).count()) === 0);
+  ok("an editor does not get the reviewed-publish button", (await p.getByRole("button", { name: /Review all \d+ imported drafts/ }).count()) === 0);
   {
     const actx = await b.newContext({ viewport: { width: 1440, height: 900 } });
     const ap = await login(actx, "admin@test.local");

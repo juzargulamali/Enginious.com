@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ActivationReview } from "./ActivationReview";
 import { bulkUpdate, type BulkResult } from "@/app/(admin)/admin/actions/content";
+import { selection } from "@/lib/admin/selection";
 
 interface Sel { id: string; title: string; state: string }
 type Pending = { action: "publish" | "feature" | "unfeature" } | { action: "set"; field: string; value: string; label: string } | { action: "tag_add" | "tag_remove"; value: string; label: string };
@@ -28,8 +29,13 @@ export function BulkBar({ adopted, isAdmin, type, plural, featurable, featureLab
       if (t?.matches?.("input[data-bulk], input[data-bulk-all]")) { read(); setAsk(null); }
     };
     document.addEventListener("change", onChange);
-    return () => document.removeEventListener("change", onChange);
+    // Back/forward cache and refresh can restore ticked boxes; start from what is actually ticked now.
+    const show = () => read();
+    window.addEventListener("pageshow", show);
+    read();
+    return () => { document.removeEventListener("change", onChange); window.removeEventListener("pageshow", show); selection.clear(); };
   }, []);
+  useEffect(() => { selection.set(sel); }, [sel]);
 
   const clear = () => { document.querySelectorAll<HTMLInputElement>("input[data-bulk], input[data-bulk-all]").forEach((i) => { i.checked = false; }); setSel([]); setAsk(null); };
   function selectResults(failedOnly:boolean) {
@@ -68,7 +74,7 @@ export function BulkBar({ adopted, isAdmin, type, plural, featurable, featureLab
           {sel.length>50 && <span role="alert">Select at most 50 rows.</span>}<b data-bulk-count>{sel.length} selected</b>
           {adopted ? <button type="button" className="adm-btn adm-btn-sm" disabled={busy} onClick={() => setAsk({ action: "publish" })} data-bulk-publish>Publish selected</button>
             : type === "client" && isAdmin && sel.every(s=>s.state==="draft")
-              ? <ActivationReview key={sel.map(s=>s.id).join()} type={type} count={sel.length} ids={sel.map(s=>s.id)} />
+              ? (sel.length > 50 ? <span role="alert">Start with at most 50 clients at a time.</span> : <ActivationReview key={sel.map(s=>s.id).join()} type={type} scope="selected" total={sel.length} ids={sel.map(s=>s.id)} names={sel.map(s=>s.title)} />)
               : <span>First publication requires administrator review of drafts.</span>}
           {featurable && <><button type="button" className="adm-btn adm-btn-sm" disabled={busy} onClick={() => setAsk({ action: "feature" })}>Mark: {featureLabel ?? "Featured"}</button><button type="button" className="adm-btn adm-btn-sm" disabled={busy} onClick={() => setAsk({ action: "unfeature" })}>Unmark</button></>}
           {setField && (

@@ -51,7 +51,7 @@ const publish = async (p) => { await p.getByRole("button", { name: /Save and (pu
   for (const t of TYPES) await importDrafts(p, BASE, t);
   await sleep(500);
   ok("editor sees the 'still starter content' notice", /still shows the built-in starter content/.test(await (async () => { await p.goto(`${BASE}/admin/content/project`, { waitUntil: "load" }); return p.locator("body").innerText(); })()));
-  ok("editor does not get the reviewed-publish control", (await p.getByRole("button", { name: "Review and publish imported content" }).count()) === 0);
+  ok("editor does not get the reviewed-publish control", (await p.getByRole("button", { name: /Review all \d+ imported drafts/ }).count()) === 0);
   ok("after a draft-only import the live /work is byte-for-byte the same count of projects", count((await get("/work")).text) === count(beforeWork) && count(beforeWork) > 20);
   ok("after a draft-only import the home page and company page are unchanged", (await get("/")).text.length === beforeHome.length && (await get("/company")).text.length === beforeCompany.length);
   await openItem(p, "project", "World Health Expo");
@@ -67,8 +67,8 @@ const publish = async (p) => { await p.getByRole("button", { name: /Save and (pu
   const actx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const ap = await login(actx, "admin@test.local");
   await ap.goto(`${BASE}/admin/content/project`, { waitUntil: "load" });
-  await ap.getByRole("button", { name: "Review and publish imported content" }).click();
-  ok("publishing needs the review confirmation ticked", await ap.getByRole("button", { name: "Publish reviewed content" }).isDisabled());
+  await ap.getByRole("button", { name: /^Review all \d+ imported drafts$/ }).click(); await ap.waitForSelector("[data-activation-publish]", { timeout: 60000 });
+  ok("publishing needs the review confirmation ticked", await ap.locator("[data-activation-publish]").isDisabled());
   await actx.close();
   const actx2 = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const ap2 = await login(actx2, "admin@test.local");
