@@ -207,5 +207,50 @@ async function login(ctx, email) { const p = await ctx.newPage(); await p.goto(B
   ok("14 a draft that cannot be published raises the blockers queue and names its section", (await num("blockers")) === blk + 1 && /Projects? \(\d+\)/.test(await p.locator("[data-triage-sections]").innerText()));
   ok("14 the blockers tile opens exactly the blockers", /q=draft\.blocked/.test(await p.locator("[data-triage=blockers]").getAttribute("href")));
 
+  // ===== 15 audit filters and paging (synthetic entries; identical timestamps on purpose)
+  sql(`insert into cms_audit(created_at,actor_email,action,target,detail) select '2026-03-01 23:59:59.999+00','aud-a@test.invalid','content.publish','project',('{"n":'||g||'}')::jsonb from generate_series(1,130) g`);
+  sql(`insert into cms_audit(created_at,actor_email,action,target,detail) select '2026-03-02 00:00:00+00','aud-b@test.invalid','content.archive','client',('{"n":'||g||'}')::jsonb from generate_series(1,70) g`);
+  sql(`insert into cms_audit(created_at,actor_email,action,target,detail) select '2026-03-03 12:00:00+00','aud-a@test.invalid','access.grant',null,'{}'::jsonb from generate_series(1,60) g`);
+  const countTxt = async () => (await p.locator("[data-audit-count]").innerText()).replace(/\s+/g, " ");
+  await p.goto(BASE + "/admin/audit", { waitUntil: "load" });
+  const totalAll = Number((await countTxt()).match(/of (\d+) entr/)[1]);
+  ok("15 more than 200 entries are all reachable (total shown, not capped)", totalAll >= 260, await countTxt());
+  ok("15 a page holds 50 rows", (await p.locator("[data-audit-row]").count()) === 50);
+  // Walk every page of the filtered set: no repeats, none skipped, strict newest-first order with ties broken by id.
+  const seen = []; let pageNo = 1;
+  for (;;) {
+    await p.goto(BASE + `/admin/audit?who=aud-a%40test.invalid&page=${pageNo}`, { waitUntil: "load" });
+    const ids = await p.locator("[data-audit-row]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-audit-row"))));
+    seen.push(...ids); if (!(await p.locator("[data-audit-next]").count())) break; pageNo++;
+  }
+  const expectedIds = sql("select string_agg(id::text, ',' order by created_at desc, id desc) from cms_audit where actor_email='aud-a@test.invalid'").split(",").map(Number);
+  ok("15 paging a filtered set returns every entry once, in stable order, with identical timestamps", JSON.stringify(seen) === JSON.stringify(expectedIds) && seen.length === 190, `${seen.length} of ${expectedIds.length} over ${pageNo} pages`);
+  await p.goto(BASE + "/admin/audit?action=content.archive&target=client", { waitUntil: "load" });
+  ok("15 action and content type combine", /1–50 of 70 entries \(filtered\)/.test(await countTxt()), await countTxt());
+  await p.goto(BASE + "/admin/audit?who=aud-a%40test.invalid&action=content.archive", { waitUntil: "load" });
+  ok("15 filters that do not intersect give a clear empty state", (await p.locator("text=No matching entries").count()) === 1);
+  await p.goto(BASE + "/admin/audit?from=2026-03-02&to=2026-03-02&who=aud-b%40test.invalid", { waitUntil: "load" });
+  ok("15 the first instant of a day is included", /of 70 entries/.test(await countTxt()), await countTxt());
+  await p.goto(BASE + "/admin/audit?from=2026-03-01&to=2026-03-01&who=aud-a%40test.invalid", { waitUntil: "load" });
+  ok("15 the last millisecond of the previous day belongs to that day only", /of 130 entries/.test(await countTxt()), await countTxt());
+  await p.goto(BASE + "/admin/audit?from=2026-03-01&to=2026-03-02&target=project", { waitUntil: "load" });
+  ok("15 a range includes both end days", /of 130 entries/.test(await countTxt()));
+  await p.goto(BASE + "/admin/audit?from=2026-03-05&to=2026-03-01", { waitUntil: "load" });
+  ok("15 a reversed range is explained", (await p.locator("[data-audit-filter-error]").count()) === 1 && (await p.locator("[data-audit-row]").count()) === 0);
+  await p.goto(BASE + "/admin/audit?from=2026-02-31", { waitUntil: "load" });
+  ok("15 an impossible date is reported, not silently ignored", /not a valid date/.test(await p.locator("[data-audit-filter-error]").innerText()));
+  await p.goto(BASE + "/admin/audit?who=aud-b%40test.invalid&page=99", { waitUntil: "load" });
+  ok("15 a page past the end offers the last page", (await p.locator("[data-audit-beyond]").count()) === 1);
+  await p.goto(BASE + "/admin/audit?who=aud-b%40test.invalid", { waitUntil: "load" });
+  await p.locator("[data-audit-clear]").click(); await p.waitForURL(/\/admin\/audit$/);
+  ok("15 clearing filters returns to the full log", Number((await countTxt()).match(/of (\d+) entr/)[1]) >= 260 && (await p.locator("[data-audit-clear]").count()) === 0);
+  // Editor cannot read the audit log.
+  const ed = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  await ed.goto(BASE + "/admin/login", { waitUntil: "load" }); await ed.fill("#email", "editor@test.local"); await ed.fill("#password", "correct-horse-battery"); await ed.click('button[type="submit"]'); await sleep(1500);
+  await ed.goto(BASE + "/admin/audit", { waitUntil: "load" });
+  ok("15 an editor cannot see the audit log or its entries", (await ed.locator("[data-audit-row]").count()) === 0 && !/aud-a@test/.test(await ed.content()));
+  await ed.goto(BASE + "/admin/users", { waitUntil: "load" });
+  ok("15 an editor cannot manage roles", (await ed.locator("button:has-text('Make administrator'), button:has-text('Grant')").count()) === 0 && !/aud-a@test/.test(await ed.content()));
+
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();
