@@ -177,3 +177,6 @@ The CMS preview runs exactly the same rules as the public page; try partial dime
 
 ## 13. Project brief and the enquiry inbox (Phase 5)
 Nothing to enter. Visitors can review their selection at `/project-brief`, add what they know (kind of project, objectives, place, dates, space, attendance, budget range, notes, files) and send it; the short form at `/contact` stays. In the inbox each enquiry shows a structured brief. Lines marked **Visitor** are as typed and unverified; lines marked **CMS** were checked against published records when the enquiry arrived. "Not checked" means the catalogue could not be read at that moment: confirm the selection with the client.
+
+## 14. Publishing workflow (Enhancement 04: proposed, not live until the owner approves the release)
+Short staff version: `docs/staff-guide-cms-publishing.md` (Part A today, Part B after the release). In the editor, **Needed to publish** now lists exactly what the server will refuse, including a client's name permission. After a refused publish, the cursor lands on the first field to fix. Lists have Ready / Blocked / Awaiting section start / Could not be checked filters.
