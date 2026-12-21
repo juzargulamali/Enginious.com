@@ -41,7 +41,7 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   // homepage: star the three
   await p.goto(BASE + "/admin/content/technology?sort=created", { waitUntil: "load" });
   for (const t of specs) { const row = p.locator("table.adm-table tbody tr", { has: p.locator("a.t", { hasText: t.name }) }); await row.locator("button", { hasText: /showroom/ }).click(); await sleep(700); }
-  await p.getByRole("button", { name: "Apply order to live site" }).click(); await sleep(1500);
+  await p.getByRole("button", { name: "Review live order changes" }).click(); await p.waitForSelector("[data-order-changes]"); if (await p.locator("[data-order-apply]").count()) await p.locator("[data-order-apply]").click(); await sleep(1500);
 
   const checks = [];
   for (const [vp, w, h] of [["desktop", 1440, 900], ["mobile", 390, 844]]) {

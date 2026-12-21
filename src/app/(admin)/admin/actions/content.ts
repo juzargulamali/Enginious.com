@@ -15,6 +15,7 @@ import { liveTechCategories, publishErrors, type PublishCheckClient } from "@/li
 import { resolveTechCategories, resolveTechTags } from "@/content/technologies";
 import { bindLookups, bindRefIds, newInvalidRefs, refFieldsOf, refIdsOf, storedSlugs, type TargetLite } from "@/lib/cms/refs";
 import { CONTENT_TYPES, type ContentType } from "@/lib/cms/schema";
+import { readAll } from "@/lib/cms/media-list";
 
 const authFail = (e: unknown) => {
   if (e instanceof AuthError) return fail(e.kind === "unauthenticated" ? "Your session has expired. Sign in again." : "You do not have permission to do that.", e.kind);
@@ -327,11 +328,48 @@ export async function setFeatured(id: string, featured: boolean): Promise<Action
   return { ok: true };
 }
 
-/** Apply the current order and featured flags of already-published items to the live site (does not publish text edits). */
-export async function applyOrder(type: string): Promise<ActionResult<{ changed: number }>> {
+export interface OrderChange { id: string; title: string; liveRank: number; newRank: number; liveFeatured: boolean; newFeatured: boolean }
+export interface OrderPreview { live: number; changes: OrderChange[]; pendingText: number; signature: string }
+
+/** Read-only: what "apply order" would change on the live site. Only published records count; draft text is never touched. */
+async function orderPreview(type: ContentType): Promise<OrderPreview | { error: string }> {
+  const sb = await supabaseUser();
+  if (!sb) return { error: "The CMS is not connected to its database." };
+  const [items, pub] = await Promise.all([
+    readAll<{ id: string; title: string; sort_order: number; featured: boolean; status: string; version: number; published_version: number | null }>((a, b) =>
+      sb.from("content_items").select("id,title,sort_order,featured,status,version,published_version").eq("type", type).eq("status", "published").order("id").range(a, b)),
+    readAll<{ item_id: string; sort_order: number; featured: boolean; title: string }>((a, b) => sb.from("content_published").select("item_id,sort_order,featured,title").eq("type", type).order("item_id").range(a, b)),
+  ]);
+  if (!items.complete || !pub.complete) return { error: "Could not read every record, so the order cannot be compared. Nothing was changed. Try again." };
+  const live = new Map(pub.rows.map((r) => [r.item_id, r]));
+  const rows = items.rows.filter((r) => live.has(r.id));
+  const rank = (key: (r: (typeof rows)[number]) => number) => new Map([...rows].sort((x, y) => key(x) - key(y) || x.title.localeCompare(y.title) || x.id.localeCompare(y.id)).map((r, i) => [r.id, i + 1]));
+  const liveRank = rank((r) => live.get(r.id)!.sort_order), newRank = rank((r) => r.sort_order);
+  const changes = rows.filter((r) => live.get(r.id)!.sort_order !== r.sort_order || live.get(r.id)!.featured !== r.featured)
+    .map((r) => ({ id: r.id, title: r.title, liveRank: liveRank.get(r.id)!, newRank: newRank.get(r.id)!, liveFeatured: live.get(r.id)!.featured, newFeatured: r.featured }))
+    .sort((a, b) => a.newRank - b.newRank);
+  const signature = changes.map((c) => `${c.id}:${c.newRank}:${c.newFeatured}`).join("|");
+  return { live: rows.length, changes, pendingText: rows.filter((r) => r.published_version !== r.version).length, signature };
+}
+
+export async function previewOrder(type: string): Promise<ActionResult<OrderPreview>> {
   try { await assertStaff(); } catch (e) { return authFail(e); }
   const def = typeDef(type);
   if (!def) return fail("Unknown content type.", "validation");
+  const r = await orderPreview(def.type);
+  return "error" in r ? fail(r.error, "unavailable") : { ok: true, data: r };
+}
+
+/** Apply the order and featured flags of already-published items (never draft text). Only what the person previewed is applied. */
+export async function applyOrder(type: string, reviewed?: string): Promise<ActionResult<{ changed: number }>> {
+  try { await assertStaff(); } catch (e) { return authFail(e); }
+  const def = typeDef(type);
+  if (!def) return fail("Unknown content type.", "validation");
+  const now = await orderPreview(def.type);
+  if ("error" in now) return fail(now.error, "unavailable");
+  if (!now.live) return fail("No records of this type are live yet, so there is no live order to change.", "validation");
+  if (typeof reviewed !== "string" || reviewed !== now.signature) return fail("The order changed since you previewed it. Nothing was applied. Review the changes again.", "conflict");
+  if (!now.changes.length) return { ok: true, data: { changed: 0 } };
   const sb = await supabaseUser();
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
   const { data, error } = await sb.rpc("cms_apply_order", { p_type: def.type });

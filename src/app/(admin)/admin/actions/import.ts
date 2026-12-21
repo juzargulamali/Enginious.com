@@ -7,7 +7,7 @@ import { AuthError, assertAdministrator, assertStaff } from "@/lib/cms/auth";
 import { cleanData, typeDef } from "@/lib/cms/schema";
 import { fail, friendlyDbError, type ActionResult } from "@/lib/cms/result";
 import { canImport, seedItems } from "@/lib/content/seed";
-import { sameReviewed, selectionError, type ReviewRow } from "@/lib/cms/activation";
+import { importBlock, sameReviewed, selectionError, type ReviewRow } from "@/lib/cms/activation";
 import { reviewReasons } from "@/lib/cms/reasons";
 
 /**
@@ -31,7 +31,8 @@ export async function importStarterContent(type: string): Promise<ActionResult<{
     sb.from("content_items").select("slug,imported_at").eq("type",def.type).order("id").range(from,to));
   const source = await sb.from("cms_type_adoption").select("type").eq("type",def.type).maybeSingle();
   if(!previous.complete || source.error) return fail("Could not verify existing content. Import stopped.", "unavailable");
-  if(source.data || previous.rows.some(r=>r.imported_at)) return fail("Starter import was already run. Review existing records instead.", "validation");
+  const blocked = importBlock({ adopted: !!source.data, importedBefore: previous.rows.some(r=>r.imported_at) });
+  if (blocked) return fail(blocked, "conflict");
   const existing=previous.rows;
   const have = new Set((existing ?? []).map((r: { slug: string }) => r.slug));
   const todo = seeds.filter((s) => !have.has(s.slug));

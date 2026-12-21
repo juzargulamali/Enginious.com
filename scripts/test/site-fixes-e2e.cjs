@@ -95,7 +95,7 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   }
   // homepage showroom: only the technologies the owner marks, in the CMS display order
   const star = async (title) => { const row = p.locator("table.adm-table tbody tr", { has: p.locator("a.t", { hasText: new RegExp(`^${title}$`) }) }); await row.locator("button", { hasText: /showroom/ }).click(); await sleep(700); };
-  const apply = async () => { await p.getByRole("button", { name: "Apply order to live site" }).click(); await sleep(1500); };
+  const apply = async () => { await p.getByRole("button", { name: "Review live order changes" }).click(); await p.waitForSelector("[data-order-changes]"); if (await p.locator("[data-order-apply]").count()) await p.locator("[data-order-apply]").click(); await sleep(1500); };
   const homeShowroom = async () => { const cx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const hp = await cx.newPage();
     await hp.goto(BASE + "/", { waitUntil: "load" }); await hp.locator(".sr-stage").scrollIntoViewIfNeeded(); await sleep(1200);
     const r = await hp.evaluate(() => { const ex = [...document.querySelectorAll(".sr-ex")]; return { n: ex.length, names: ex.map((e) => e.querySelector(".sr-lbl")?.textContent), shown: ex.filter((e) => getComputedStyle(e).pointerEvents !== "none").length, xs: ex.filter((e) => getComputedStyle(e).pointerEvents !== "none").map((e) => { const q = e.querySelector(".sr-art, .sr-pod")?.getBoundingClientRect() ?? e.getBoundingClientRect(); return Math.round(q.x + q.width / 2); }).sort((a, c) => a - c) }; });

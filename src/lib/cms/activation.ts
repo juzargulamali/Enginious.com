@@ -61,3 +61,10 @@ export function reviewReducer(s: ReviewState, a: ReviewAction): ReviewState {
     case "reset": return { ...initialReview, epoch: s.epoch + 1 };
   }
 }
+
+/** Repeat import is blocked once a section was imported or has adopted the CMS (finding 10). Pure so the server action and tests share it. */
+export function importBlock(state: { adopted: boolean; importedBefore: boolean }): string | null {
+  if (state.adopted) return "This section is already published from the CMS. Starter import is closed; publish records one by one from the list.";
+  if (state.importedBefore) return "Starter import was already run. Review the existing drafts instead; importing again could duplicate renamed records.";
+  return null;
+}

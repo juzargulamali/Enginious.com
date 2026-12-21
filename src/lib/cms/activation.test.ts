@@ -64,3 +64,10 @@ test("a selection change discards an open review, and late responses from the ol
   // clearing and reselecting starts from nothing
   s = reviewReducer(s, { type: "check", scope: "selected" }); assert.deepEqual(s.rows, []); assert.equal(s.approved, false);
 });
+
+import { importBlock } from "./activation.ts";
+test("repeat import is blocked after adoption or a prior import (finding 10)", () => {
+  assert.equal(importBlock({ adopted: false, importedBefore: false }), null);
+  assert.match(importBlock({ adopted: true, importedBefore: true })!, /already published from the CMS/);
+  assert.match(importBlock({ adopted: false, importedBefore: true })!, /already run/);
+});
