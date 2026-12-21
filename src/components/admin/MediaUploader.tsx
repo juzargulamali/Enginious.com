@@ -6,6 +6,7 @@ import { useCallback, useRef, useState } from "react";
 import { checkDuplicate } from "@/app/(admin)/admin/actions/media";
 import { formatBytes, LEGACY_LIMITS, limitCaveat, MAX_IMAGE_PIXELS, SMALL_UPLOAD_BYTES, tooLargeMessage, uploadLimit, type BucketLimits } from "@/lib/upload";
 import { fileHash, TransferStatus, useMediaTransfer, type TransferResult } from "./MediaTransfer";
+import { MediaQueue } from "./MediaQueue";
 
 const STATUS_HELP: Record<string, string> = {
   real: "A genuine photograph or file supplied by Enginious or the person shown.",
@@ -26,6 +27,7 @@ export function MediaUploader({ limits = LEGACY_LIMITS }: { limits?: BucketLimit
   const [msg, setMsg] = useState<string | null>(null);
   const [dups, setDups] = useState<{ id: string; title: string }[]>([]);
   const isDoc = kind === "document";
+  const [batch,setBatch] = useState<File[] | null>(null);
   const [queue,setQueue] = useState<File[]>([]);
   const [completed,setCompleted] = useState<string[]>([]);
   const active = useRef<File|null>(null);
@@ -65,12 +67,13 @@ export function MediaUploader({ limits = LEGACY_LIMITS }: { limits?: BucketLimit
     void t.start(file, fields, isDoc);
   }
 
+  if (batch) return <MediaQueue files={batch} limits={limits} onClose={() => { setBatch(null); router.refresh(); }} />;
   return (
     <section className="adm-card" aria-labelledby="up-h">
       <h2 id="up-h">Upload</h2>
       <p className="adm-hint" style={{ margin: "6px 0 14px" }}><span data-testid="upload-limit" data-image-limit={imageLimit} data-pdf-limit={pdfLimit} data-confirmed={limits.confirmed ? "yes" : "no"}>JPEG, PNG or WebP images up to {formatBytes(imageLimit)} and {MAX_IMAGE_PIXELS / 1e6} megapixels (about 2400 px wide is plenty) and PDF documents up to {formatBytes(pdfLimit)}.</span> SVG and other formats are refused. Transparent backgrounds and animated WebP are kept as they are.</p>
       {!limits.confirmed && <p className="adm-alert adm-alert-info" role="status" data-testid="limit-unconfirmed" style={{ marginBottom: 14 }}>{limitCaveat(limits)}</p>}
-      {!isDoc && <p className="adm-help">Select several images once. Review each file’s description, rights and visibility before uploading it. Keep this page open.</p>}
+      {!isDoc && <p className="adm-help">Select several files at once to open the upload queue: each file keeps its own description, rights and visibility, and you see every result.</p>}
       {!!(completed.length || queue.length) && <div role="status">
         {completed.length} uploaded · {queue.length+(file?1:0)} remaining
         {completed.map((id,i)=><span key={id}> · <Link target="_blank" href={"/admin/media/"+id}>File {i+1}</Link></span>)}
@@ -80,8 +83,9 @@ export function MediaUploader({ limits = LEGACY_LIMITS }: { limits?: BucketLimit
       </div>}
       <form ref={form} className="adm-form" onSubmit={submit} noValidate>
         <div className="adm-grid-2">
-          <div className="adm-field"><label htmlFor="up-file">File<span className="req">*</span></label><input ref={input} id="up-file" type="file" multiple={!isDoc} accept={isDoc ? "application/pdf" : "image/jpeg,image/png,image/webp"} disabled={t.busy} onChange={e=>{
+          <div className="adm-field"><label htmlFor="up-file">File<span className="req">*</span></label><input ref={input} id="up-file" type="file" multiple={!isDoc} accept={isDoc ? "application/pdf" : "image/jpeg,image/png,image/webp,application/pdf"} disabled={t.busy} onChange={e=>{
             const files=Array.from(e.target.files??[]);
+            if (files.length > 1) { setBatch(files); e.target.value = ""; return; }
             if(queue.length && !window.confirm("Replace the remaining upload queue?")) {e.target.value="";return;}
             choose(files);
           }} />{file && <p className="adm-help">{file.name} · {formatBytes(file.size)}{file.size > SMALL_UPLOAD_BYTES ? " · large file: it is sent straight to storage, which can take a minute on a slow connection" : ""}</p>}</div>
