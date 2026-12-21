@@ -49,7 +49,10 @@ export function ActivationReview({ type, scope, ids, total, names, onDone }: { t
       if (!mounted.current) return;
       if (!r.ok) { dispatch({ type: "failed", epoch: e, error: r.error }); return; }
       dispatch({ type: "published", epoch: e, count: r.data.published ?? rows.length });
-      selection.clear(); router.refresh(); onDone?.();
+      selection.clear(); onDone?.();
+      // The section changes mode, so this control disappears on refresh: carry the confirmation in the address instead.
+      const u = new URL(window.location.href); u.searchParams.set("activated", String(r.data.published ?? rows.length)); u.searchParams.delete("page");
+      router.replace(u.pathname + u.search); router.refresh();
     } catch { if (mounted.current) dispatch({ type: "failed", epoch: e, error: "No answer was received. Refresh the list and check what is published before trying again; nothing is published twice." }); }
   };
 
@@ -64,7 +67,7 @@ export function ActivationReview({ type, scope, ids, total, names, onDone }: { t
         {s.phase === "checking" ? "Checking…" : s.phase === "reviewed" ? "Check again" : label}
       </button>
       {rowsSelectedElsewhere && <p id="act-all-off" className="adm-help" data-activation-unavailable>Review of all imported drafts is unavailable while rows are selected. Clear the selection to use it.</p>}
-      {s.phase === "done" && <p role="status" className="adm-help" data-activation-done>Published {s.published} item{s.published === 1 ? "" : "s"}; this section now comes from the CMS. Any other drafts stay private. Publish more one by one, or select several and use Publish selected.</p>}
+      
       {s.error && <p role="alert" className="adm-err" data-activation-error>{s.error}</p>}
       {s.phase === "reviewed" || s.phase === "publishing" ? <fieldset className="adm-alert" style={{ minWidth: 0 }} data-activation-panel disabled={s.phase === "publishing"}>
         <legend><span ref={heading} tabIndex={-1}>{scope === "selected" ? "Selected clients only" : "All imported drafts on every page"}</span></legend>

@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "Content" };
 
 const STATUSES = [["all", "All"], ["published", "Published"], ["draft", "Drafts"], ["pending", "Unpublished edits"], ["archived", "Archived"]] as const;
 
-export default async function ContentList({ params, searchParams }: { params: Promise<{ type: string }>; searchParams: Promise<{ q?: string; status?: string; page?: string; sort?: string; show?: string; featured?: string; f?: string; v?: string; lc?: string; tag?: string }> }) {
+export default async function ContentList({ params, searchParams }: { params: Promise<{ type: string }>; searchParams: Promise<{ q?: string; status?: string; page?: string; sort?: string; show?: string; featured?: string; f?: string; v?: string; lc?: string; activated?: string; tag?: string }> }) {
   const staff = await requireStaffPage();
   const { type } = await params;
   const def = typeDef(type);
@@ -171,6 +171,7 @@ export default async function ContentList({ params, searchParams }: { params: Pr
         </div>
       </div>
 
+      {adopted && /^\d{1,4}$/.test(sp.activated ?? "") && <p className="adm-alert adm-alert-info" role="status" data-activation-done>Published {sp.activated} {Number(sp.activated) === 1 ? "item" : "items"} and switched {def.plural.toLowerCase()} to the CMS. Other drafts stay private. Publish more one by one, or select several and use Publish selected.</p>}
       {canImport(def.type) && !adopted && (
         <p className="adm-alert" role="status">The live site still shows the built-in starter content for {def.plural.toLowerCase()}. An administrator must switch this section to CMS content. {def.type==="client" && "Select one or more drafts below to start with only those clients. The full review above includes every imported draft."}</p>
       )}
