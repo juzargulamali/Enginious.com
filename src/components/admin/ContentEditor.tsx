@@ -198,7 +198,8 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
       setErrors(r.fieldErrors ?? {});
       const why = Object.entries(r.fieldErrors ?? {}).map(([k, m]) => { const f = def.fields.find((x) => x.key === k.split(".")[0]); return f && !m.startsWith(f.label) ? `${f.label}: ${m}` : m; });
       setBanner({ kind: "error", text: `${r.error}${r.code === "validation" ? " Your draft is saved; the live page has not changed." : ""}`, list: why });
-      window.requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-invalid="true"]')?.scrollIntoView({ block: "center", behavior: "smooth" }));
+      // Focus moves to the first field that needs attention (as after a refused save), so keyboard and screen reader users land on the problem.
+      window.requestAnimationFrame(() => { const el = document.querySelector<HTMLElement>('[data-invalid="true"] input, [data-invalid="true"] textarea, [data-invalid="true"] select, [data-invalid="true"] button'); if (el) el.focus(); else document.querySelector<HTMLElement>('[data-invalid="true"]')?.scrollIntoView({ block: "center", behavior: "smooth" }); });
     }
   });
   const simple = (fn: (id: string) => Promise<{ ok: boolean; error?: string }>, ok: string, confirmText?: string, after?: () => void) => () => {
