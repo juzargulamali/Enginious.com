@@ -19,11 +19,11 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   { const p = admin.p; const PROBE = "Draft Only Probe";
     const openSettings = async () => { await p.goto(BASE + "/admin/content/setting", { waitUntil: "load" }); await p.locator("table.adm-table a.t").first().click(); await p.waitForSelector("#ed-title"); };
     const openTech = async () => { await p.goto(BASE + "/admin/content/technology?sort=created", { waitUntil: "load" }); await p.locator("table.adm-table a.t").first().click(); await p.waitForSelector("#ed-title"); };
-    const saveDraft = async () => { await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d\d:\d\d/.test(document.body.innerText), null, { timeout: 15000 }); await sleep(400); };
+    const saveDraft = async () => { await p.getByRole("button", { name: "Save draft", exact: true }).click(); await p.waitForFunction(() => /Saved \d\d:\d\d/.test(document.body.innerText), null, { timeout: 15000 }); await sleep(400); };
     const cats = p.locator('[data-field="technology_categories"]'); const sel = p.locator('[data-field="category"] select');
     const addProbe = async () => { await openSettings(); await cats.locator("button", { hasText: /^Add technology categor/ }).click(); await sleep(200); await cats.locator(".adm-rep-row").last().locator("input").first().fill(PROBE); };
     const dropProbe = async () => { await openSettings(); await cats.locator(".adm-rep-row", { has: p.locator(`input[value="${PROBE}"]`) }).getByRole("button", { name: "Remove" }).click(); await sleep(200); };
-    const tryPublish = async () => { await p.getByRole("button", { name: /Save and (publish|update live page)/ }).click(); await p.waitForFunction(() => document.querySelector(".adm-alert-error") || /Published\. The public page/.test(document.body.innerText), null, { timeout: 25000 }); await sleep(500); return p.locator("body").innerText(); };
+    const tryPublish = async () => { if ((await p.getByRole("button", { name: /Save and (publish|update live page)/ }).count()) === 0) { await sleep(300); return await p.locator("body").innerText(); } await p.getByRole("button", { name: /Save and (publish|update live page)/ }).click(); await p.waitForFunction(() => document.querySelector(".adm-alert-error") || /Published\. The public page/.test(document.body.innerText), null, { timeout: 25000 }); await sleep(500); return p.locator("body").innerText(); };
     const blockNote = () => p.locator('[data-review="block"][data-review-field="category"]');
 
     // --- before adoption: Site settings and technologies exist only as imported drafts; the live list is the built-in one
@@ -33,7 +33,7 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
     await sel.selectOption({ label: PROBE }); await saveDraft(); await p.reload({ waitUntil: "load" }); await p.waitForSelector("#ed-title");
     ok("a category that exists only in a Site settings draft is offered to the editor, with a note that it is not published yet", /has not been published/.test(await blockNote().innerText().catch(() => "")));
     let body = await tryPublish();
-    ok("single publish is refused for a draft-only category (imported settings never published)", !/Published\. The public page/.test(body) && (await p.locator(".adm-alert-error").count()) >= 1);
+    ok("single publish is refused for a draft-only category (imported settings never published)", !/Published\. The public page/.test(body) && ((await p.locator(".adm-alert-error").count()) >= 1 || /review first publication on the list/.test(body)));
     await p.goto(BASE + "/admin/content/technology", { waitUntil: "load" });
     await p.getByRole("button", { name: /^Review all \d+ imported drafts$/ }).click(); await p.waitForSelector("[data-activation-panel]", { timeout: 60000 });
     const bulk = await p.locator("[data-activation-panel]").innerText().catch(() => "");
@@ -58,7 +58,7 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
     ok("clean-up: the probe category is gone from the public page", !(await get("/technologies")).text.includes(PROBE)); }
   const { p } = await login("editor@test.local");
   const sharp = require("sharp");
-  const create = async (type, title) => { await p.goto(BASE + `/admin/content/${type}/new`, { waitUntil: "load" }); await sleep(300); await p.fill("#title", title); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(new RegExp(`/admin/content/${type}/[0-9a-f-]{36}$`)); };
+  const create = async (type, title) => { await p.goto(BASE + `/admin/content/${type}/new`, { waitUntil: "load" }); await sleep(300); await p.fill("#title", title); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(new RegExp(`/admin/content/${type}/[0-9a-f-]{36}([?].*)?$`)); };
   const pub = async (page) => { await publish(page); };
 
   // ===== 0. an empty category cannot crash the Technologies showroom
@@ -249,21 +249,21 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
 
   await create("technology", "No Category Probe"); await p.fill("textarea >> nth=0", "A technology with no category yet.");
   ok("P1-06 CMS: a draft without a category shows what to do", /No category yet/.test(await p.locator('[data-review-field="category"]').innerText()));
-  await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 });
+  await p.getByRole("button", { name: "Save draft", exact: true }).click(); await p.waitForFunction(() => /Saved \d/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 });
   ok("P1-06 CMS: the incomplete draft saves", true);
   await p.getByRole("button", { name: /Save and publish/ }).click(); await p.waitForFunction(() => /cannot be published yet/.test(document.body.innerText), null, { timeout: 15000 });
   ok("P1-06 CMS: publishing it is refused with the Category field named", /Category is required to publish/.test(await p.locator('[data-field="category"]').innerText()) && (await get("/technologies/no-category-probe")).status === 404);
 
-  await create("project", "Stale Link Probe"); await p.fill("textarea >> nth=0", "Will be deleted."); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(900);
+  await create("project", "Stale Link Probe"); await p.fill("textarea >> nth=0", "Will be deleted."); await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(900);
   const staleUrl = p.url();
   await create("client", "Stale Probe Client"); const clientUrl = p.url();
   await p.locator('[data-field="projects"] select').selectOption({ label: "Stale Link Probe (draft)" });
   ok("P1-04 CMS: a link to an unpublished project is explained (hidden until published)", /"Stale Link Probe" is not published/.test(await p.locator('[data-review-field="projects"]').innerText()));
-  await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 });
+  await p.getByRole("button", { name: "Save draft", exact: true }).click(); await p.waitForFunction(() => /Saved \d/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 });
   await admP.goto(staleUrl, { waitUntil: "load" }); admP.on("dialog", (d) => d.accept()); await admP.getByRole("button", { name: "Delete permanently" }).click(); await admP.waitForURL(/\/admin\/content\/project$/, { timeout: 15000 });
   await p.goto(clientUrl, { waitUntil: "load" }); await p.waitForSelector("#ed-title");
   ok("P1-04 CMS: after the project is deleted the client record names the stale link and the field to repair, and the draft still saves", /"stale-link-probe" does not match any current project/.test(await p.locator('[data-review-field="projects"]').innerText()) && /Related projects/.test(await p.locator("[data-review-summary]").innerText()));
-  await p.fill("#ed-title", "Stale Probe Client 2"); await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 });
+  await p.fill("#ed-title", "Stale Probe Client 2"); await p.getByRole("button", { name: "Save draft", exact: true }).click(); await p.waitForFunction(() => /Saved \d/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 });
 
   // a renamed published project keeps its client link through the redirect the CMS writes; an unpublished project drops out
   const openProject = async (name) => { await p.goto(BASE + "/admin/content/project?q=" + encodeURIComponent(name), { waitUntil: "load" }); await p.locator("table.adm-table a.t").first().click(); await p.waitForSelector("#ed-title"); };

@@ -43,8 +43,8 @@ const reviewAndPublishPlain = async (p) => {
   ok("reviewed import: the refusal says what is missing", /permission/i.test(await p.locator("body").innerText()));
   await shot(p, "client-import-refused");
   const [a, bb, cc] = clients;
-  await open("client", a); await pubBtn(p).click(); await sleep(2500);
-  ok("single publish: a client without name permission is refused", liveClients() === 0);
+  await open("client", a);
+  ok("single publish: before the section is started the editor offers no publish button, only a pointer to the list review", (await pubBtn(p).count()) === 0 && /review first publication on the list/.test(await p.locator("body").innerText()) && liveClients() === 0);
   // With the permissions recorded (local fixture), the reviewed import publishes; this is the step that adopts the type.
   approveFixtureClients(); sql("update content_items set draft = draft - '_logo_approved' where type='client'");
   await reviewAndPublishPlain(p);
@@ -94,7 +94,7 @@ const reviewAndPublishPlain = async (p) => {
   sql(`update content_items set draft = jsonb_set(draft, '{technology_tags}', (select jsonb_agg(x - 'retired') from jsonb_array_elements(draft->'technology_tags') x)) where type='setting' and slug='site'`);
   await open("technology", techs[1]);
   sql(`update content_items set draft = jsonb_set(draft, '{technology_tags}', (select jsonb_agg(case when x->>'key'='temp' then x || '{"retired":true}' else x end) from jsonb_array_elements(draft->'technology_tags') x)) where type='setting' and slug='site'`);
-  await p.locator("[data-multipick-option='temp']").first().check({ force: true }); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(2500);
+  await p.locator("[data-multipick-option='temp']").first().check({ force: true }); await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(2500);
   ok("a retired tag cannot be newly assigned: the save is refused", sql(`select coalesce(draft->'tags','[]') ? 'temp' from content_items where type='technology' and slug='${techs[1]}'`) === "f" && /retired or no longer in the tag list/i.test(await p.locator("body").innerText()));
   // Bulk tagging changes the tags and nothing else: relationship ids, category and media stay byte for byte.
   const rest = () => sql(`select md5(string_agg((draft - 'tags')::text, '|' order by slug)) from content_items where type='technology'`);

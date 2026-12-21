@@ -89,7 +89,7 @@ const inside = (art, box, tol = 0.6) => art[0] >= box[0] - tol && art[1] >= box[
   const prevArt = async () => p.evaluate(() => { const a = document.querySelector("[data-preview-node] .cl-art").getBoundingClientRect(), n = document.querySelector("[data-preview-node]").getBoundingClientRect(); return { art: [a.left, a.top, a.width, a.height], node: [n.left, n.top, n.width, n.height], mode: document.querySelector("[data-preview-node]").dataset.artMode, fmt: document.querySelector("[data-preview-node]").dataset.fmt }; });
   let pa = await prevArt();
   ok("the preview uses the actual file and the transparent-margin adjustment (artwork is wide, not a 1000x1000 box)", pa.mode === "trimmed" && pa.art[2] / pa.art[3] > 3, JSON.stringify(pa));
-  ok("a logo with a large empty border and no saved measurement makes Save draft available by itself and says why", await p.locator("[data-logo-measured]").count() === 1 && await p.getByRole("button", { name: "Save draft" }).isEnabled());
+  ok("a logo with a large empty border and no saved measurement makes Save draft available by itself and says why", await p.locator("[data-logo-measured]").count() === 1 && await p.getByRole("button", { name: "Save draft", exact: true }).isEnabled());
   const sizeAt = async (v) => { await p.locator('#' + (await p.locator('input[type="range"][aria-label="Logo size"]').getAttribute("id"))).fill(String(v)); await sleep(150); return (await prevArt()).art[2]; };
   const w100 = pa.art[2], w120 = await sizeAt(120), w80 = await sizeAt(80), w50 = await sizeAt(50);
   ok("the size slider updates the preview immediately and relative to the automatic size (80% < 100% < 120%)", w50 < w80 && w80 < w100 && w100 < w120, [w50, w80, w100, w120].map(Math.round).join(" < "));
@@ -109,7 +109,7 @@ const inside = (art, box, tol = 0.6) => art[0] >= box[0] - tol && art[1] >= box[
   ok("Reset size returns to 100%", (await p.locator('input[type="number"][aria-label="Logo size (%)"]').inputValue()) === "100");
 
   { const sqId = slugId("elm"); const q = await ctx.newPage(); await q.goto(`${BASE}/admin/content/client/${sqId}`, { waitUntil: "load" }); await q.waitForSelector("[data-logo-manager]"); await sleep(2500);
-    ok("a logo without transparency (nothing to ignore) leaves the editor untouched (nothing to save, no note)", await q.locator("[data-logo-measured]").count() === 0 && !(await q.getByRole("button", { name: "Save draft" }).isEnabled())); await q.close(); }
+    ok("a logo without transparency (nothing to ignore) leaves the editor untouched (nothing to save, no note)", await q.locator("[data-logo-measured]").count() === 0 && !(await q.getByRole("button", { name: "Save draft", exact: true }).isEnabled())); await q.close(); }
   // background, alignment, padding, trim, format
   await p.getByRole("radio", { name: "White", exact: true }).click(); await sleep(150);
   ok("a white backing sits inside the container (preview shows data-bg=white)", await p.evaluate(() => document.querySelector("[data-preview-node]").dataset.bg === "white" && getComputedStyle(document.querySelector("[data-preview-node] .cl-back")).backgroundColor === "rgb(255, 255, 255)"));
@@ -161,7 +161,7 @@ const inside = (art, box, tol = 0.6) => art[0] >= box[0] - tol && art[1] >= box[
   const stcLive0 = liveData("stc");
   await p.getByRole("radio", { name: "White", exact: true }).click();
   await p.locator('input[type="range"][aria-label="Logo size"]').fill("120"); await sleep(100);
-  await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved|saved/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {}); await sleep(800);
+  await p.getByRole("button", { name: "Save draft", exact: true }).click(); await p.waitForFunction(() => /Saved|saved/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {}); await sleep(800);
   const d1 = draftData("stc").logo_display;
   ok("saving a draft stores the settings with the client (size 120, white backing)", d1 && d1.main.size === 120 && d1.main.bg === "white", JSON.stringify(d1));
   ok("the server measured the visible area itself and stored it with the file's key and size", d1 && d1.bounds && d1.bounds.logo && d1.bounds.logo.w === 1000 && d1.bounds.logo.h === 1000 && /^images\//.test(d1.bounds.logo.key) && d1.bounds.logo.x1 - d1.bounds.logo.x0 < 0.8, JSON.stringify(d1 && d1.bounds));
@@ -205,7 +205,7 @@ const inside = (art, box, tol = 0.6) => art[0] >= box[0] - tol && art[1] >= box[
   await p.getByRole("button", { name: "Reset to automatic" }).click(); await sleep(200);
   ok("Reset to automatic returns every display setting to its default", (await p.locator('input[type="number"][aria-label="Logo size (%)"]').inputValue()) === "100" && (await p.getByRole("radio", { name: "Automatic", exact: true }).first().getAttribute("aria-checked")) === "true");
   ok("Reset keeps the uploaded logos and the approvals (it only clears display settings)", await p.evaluate(() => !!document.querySelector('[data-field="logo"] .adm-thumb')) && draftData("stc")._logo_approved === true && draftData("stc").logo);
-  await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1200);
+  await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1200);
   { const d = draftData("stc").logo_display; ok("after reset the draft holds no display SETTINGS (at most the server-measured artwork area)", !d || (!d.separate && !d.dark && JSON.stringify(d.main) === JSON.stringify({ h: "center", v: "middle", bg: "auto", size: 100, trim: "auto", format: "auto" })), JSON.stringify(d)); }
   ok("a reset does not publish anything", liveData("stc").logo_display && liveData("stc").logo_display.main.size === 120);
   ok("a reset does not change approvals, relationships or linked projects", draftData("stc")._logo_approved === true && draftData("stc")._display_approved === true && Array.isArray(draftData("stc").projects));
@@ -236,8 +236,8 @@ const inside = (art, box, tol = 0.6) => art[0] >= box[0] - tol && art[1] >= box[
   await p.goto(`${BASE}/admin/content/client/${stcId}`, { waitUntil: "load" }); await p.waitForSelector("[data-logo-manager]"); await sleep(1500);
   await p.locator("[data-logo-info] summary").click();
   ok("the editor measures the NEW file (no transparency, so nothing to ignore)", /none to ignore/.test(await p.locator("[data-logo-info]").innerText()), await p.locator("[data-logo-info]").innerText());
-  await p.getByRole("button", { name: "Save draft" }).isEnabled().catch(() => {});
-  await p.locator('input[type="range"][aria-label="Logo size"]').fill("110"); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1200);
+  await p.getByRole("button", { name: "Save draft", exact: true }).isEnabled().catch(() => {});
+  await p.locator('input[type="range"][aria-label="Logo size"]').fill("110"); await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1200);
   ok("saving again drops the old file's measurement (the server never keeps a stale one)", !draftData("stc").logo_display.bounds, JSON.stringify(draftData("stc").logo_display.bounds));
 
   // ---------------------------------------------------------------- E. separate settings for the dark-background logo
@@ -350,7 +350,7 @@ const inside = (art, box, tol = 0.6) => art[0] >= box[0] - tol && art[1] >= box[
 
   // ---------------------------------------------------------------- J. final correction pass: transparent-space lifecycle, narrow warning, animated pictures
   console.log("== transparent-space lifecycle (Off, save, reload, publish, reopen)");
-  const saveBtn = (pg) => pg.getByRole("button", { name: "Save draft" });
+  const saveBtn = (pg) => pg.getByRole("button", { name: "Save draft", exact: true });
   const reopen = async (slug) => { await p.goto(`${BASE}/admin/content/client/${slugId(slug)}`, { waitUntil: "load" }); await p.waitForSelector("[data-logo-manager]"); await sleep(2200); };
   const trimBtn = (name) => p.locator("[data-logo-trim]").getByRole("radio", { name, exact: true });
   const adv = async () => { if (!(await p.locator("[data-logo-advanced]").evaluate((d) => d.open))) await p.locator("[data-logo-advanced] summary").click(); };

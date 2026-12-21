@@ -18,7 +18,7 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   const { p } = await login("editor@test.local");
   const fs2 = require("fs");
   const ANIM = process.env.ANIM || require("path").join(__dirname, "fixtures", "test-anim-transparent.webp");
-  const create = async (title) => { await p.goto(BASE + "/admin/content/technology/new", { waitUntil: "load" }); await sleep(300); await p.fill("#title", title); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(/\/admin\/content\/technology\/[0-9a-f-]{36}$/); };
+  const create = async (title) => { await p.goto(BASE + "/admin/content/technology/new", { waitUntil: "load" }); await sleep(300); await p.fill("#title", title); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(/\/admin\/content\/technology\/[0-9a-f-]{36}([?].*)?$/); };
   const sharp = require("sharp");
   const still = await sharp({ create: { width: 600, height: 600, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: Buffer.from('<svg width="400" height="400" xmlns="http://www.w3.org/2000/svg"><circle cx="200" cy="200" r="190" fill="#27cdd8"/></svg>'), top: 100, left: 100 }]).png().toBuffer();
   const up = async (name, alt, buffer, mime) => { await p.goto(BASE + "/admin/media", { waitUntil: "load" }); await p.selectOption("#up-kind", "scene"); await p.selectOption("#up-status", "stock"); await p.selectOption("#up-vis", "public"); await p.fill("#up-alt", alt); await p.locator("#up-file").setInputFiles({ name, mimeType: mime, buffer }); await p.getByRole("button", { name: "Upload", exact: true }).click(); await p.waitForURL(/\/admin\/media\/[a-z0-9-]+$/, { timeout: 20000 }).catch(() => {}); await sleep(500); };

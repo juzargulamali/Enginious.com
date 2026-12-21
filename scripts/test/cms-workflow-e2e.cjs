@@ -93,7 +93,7 @@ async function login(ctx, email) { const p = await ctx.newPage(); await p.goto(B
   // Stale edit: someone else saved a newer version.
   sql(`update content_items set version = version + 1 where id='${id1}'`);
   await title.fill(t1 + " stale");
-  await p.getByRole("button", { name: "Save draft" }).first().click(); await sleep(1500);
+  await p.getByRole("button", { name: "Save draft", exact: true }).first().click(); await sleep(1500);
   ok("08 stale edit is reported, not silently overwritten", sql(`select title from content_items where id='${id1}'`) === t1 && p.url().includes(id1));
   // Return path validation: an external or malformed back parameter is ignored.
   await p.goto(BASE + `/admin/content/project/${id1}?back=https://evil.example/x&queue=${id1}`, { waitUntil: "load" });

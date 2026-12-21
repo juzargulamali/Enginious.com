@@ -65,7 +65,7 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   ok("the editor groups fields into foldable sections with a section menu", (await p.locator("[data-group]").count()) >= 3 && (await p.locator("[data-group-nav]").count()) === 1);
   const tagPick = p.locator("[data-multipick]").filter({ has: p.locator("label", { hasText: "Photography" }) }).first();
   await tagPick.locator("label", { hasText: "Photography" }).locator("input").check();
-  await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1500);
+  await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1500);
   await p.reload({ waitUntil: "load" }); await p.waitForSelector("#ed-title");
   ok("several tags are kept after save and reload", sql(`select (draft->'tags')::text from content_items where type='technology' and slug='${tagged}'`).replace(/\s/g, "") === '["sports","photography"]' && (await p.locator("[data-multipick] label", { hasText: "Photography" }).first().locator("input").isChecked()));
   ok("the editor lists what is recommended, separately from what is needed to publish", (await p.locator("[data-readiness-advised]").count()) === 1);
@@ -155,7 +155,7 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   const dlg = p.locator(".adm-dialog[role='dialog']"); const picks = dlg.locator("button.adm-mcard"); const nPick = await picks.count();
   for (let i = 0; i < Math.min(3, nPick); i++) await picks.nth(i).click();
   await p.locator("[data-add-several-confirm]").click(); await sleep(300);
-  await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1500);
+  await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1500);
   ok("several photographs are added to the gallery in one step and saved", sql(`select jsonb_array_length(draft->'gallery') from content_items where type='project' and slug='${proj}'`) === "3", `options ${nPick}`);
   await shot(p, "cms-project-editor", true);
   ok("an unverified figure stops publishing", (await blocked()) && !(await get(`/work/${proj}`)).text.includes("777777"));

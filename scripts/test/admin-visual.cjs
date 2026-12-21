@@ -44,7 +44,7 @@ const ENQ = [
   // a draft with unpublished edits
   await p.goto(`${BASE}/admin/content/project?q=Dubai%20Airshow`, { waitUntil: "load" });
   await p.locator("table.adm-table a.t").first().click(); await p.waitForSelector("#ed-title");
-  await p.fill("#ed-title", (await p.inputValue("#ed-title")) + " (edited draft)"); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1500);
+  await p.fill("#ed-title", (await p.inputValue("#ed-title")) + " (edited draft)"); await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1500);
   await p.goto(`${BASE}/admin/enquiries`, { waitUntil: "load" });
   await p.locator("table.adm-table a.t").first().click(); await p.waitForSelector("h1"); await p.getByRole("button", { name: "In progress" }).click(); await sleep(1000);
   await ctx.close();

@@ -17,18 +17,18 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   await adoptAll(admin.p, BASE, ["project", "technology", "setting"]);
   const { p } = await login("editor@test.local");
   const SL = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  const create = async (type, title) => { await p.goto(BASE + `/admin/content/${type}/new`, { waitUntil: "load" }); await sleep(300); await p.fill("#title", title); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(new RegExp(`/admin/content/${type}/[0-9a-f-]{36}$`)); };
+  const create = async (type, title) => { await p.goto(BASE + `/admin/content/${type}/new`, { waitUntil: "load" }); await sleep(300); await p.fill("#title", title); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(new RegExp(`/admin/content/${type}/[0-9a-f-]{36}([?].*)?$`)); };
   const rowTitles = async (qs) => { await p.goto(BASE + `/admin/content/project${qs}`, { waitUntil: "load" }); return p.$$eval("table.adm-table tbody tr td a.t", (a) => a.map((x) => x.textContent)); };
 
   // ===== 1. sorting: Recently added and Recently edited both work (on a type that defaults to display order)
-  await create("project", "Sort Probe A"); await p.fill("textarea >> nth=0", "Probe A summary."); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1200);
+  await create("project", "Sort Probe A"); await p.fill("textarea >> nth=0", "Probe A summary."); await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1200);
   await sleep(1500);
-  await create("project", "Sort Probe B"); await p.fill("textarea >> nth=0", "Probe B summary."); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1200);
+  await create("project", "Sort Probe B"); await p.fill("textarea >> nth=0", "Probe B summary."); await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1200);
   let t = await rowTitles("?sort=created");
   ok("Recently added: the newest item (B) is first, then A, then the older starter content", t[0] === "Sort Probe B" && t[1] === "Sort Probe A", t.slice(0, 3).join(" | "));
   await sleep(1500);
   await p.goto(BASE + "/admin/content/project", { waitUntil: "load" }); await p.locator("table.adm-table a.t", { hasText: "Sort Probe A" }).first().click(); await p.waitForSelector("#ed-title");
-  await p.fill("textarea >> nth=0", "Probe A summary, edited."); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1500);
+  await p.fill("textarea >> nth=0", "Probe A summary, edited."); await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1500);
   t = await rowTitles("?sort=updated");
   ok("Recently edited: the item edited last (A) is first (this sort was ignored before on this list)", t[0] === "Sort Probe A" && t[1] === "Sort Probe B", t.slice(0, 3).join(" | "));
   t = await rowTitles("?sort=created"); ok("Recently added is unaffected by editing (B still before A)", t[0] === "Sort Probe B" && t[1] === "Sort Probe A");
@@ -95,7 +95,7 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   // ===== 4. Google Drive video links
   const ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
   await create("project", "Drive Video Probe"); await p.fill("textarea >> nth=0", "Drive video probe summary.");
-  await p.locator('[data-field="video_url"] input').fill("https://drive.google.com/drive/folders/" + ID); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1500);
+  await p.locator('[data-field="video_url"] input').fill("https://drive.google.com/drive/folders/" + ID); await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1500);
   ok("a Drive folder link is refused with a clear message", /YouTube link, a Google Drive file link/.test(await p.locator('[data-field="video_url"]').innerText()));
   await p.locator('[data-field="video_url"] input').fill(`https://drive.google.com/file/d/${ID}/view?usp=sharing`); await publish(p);
   const dv = await get("/work/drive-video-probe");
