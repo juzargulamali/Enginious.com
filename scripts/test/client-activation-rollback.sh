@@ -28,6 +28,7 @@ echo "== rollback BEFORE activation"
 $P -f supabase/rollback/client_activation_rollback.sql >/dev/null 2>&1 && ok "rollback runs when Clients are not started" 1 || ok "rollback runs when Clients are not started" 0
 [ "$(q "select to_regprocedure('public.cms_start_clients(jsonb,boolean,boolean)') is null")" = "t" ] && ok "cms_start_clients is gone" 1 || ok "cms_start_clients is gone" 0
 [ "$(q "select to_regprocedure('public.cms_publish(uuid)') is not null")" = "t" ] && ok "cms_publish is back in place" 1 || ok "cms_publish is back in place" 0
+[ "$(q "select position('Reload the CMS' in pg_get_functiondef('public.cms_publish_reviewed_import(text,boolean)'::regprocedure))=0 and position('advisory' in pg_get_functiondef('public.cms_unpublish(uuid)'::regprocedure))=0")" = "t" ] && ok "rollback restores the previous reviewed-import, unpublish and archive bodies" 1 || ok "rollback restores the previous reviewed-import, unpublish and archive bodies" 0
 $P -f supabase/migrations/20261221000000_client_activation.sql >/dev/null 2>&1 && ok "migration re-applies after a rollback" 1 || ok "migration re-applies after a rollback" 0
 
 echo "== rollback AFTER activation is refused"

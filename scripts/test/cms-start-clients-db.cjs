@@ -108,12 +108,14 @@ const snap = async (s) => { const q = async (t) => (await s.query(t)).rows[0].n;
   r = await start(T, "authenticated", A, [rowOf(m)], true, true); ok(!r.ok, "all-imported scope refuses a record that was not imported");
   r = await start(T, "authenticated", A, [rowOf(m)], true, false); ok(r.ok, "a selected scope may include a hand-made draft");
 
-  // ---- legacy full RPC cannot bypass the permission rules any more
+  // ---- the older all-imported RPC takes a type, not the reviewed set: for Clients it is refused after this migration (PR #29 review)
   await reset(); const l1 = await seed("L1"), l2 = await seed("L2", { _display_approved: false });
-  r = await call(T, "authenticated", A, "select public.cms_publish_reviewed_import('client', true)"); ok(!r.ok && /name publicly/.test(r.msg), "legacy full RPC refuses a client without name permission", r.msg);
-  ok((await snap(su)).published === 0 && (await snap(su)).adopt === 0, "legacy RPC failure leaves nothing");
+  r = await call(T, "authenticated", A, "select public.cms_publish_reviewed_import('client', true)"); ok(!r.ok && /Reload the CMS and review the list again/.test(r.msg), "legacy full RPC is refused for clients (cannot publish a set that was not reviewed)", r.msg);
+  ok((await snap(su)).published === 0 && (await snap(su)).adopt === 0, "legacy RPC refusal leaves nothing");
   await su.query("delete from public.content_items where id=$1", [l2.id]);
-  r = await call(T, "authenticated", A, "select public.cms_publish_reviewed_import('client', true)"); ok(r.ok, "legacy full RPC still works when every draft passes", r.msg);
+  r = await call(T, "authenticated", A, "select public.cms_publish_reviewed_import('client', true)"); ok(!r.ok, "legacy full RPC stays refused even when every draft passes", r.msg);
+  ok((await snap(su)).published === 0 && (await snap(su)).adopt === 0, "no client was published through the legacy call");
+  r = await call(T, "authenticated", E, "select public.cms_publish_reviewed_import('client', true)"); ok(!r.ok && r.code === "42501", "editor cannot call the legacy RPC");
 
   // ---- two independent sessions
   await reset(); const r1 = await seed("R1"), r2 = await seed("R2");

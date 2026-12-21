@@ -5,6 +5,7 @@
 --   2. cms_publish(uuid): the previous body (relationships_publish_guards) plus the client rules above.
 --   3. cms_start_clients(jsonb, boolean, boolean): administrator only; verifies the exact reviewed set (id, version, order,
 --      featured) under row locks, publishes it through cms_publish and adopts the Clients section, all in one transaction.
+-- 4. cms_unpublish, cms_archive and cms_publish_reviewed_import: same lock order; the reviewed import refuses type 'client'.
 -- Rollback BEFORE activation: drop function public.cms_start_clients(jsonb, boolean, boolean); the cms_publish and
 -- cms_client_publish_problems changes may stay (they only refuse publishing without the recorded permissions) or be restored from
 -- 20261217000000_relationships_publish_guards.sql. After activation nothing here restores the starter list (see docs/cms-setup.md).
@@ -47,13 +48,16 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare t text; problems text[]; d jsonb;
 begin
   perform public.cms_assert_staff();
-  select type, draft into t, d from public.content_items where id = p_id;
+  -- Lock order everywhere (publish, bulk, reviewed import, start, unpublish, archive): 1) the publish advisory lock, 2) the record row.
+  -- The record is then READ UNDER ITS ROW LOCK, so the permission check, the reference guard and the copy written by cms_publish_core are
+  -- the same version: an editor's change committed while this call waited can no longer slip in between check and write.
+  perform pg_advisory_xact_lock(hashtextextended('enginious.cms_publish', 0));
+  select type, draft into t, d from public.content_items where id = p_id for update;
   if t is not null and public.cms_has_starter(t)
      and not exists (select 1 from public.cms_type_adoption a where a.type = t)
      and coalesce(current_setting('app.cms_adopting', true), '') <> '1' then
     raise exception 'validation: This content type still shows the built-in starter content on the live site. An administrator must first use "Review and publish imported content" for this type.' using errcode = 'P0001';
   end if;
-  perform pg_advisory_xact_lock(hashtextextended('enginious.cms_publish', 0));
   problems := public.cms_publish_guard(p_id);
   if t = 'client' then problems := problems || public.cms_client_publish_problems(d); end if;
   if cardinality(problems) > 0 then
@@ -118,5 +122,57 @@ begin
 end $$;
 revoke all on function public.cms_start_clients(jsonb, boolean, boolean) from public, anon;
 grant execute on function public.cms_start_clients(jsonb, boolean, boolean) to authenticated;
+
+-- Same lock order for the other writers of the public copy, so a publish never validates references that are being withdrawn.
+create or replace function public.cms_unpublish(p_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.cms_assert_staff();
+  perform pg_advisory_xact_lock(hashtextextended('enginious.cms_publish', 0));
+  perform set_config('app.cms_internal', '1', true);
+  delete from public.content_published where item_id = p_id;
+  update public.content_items set status = 'draft', published_version = null, published_at = null where id = p_id and status = 'published';
+end $$;
+
+create or replace function public.cms_archive(p_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.cms_assert_staff();
+  perform pg_advisory_xact_lock(hashtextextended('enginious.cms_publish', 0));
+  perform set_config('app.cms_internal', '1', true);
+  delete from public.content_published where item_id = p_id;
+  update public.content_items set status = 'archived', published_version = null, published_at = null where id = p_id;
+end $$;
+
+-- The older reviewed-import call takes a TYPE and a confirmation, not the reviewed set of versions. For Clients that would let an old
+-- caller (an older deployed application, or a direct call) publish whatever is imported NOW, not what was reviewed. Clients are
+-- therefore started only through cms_start_clients (reviewed ids, versions, order and featured). Other types are unchanged except
+-- that the publish lock is taken first (same lock order as everything else).
+create or replace function public.cms_publish_reviewed_import(p_type text, p_reviewed boolean)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare r record; n integer := 0;
+begin
+  if not public.cms_is_administrator() then raise exception 'Not authorised.' using errcode = '42501'; end if;
+  if p_reviewed is distinct from true then raise exception 'validation: Confirm that you have reviewed the imported content.' using errcode = 'P0001'; end if;
+  if p_type = 'client' then raise exception 'validation: Clients are started from the reviewed list ("Review all imported drafts" or "Start with selected clients"). Reload the CMS and review the list again. Nothing was published.' using errcode = 'P0001'; end if;
+  if not public.cms_has_starter(p_type) then raise exception 'validation: This content type has no starter content.' using errcode = 'P0001'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('enginious.cms_publish', 0));
+  if exists (select 1 from public.cms_type_adoption where type = p_type) then raise exception 'validation: This type is already published from the CMS.' using errcode = 'P0001'; end if;
+  perform set_config('app.cms_adopting', '1', true);
+  for r in select id, title from public.content_items where type = p_type and status = 'draft' and imported_at is not null order by sort_order, title loop
+    begin
+      perform public.cms_publish(r.id);
+      n := n + 1;
+    exception when sqlstate 'P0001' then
+      raise exception 'validation: "%" cannot be published yet (%). Nothing was published.', r.title, regexp_replace(sqlerrm, '^validation: ', '') using errcode = 'P0001';
+    end;
+  end loop;
+  if n = 0 then raise exception 'validation: There are no imported drafts to publish for this type.' using errcode = 'P0001'; end if;
+  insert into public.cms_type_adoption (type, adopted_by) values (p_type, auth.uid());
+  perform public.cms_audit_log('content.adopt', p_type, jsonb_build_object('items', n));
+  return n;
+end $$;
+revoke all on function public.cms_publish_reviewed_import(text, boolean) from public, anon;
+grant execute on function public.cms_publish_reviewed_import(text, boolean) to authenticated;
 
 commit;
