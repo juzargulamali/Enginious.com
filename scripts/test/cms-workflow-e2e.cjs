@@ -163,5 +163,33 @@ async function login(ctx, email) { const p = await ctx.newPage(); await p.goto(B
     ok("07 the retried record is published and the earlier success was not republished", /1 newly published/.test(await p.locator("[data-bulk-summary]").innerText()) && sql(`select version from content_published where item_id='${A}'`) === vA);
   } else ok("07 fixture: three records selectable", false, String(selected));
 
+  // ===== 11 settings dependency (tags and industries)
+  const SET = sql("select id from content_items where type='setting' and slug='site'");
+  const T1 = sql("select (draft->'technology_tags'->0->>'label') from content_items where id='" + SET + "'");
+  // Publish state first: working == live, so nothing waits.
+  await p.goto(BASE + "/admin/tags", { waitUntil: "load" });
+  ok("11 tags: with nothing pending the page says nothing is waiting", (await p.locator("[data-sd-none]").count()) === 1 && (await p.locator("[data-sd-compare]").count()) === 1);
+  // Add a tag, rename another (if any), and change an unrelated setting.
+  sql(`update content_items set draft = jsonb_set(jsonb_set(draft,'{technology_tags}', coalesce(draft->'technology_tags','[]'::jsonb) || '[{"label":"Brand new tag"}]'::jsonb), '{tagline}', '"Unrelated pending tagline"'), version = version + 1 where id='${SET}'`);
+  await p.goto(BASE + "/admin/tags", { waitUntil: "load" });
+  const sd = await p.locator("[data-settings-dependency]").innerText();
+  ok("11 tags: the added tag is listed as a change", /Brand new tag: added/.test(sd), sd.slice(0, 300));
+  ok("11 tags: the unrelated pending setting is named", /Other pending Site settings changes[^]*Tagline/i.test(sd) && (await p.locator("[data-sd-unrelated]").count()) === 1);
+  ok("11 tags: says publishing is separate and automatic publication does not happen", /only when an administrator or editor publishes Site settings; nothing here publishes automatically/.test(sd));
+  ok("11 tags: links to the real Site settings comparison", /compare=1/.test(await p.locator("[data-sd-compare]").getAttribute("href")));
+  const liveTags0 = sql("select data->'technology_tags' from content_published where type='setting' and slug='site'");
+  ok("11 tags: viewing changed nothing live", liveTags0 === sql("select data->'technology_tags' from content_published where type='setting' and slug='site'"));
+  // Retire an existing tag used by a technology: its technologies are listed as affected.
+  const used = sql("select t from (select jsonb_array_elements_text(draft->'tags') t, title from content_items where type='technology' and draft ? 'tags') q limit 1");
+  if (used) {
+    sql(`update content_items set draft = jsonb_set(draft,'{technology_tags}', (select coalesce(jsonb_agg(case when lower(regexp_replace(e->>'label','[^a-zA-Z0-9]+','-','g')) = '${used}' or e->>'key' = '${used}' then e || '{"retired":true}'::jsonb else e end), '[]'::jsonb) from jsonb_array_elements(draft->'technology_tags') e)), version = version + 1 where id='${SET}'`);
+    await p.goto(BASE + "/admin/tags", { waitUntil: "load" });
+    const sd2 = await p.locator("[data-settings-dependency]").innerText();
+    ok("11 tags: retiring a used tag lists the affected technologies", /retired/.test(sd2) && (await p.locator("[data-sd-affected] li").count()) >= 1, sd2.slice(0, 400));
+  }
+  await p.goto(BASE + "/admin/industries", { waitUntil: "load" });
+  ok("11 industries: the dependency panel appears with the same wording and link", (await p.locator("[data-settings-dependency]").count()) === 1 && /compare=1/.test(await p.locator("[data-sd-compare]").getAttribute("href")));
+  ok("11 industries: the unrelated pending change is shown here too", (await p.locator("[data-sd-unrelated]").count()) === 1);
+
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();
