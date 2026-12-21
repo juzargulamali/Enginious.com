@@ -20,7 +20,9 @@ export default async function EnquiryDetail({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const sb = await supabaseUser();
   if (!sb || !/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { data: e } = await sb.from("enquiries").select("*").eq("id", id).maybeSingle();
+  const { data: e, error: loadError } = await sb.from("enquiries").select("*").eq("id", id).maybeSingle();
+  // A read error is not "no such enquiry": say so and offer a retry, instead of a not-found page.
+  if (loadError) return <><p className="adm-crumbs"><Link href="/admin">Dashboard</Link> / <Link href="/admin/enquiries">Enquiries</Link></p><h1>Enquiry</h1><p className="adm-alert adm-alert-error" role="alert" data-enquiry-load-error>This enquiry could not be loaded just now. It has not been deleted. <Link href={`/admin/enquiries/${id}`}>Try again</Link>.</p></>;
   if (!e) notFound();
   // One reading of the stored row, shared with the staff email (lib/enquiry.ts): structured rows by their columns, earlier rows as written.
   const v = readEnquiry(e);

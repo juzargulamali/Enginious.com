@@ -14,6 +14,7 @@ const NEXT: { value: string; label: string }[] = [{ value: "new", label: "New" }
 export function EnquiryPanel({ notesUnavailable, filesUnavailable, enquiryId, status, notes, attachments, notification, isAdmin }: { notesUnavailable?:boolean; filesUnavailable?:boolean; enquiryId: string; status: string; notes: Note[]; attachments: Att[]; notification: { status: string; error: string | null; attempts: number; last: string | null; configured: boolean; label: string }; isAdmin: boolean }) {
   const router = useRouter();
   const [note, setNote] = useState("");
+  const [link, setLink] = useState<{ id: string; url: string; at: number } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const report = (r: { ok: boolean; error?: string }, okText: string) => { setMsg(r.ok ? { ok: true, text: okText } : { ok: false, text: r.error ?? "Failed" }); if (r.ok) router.refresh(); };
@@ -35,7 +36,8 @@ export function EnquiryPanel({ notesUnavailable, filesUnavailable, enquiryId, st
             {attachments.map((a) => (
               <li key={a.id} style={{ display: "flex", gap: 10, justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
                 <span style={{ overflowWrap: "anywhere" }}>{a.original_name} <span className="adm-help">({a.mime.split("/")[1]}, {formatBytes(a.bytes)})</span></span>
-                <button type="button" className="adm-btn adm-btn-sm" disabled={pending} onClick={() => start(async () => { const r = await attachmentUrl(a.id); if (r.ok) window.open(r.data.url, "_blank", "noopener"); else setMsg({ ok: false, text: r.error }); })}>Open (link expires in 1 minute)</button>
+                <button type="button" className="adm-btn adm-btn-sm" disabled={pending} onClick={() => start(async () => { const r = await attachmentUrl(a.id); if (r.ok) { const w = window.open(r.data.url, "_blank", "noopener"); setLink(w ? null : { id: a.id, url: r.data.url, at: Date.now() }); setMsg(null); } else setMsg({ ok: false, text: r.error }); })}>Open (link expires in 1 minute)</button>
+                {link?.id === a.id && <span role="status" data-attachment-link>Your browser blocked the new tab. <a href={link.url} target="_blank" rel="noopener">Open the file now</a> (valid for one minute). If it has expired, press Open again for a fresh link.</span>}
               </li>
             ))}
           </ul>
