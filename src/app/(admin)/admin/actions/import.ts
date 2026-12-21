@@ -11,7 +11,8 @@ import { cleanData, typeDef } from "@/lib/cms/schema";
 import { fail, friendlyDbError, type ActionResult } from "@/lib/cms/result";
 import { canImport, seedItems } from "@/lib/content/seed";
 import { liveTechCategories, publishErrors, type PublishCheckClient } from "@/lib/cms/publish-check";
-import { sameReviewed, selectionError, type Reason, type ReviewRow } from "@/lib/cms/activation";
+import { sameReviewed, selectionError, type ReviewRow } from "@/lib/cms/activation";
+import { reviewReasons } from "@/lib/cms/reasons";
 
 /**
  * Copy the built-in starter content for one type into the CMS as DRAFTS ONLY. Nothing is published, so the live site keeps
@@ -81,31 +82,9 @@ async function reviewImport(type: string, ids: string[] | null, confirmed?: Revi
   if (!batch.complete || !drafts.length || (ids && drafts.length !== ids.length))
     return fail("Could not verify every draft (a selected record may have been published, archived or removed). Refresh the list and review again.", "unavailable");
   const rows: ReviewRow[] = drafts.map(({ id, title, version, sort_order, featured }) => ({ id, title, version, sort_order, featured, reasons: [] }));
-  const issues = new Map(rows.map((r) => [r.id, r.reasons as Reason[]]));
-  const client = sb as unknown as PublishCheckClient;
-  let live;
-  if (def.type === "technology") { const r = await liveTechCategories(client); if (!r.ok) return fail(r.error, "unavailable"); live = r.value; }
-  for (const row of drafts) {
-    const checked = await publishErrors(client, def, row.title, row.draft, live);
-    if (!checked.ok) return fail(checked.error, "unavailable");
-    for (const [field, text] of Object.entries(checked.value.errors)) issues.get(row.id)!.push({ field, text });
-  }
-  // Links: a draft may not go live pointing at a record that does not exist (same rule as the single Publish button).
-  if (refFieldsOf(def.type).length) {
-    const [all, red, init] = await Promise.all([
-      readAll<TargetLite>((x, y) => sb.from("content_items").select("id,type,slug").order("id", { ascending: true }).range(x, y)),
-      readAll<{ source_path: string; target: string }>((from, to) => sb.from("redirects").select("source_path,target").eq("enabled", true).order("id").range(from, to)),
-      sb.rpc("cms_type_initialised"),
-    ]);
-    if (!all.complete || !red.complete || init.error || !Array.isArray(init.data)) return fail("The linked records could not be checked, so nothing was published. Try again in a moment.", "unavailable");
-    const present = new Set(all.rows.map((r) => r.type));
-    const unmanaged = new Set(CONTENT_TYPES.filter((t) => !present.has(t) && !(init.data as string[]).includes(t)));
-    const cleaned = drafts.map((row) => ({ id: row.id, title: row.title, data: cleanData(def, row.draft).data }));
-    const pairs = cleaned.flatMap((row) => refFieldsOf(def.type).flatMap((f) => { const ids2 = refIdsOf(row.data)[f.key] ?? {}; return storedSlugs(row.data, f.key).filter((sl) => !ids2[sl]).map((sl) => ({ type: f.target, slug: sl })); }));
-    const ev = await readSlugEvidence(sb, pairs);
-    for (const row of cleaned) for (const bad of newInvalidRefs(def.type, row.data, null, all.rows, red.rows, unmanaged, ev))
-      issues.get(row.id)!.push({ field: bad.field, text: bad.why === "reused" ? `${bad.label}: the slug "${bad.stored}" has belonged to more than one record; open the draft and choose the record.` : `${bad.label}: "${bad.stored}" does not match any record.` });
-  }
+  const found = await reviewReasons(sb, def, drafts.map((d) => ({ id: d.id, title: d.title, draft: d.draft })));
+  if (!found.ok) return fail(found.error, "unavailable");
+  for (const r of rows) r.reasons = found.value.get(r.id) ?? [];
   const installed = type === "client" ? await startFunctionInstalled(sb) : true;
   if (!confirmed) return { ok: true, data: { rows, canStart: installed !== false, replaces: seedItems(def.type).map((x) => x.title) } };
   if (!sameReviewed(rows, confirmed)) return fail("The drafts changed since you reviewed them. Nothing was published. Review again.", "conflict");

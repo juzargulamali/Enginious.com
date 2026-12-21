@@ -11,7 +11,8 @@ import { typeDef } from "@/lib/cms/schema";
 import { timeAgo } from "@/lib/cms/format";
 import { RowActions } from "@/components/admin/RowActions";
 import { ListTools } from "@/components/admin/ListTools";
-import { publishErrors } from "@/lib/cms/publish-check";
+import { reviewReasons } from "@/lib/cms/reasons";
+import { classify, countStates, type RecordReadiness } from "@/lib/cms/readiness";
 import { canImport } from "@/lib/content/seed";
 import { supabaseUser } from "@/lib/supabase/server";
 import { resolveTechCategories, resolveTechTags, techCategoryCounts, type TechCategoryCounts, type TechCategoryDef, type TechTagDef } from "@/content/technologies";
@@ -73,36 +74,41 @@ export default async function ContentList({ params, searchParams }: { params: Pr
     }
   }
   const catShow = cats && (sp.show === "catdraft" || sp.show === "catlive" || sp.show === "catdiff") ? sp.show : undefined;
-  const show = sp.show === "blocked" || sp.show === "dup" || sp.show === "issues" ? sp.show : catShow;
+  const show = sp.show === "ready" || sp.show === "blocked" || sp.show === "awaiting" || sp.show === "unknown" || sp.show === "dup" || sp.show === "issues" ? sp.show : catShow;
   // Live category filter (published copies): lc=<key>, or lc= for "live with no category".
   const lc = cats && sp.lc !== undefined ? sp.lc : undefined;
   // Keep page selection within the server batch limit.
   const pageSize = def.type === "technology" && (fv === "" || !!catShow || lc !== undefined) ? 50 : 20;
   let ids: Set<string> | undefined, healthPartial = false;
   const issueCount = new Map<string, number>();
-  const blockers = new Map<string,string[]>();
-  let incomplete = false;
-  if (show === "blocked") {
+  const blockers = new Map<string, string[]>();
+  const readiness = new Map<string, RecordReadiness>();
+  let incomplete = false, checked = false;
+  // Publication readiness (field and link checks, the same code as first activation). Counted for the whole type, not for the current page.
+  const needsCheck = outline.filter((r) => r.status !== "archived" && !(r.status === "published" && r.version === r.published_version)).length;
+  const READY_LIMIT = 400;
+  let sectionActive = !canImport(def.type);
+  if (canImport(def.type)) { const sb0 = await supabaseUser(); const a0 = sb0 ? await sb0.from("cms_type_adoption").select("type").eq("type", def.type).limit(1) : null; sectionActive = !!a0?.data?.length; if (!a0 || a0.error) incomplete = true; }
+  if (needsCheck > 0 && needsCheck <= READY_LIMIT) {
     const db = await supabaseUser();
     if (!db) incomplete = true;
     else {
-      const input = await readAll<{id:string; title:string; draft:unknown; status:string; version:number; published_version:number|null}>(
-        (from,to)=>db.from("content_items").select("id,title,draft,status,version,published_version")
-          .eq("type",def.type).neq("status","archived").order("id").range(from,to));
-      incomplete = !input.complete;
-      const client = db as unknown as PublishCheckClient;
-      const categories = def.type === "technology" ? await liveTechCategories(client) : undefined;
-      if (categories && !categories.ok) incomplete = true;
-      if (!incomplete) for (const row of input.rows) {
-        if(row.status==="published" && row.version===row.published_version) continue;
-        const result = await publishErrors(client,def,row.title,row.draft,categories?.ok ? categories.value : undefined);
-        if(!result.ok) {incomplete=true;break;}
-        const reasons=Object.values(result.value.errors);
-        if(reasons.length) blockers.set(row.id,reasons);
+      const input = await readAll<{ id: string; title: string; draft: unknown; status: string; version: number; published_version: number | null }>(
+        (from, to) => db.from("content_items").select("id,title,draft,status,version,published_version").eq("type", def.type).neq("status", "archived").order("id").range(from, to));
+      const todo = input.rows.filter((r) => !(r.status === "published" && r.version === r.published_version));
+      const found = input.complete ? await reviewReasons(db, def, todo.map((r) => ({ id: r.id, title: r.title, draft: r.draft }))) : null;
+      checked = !!found?.ok;
+      if (!found || !found.ok) incomplete = true;
+      for (const r of input.rows) {
+        const res = classify(r, found && found.ok ? found.value.get(r.id) ?? [] : null, sectionActive);
+        readiness.set(r.id, res);
+        if (res.state === "blocked") blockers.set(r.id, res.reasons.map((x) => x.text));
       }
     }
-    ids = new Set(blockers.keys());
   }
+  const readyCounts = countStates([...readiness.values()]);
+  const SHOW_STATES = ["ready", "blocked", "awaiting", "unknown"] as const;
+  if (show === "ready" || show === "blocked" || show === "awaiting" || show === "unknown") ids = new Set([...readiness].filter(([, v]) => v.state === show).map(([k]) => k));
   if (show === "dup") ids = new Set(dupGroups.flat().map((r) => r.id));
   if (show === "issues") {
     const h = await loadHealth();
@@ -175,8 +181,14 @@ export default async function ContentList({ params, searchParams }: { params: Pr
       {canImport(def.type) && !adopted && (
         <p className="adm-alert" role="status">The live site still shows the built-in starter content for {def.plural.toLowerCase()}. An administrator must switch this section to CMS content. {def.type==="client" && "Select one or more drafts below to start with only those clients. The full review above includes every imported draft."}</p>
       )}
-      <p><Link className="adm-btn" href={base+"?show=blocked"}>Blocked from publishing · field checks</Link> <span className="adm-hint">Checks drafts and pending edits separately from Content health. Links and first publication are checked at review.</span></p>
-      {incomplete && <p role="alert">Checks incomplete. Reload before relying on this list.</p>}
+      <nav className="adm-tabs" aria-label="Publication readiness" data-readiness>
+        {needsCheck > READY_LIMIT ? <span className="adm-hint">Readiness is not counted for lists of more than {READY_LIMIT} unpublished records. Use Content health.</span> : needsCheck === 0 ? <span className="adm-hint" data-readiness-none>Nothing is waiting to be published.</span> : <>
+          {([["ready", "Ready to publish", readyCounts.ready], ["blocked", "Blocked from publishing", readyCounts.blocked], ["awaiting", "Awaiting section start", readyCounts.awaiting], ["unknown", "Could not be checked", readyCounts.unknown]] as const).map(([k, label, n]) =>
+            <Link key={k} href={`${base}${qs({ show: show === k ? undefined : k, page: undefined })}`} aria-current={show === k ? "page" : undefined} data-readiness-filter={k}>{label} <b data-readiness-count={k}>{n}</b></Link>)}
+        </>}
+      </nav>
+      {needsCheck > 0 && needsCheck <= READY_LIMIT && <p className="adm-hint" data-readiness-note>Checks the saved draft against the publish rules and links. Optional recommendations are in Content health and never block a record.{canImport(def.type) && !sectionActive ? " This section is still waiting for an administrator to start it, so records pass or fail their own checks but cannot be published yet." : ""}</p>}
+      {incomplete && <p role="alert" data-readiness-incomplete>Some checks could not be completed, so those records are shown as &quot;could not be checked&quot;. Reload before relying on this list.</p>}
       <div className="adm-tabs" role="navigation" aria-label="Filter by status">
         {STATUSES.map(([k, label]) => <Link key={k} href={`${base}${qs({ status: k === "all" ? undefined : k })}`} aria-current={status === k ? "page" : undefined}>{label}</Link>)}
       </div>
