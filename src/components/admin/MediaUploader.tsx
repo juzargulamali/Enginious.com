@@ -26,15 +26,30 @@ export function MediaUploader({ limits = LEGACY_LIMITS }: { limits?: BucketLimit
   const [msg, setMsg] = useState<string | null>(null);
   const [dups, setDups] = useState<{ id: string; title: string }[]>([]);
   const isDoc = kind === "document";
-  const onDone = useCallback((r: TransferResult) => { setFile(null); form.current?.reset(); if (input.current) input.current.value = ""; router.push(`/admin/media/${r.id}`); router.refresh(); }, [router]);
+  const [queue,setQueue] = useState<File[]>([]);
+  const [completed,setCompleted] = useState<string[]>([]);
+  const active = useRef<File|null>(null);
+  const check = useCallback((f:File|null)=>{
+    active.current=f;
+    setFile(f); setDups([]); setMsg(null);
+    if (f) void fileHash(f).then(h=>h?checkDuplicate(h):null).then(r=>{
+      if (r?.matches.length && active.current===f) setDups(r.matches);
+    }).catch(()=>null);
+  },[]);
+  const onDone = useCallback((r: TransferResult) => { form.current?.reset();
+    if (queue.length || completed.length) {
+      setCompleted(old=>[...old,r.id]); check(queue[0]??null); setQueue(queue.slice(1));
+      if(!queue.length) router.refresh();
+    } else { check(null); router.push(`/admin/media/${r.id}`); router.refresh(); }
+  }, [check,queue,completed.length,router]);
   const t = useMediaTransfer(onDone, limits);
   const imageLimit = uploadLimit(false, limits), pdfLimit = uploadLimit(true, limits);
   const tooLarge = file && file.size > (isDoc ? pdfLimit : imageLimit) ? tooLargeMessage(file.size, isDoc, limits) : null;
 
   // Has this exact file been uploaded before? Asked with the file's fingerprint only; a warning, never a block.
-  const choose = (f: File | null) => {
-    setFile(f); setDups([]); setMsg(null); t.reset();
-    if (f) void fileHash(f).then((h) => (h ? checkDuplicate(h) : null)).then((r) => { if (r?.matches.length && input.current?.files?.[0] === f) setDups(r.matches); }).catch(() => null);
+  const choose = (files: File[]) => {
+    setCompleted([]); setQueue(files.slice(1)); check(files[0]??null); t.reset();
+
   };
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -55,10 +70,22 @@ export function MediaUploader({ limits = LEGACY_LIMITS }: { limits?: BucketLimit
       <h2 id="up-h">Upload</h2>
       <p className="adm-hint" style={{ margin: "6px 0 14px" }}><span data-testid="upload-limit" data-image-limit={imageLimit} data-pdf-limit={pdfLimit} data-confirmed={limits.confirmed ? "yes" : "no"}>JPEG, PNG or WebP images up to {formatBytes(imageLimit)} and {MAX_IMAGE_PIXELS / 1e6} megapixels (about 2400 px wide is plenty) and PDF documents up to {formatBytes(pdfLimit)}.</span> SVG and other formats are refused. Transparent backgrounds and animated WebP are kept as they are.</p>
       {!limits.confirmed && <p className="adm-alert adm-alert-info" role="status" data-testid="limit-unconfirmed" style={{ marginBottom: 14 }}>{limitCaveat(limits)}</p>}
+      {!isDoc && <p className="adm-help">Select several images once. Review each file’s description, rights and visibility before uploading it. Keep this page open.</p>}
+      {!!(completed.length || queue.length) && <div role="status">
+        {completed.length} uploaded · {queue.length+(file?1:0)} remaining
+        {completed.map((id,i)=><span key={id}> · <Link target="_blank" href={"/admin/media/"+id}>File {i+1}</Link></span>)}
+        {file && <button type="button" className="adm-btn" disabled={t.busy} onClick={()=>{
+          form.current?.reset(); check(queue[0]??null); setQueue(queue.slice(1)); t.reset();
+        }}>Skip this file</button>}
+      </div>}
       <form ref={form} className="adm-form" onSubmit={submit} noValidate>
         <div className="adm-grid-2">
-          <div className="adm-field"><label htmlFor="up-file">File<span className="req">*</span></label><input ref={input} id="up-file" type="file" accept={isDoc ? "application/pdf" : "image/jpeg,image/png,image/webp"} disabled={t.busy} onChange={(e) => choose(e.target.files?.[0] ?? null)} />{file && <p className="adm-help">{file.name} · {formatBytes(file.size)}{file.size > SMALL_UPLOAD_BYTES ? " · large file: it is sent straight to storage, which can take a minute on a slow connection" : ""}</p>}</div>
-          <div className="adm-field"><label htmlFor="up-kind">What is it?</label><select id="up-kind" name="kind" value={kind} disabled={t.busy} onChange={(e) => { setKind(e.target.value); if (e.target.value === "document") setStatus("real"); }}><option value="scene">Image: scene, project or environment</option><option value="portrait">Image: portrait of a person</option><option value="logo">Image: logo</option><option value="document">Document (PDF)</option></select></div>
+          <div className="adm-field"><label htmlFor="up-file">File<span className="req">*</span></label><input ref={input} id="up-file" type="file" multiple={!isDoc} accept={isDoc ? "application/pdf" : "image/jpeg,image/png,image/webp"} disabled={t.busy} onChange={e=>{
+            const files=Array.from(e.target.files??[]);
+            if(queue.length && !window.confirm("Replace the remaining upload queue?")) {e.target.value="";return;}
+            choose(files);
+          }} />{file && <p className="adm-help">{file.name} · {formatBytes(file.size)}{file.size > SMALL_UPLOAD_BYTES ? " · large file: it is sent straight to storage, which can take a minute on a slow connection" : ""}</p>}</div>
+          <div className="adm-field"><label htmlFor="up-kind">What is it?</label><select id="up-kind" name="kind" value={kind} disabled={t.busy} onChange={(e) => { setKind(e.target.value); if ((e.target.value==="document")!==isDoc) {choose([]); if(input.current) input.current.value="";} if (e.target.value === "document") setStatus("real"); }}><option value="scene">Image: scene, project or environment</option><option value="portrait">Image: portrait of a person</option><option value="logo">Image: logo</option><option value="document">Document (PDF)</option></select></div>
         </div>
         {dups.length > 0 && <p className="adm-alert adm-alert-warn" role="status">This looks like a file that is already in the library: {dups.map((d, i) => <span key={d.id}>{i > 0 && ", "}<Link href={`/admin/media/${d.id}`} target="_blank">{d.title}</Link></span>)}. You can use that one instead, or upload this copy anyway.</p>}
         <div className="adm-grid-2">
@@ -77,7 +104,7 @@ export function MediaUploader({ limits = LEGACY_LIMITS }: { limits?: BucketLimit
         <div className="adm-actions"><button className="adm-btn adm-btn-primary" type="submit" disabled={t.busy || !file}>{t.busy ? "Uploading..." : "Upload"}</button></div>
         {tooLarge && <p className="adm-alert adm-alert-error" role="alert" data-testid="too-large">{tooLarge} Nothing was uploaded.</p>}
         {msg && <p className="adm-alert adm-alert-error" role="alert">{msg}</p>}
-        <TransferStatus state={t.state} onCancel={t.cancel} onRetry={t.retry} />
+        <TransferStatus state={t.state} onCancel={t.cancel} onRetry={t.retry} doneText={file && completed.length ? "Previous file uploaded. Review the next image." : "Uploaded."} />
       </form>
     </section>
   );

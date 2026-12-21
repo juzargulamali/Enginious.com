@@ -2,13 +2,14 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ActivationReview } from "./ActivationReview";
 import { bulkUpdate, type BulkResult } from "@/app/(admin)/admin/actions/content";
 
 interface Sel { id: string; title: string; state: string }
 type Pending = { action: "publish" | "feature" | "unfeature" } | { action: "set"; field: string; value: string; label: string } | { action: "tag_add" | "tag_remove"; value: string; label: string };
 
 /** Actions on the ticked rows of a content list. Nothing runs until the scope and the consequences have been shown and confirmed. */
-export function BulkBar({ type, plural, featurable, featureLabel, setField, tags }: { type: string; plural: string; featurable: boolean; featureLabel?: string; setField?: { key: string; label: string; options: { value: string; label: string }[] }; tags?: { value: string; label: string }[] }) {
+export function BulkBar({ adopted, isAdmin, type, plural, featurable, featureLabel, setField, tags }: { adopted:boolean; isAdmin:boolean; type: string; plural: string; featurable: boolean; featureLabel?: string; setField?: { key: string; label: string; options: { value: string; label: string }[] }; tags?: { value: string; label: string }[] }) {
   const router = useRouter();
   const [sel, setSel] = useState<Sel[]>([]);
   const [ask, setAsk] = useState<Pending | null>(null);
@@ -31,6 +32,13 @@ export function BulkBar({ type, plural, featurable, featureLabel, setField, tags
   }, []);
 
   const clear = () => { document.querySelectorAll<HTMLInputElement>("input[data-bulk], input[data-bulk-all]").forEach((i) => { i.checked = false; }); setSel([]); setAsk(null); };
+  function selectResults(failedOnly:boolean) {
+    const wanted = new Set(results?.filter(r => failedOnly ? !r.ok : r.ok).map(r=>r.id));
+    const boxes = [...document.querySelectorAll<HTMLInputElement>("input[data-bulk]")];
+    clear();
+    for (const box of boxes) box.checked = wanted.has(box.value);
+    boxes[0]?.dispatchEvent(new Event("change",{bubbles:true}));
+  }
   const run = () => {
     if (!ask) return;
     setError("");
@@ -49,14 +57,19 @@ export function BulkBar({ type, plural, featurable, featureLabel, setField, tags
         <div className="bulk-confirm" role="status" data-bulk-results style={{ borderTop: 0, paddingTop: 0 }}>
           <b>{results.filter((r) => r.ok).length} of {results.length} done.</b>
           <ul>{results.map((r) => <li key={r.id} style={r.ok ? undefined : { color: "var(--a-warn)" }}>{r.title}: {r.message}</li>)}</ul>
-          {(lastAction === "set" || lastAction === "tag_add" || lastAction === "tag_remove") && <p data-bulk-set-done>Only working copies were changed. Nothing was published: the public site is the same as before. Review the records, then publish the ones that are ready (tick them and use Publish selected, or publish each from its own page).</p>}
+          {(lastAction === "set" || lastAction === "tag_add" || lastAction === "tag_remove") && <p data-bulk-set-done>Only working copies were changed. Nothing was published: the public site is the same as before. Review these drafts before publishing.</p>}
+          {results.some(r=>!r.ok) && <button type="button" className="adm-btn" onClick={()=>selectResults(true)}>Reselect failed on this page</button>}
+          {lastAction !== "publish" && results.some(r=>r.ok) && <button type="button" className="adm-btn" onClick={()=>selectResults(false)}>Reselect successful on this page</button>}
           <button type="button" className="adm-btn adm-btn-sm" onClick={() => setResults(null)}>Dismiss</button>
         </div>
       )}
       {sel.length > 0 && (
         <>
-          <b data-bulk-count>{sel.length} selected</b>
-          <button type="button" className="adm-btn adm-btn-sm" disabled={busy} onClick={() => setAsk({ action: "publish" })} data-bulk-publish>Publish selected</button>
+          {sel.length>50 && <span role="alert">Select at most 50 rows.</span>}<b data-bulk-count>{sel.length} selected</b>
+          {adopted ? <button type="button" className="adm-btn adm-btn-sm" disabled={busy} onClick={() => setAsk({ action: "publish" })} data-bulk-publish>Publish selected</button>
+            : type === "client" && isAdmin && sel.every(s=>s.state==="draft")
+              ? <ActivationReview key={sel.map(s=>s.id).join()} type={type} count={sel.length} ids={sel.map(s=>s.id)} />
+              : <span>First publication requires administrator review of drafts.</span>}
           {featurable && <><button type="button" className="adm-btn adm-btn-sm" disabled={busy} onClick={() => setAsk({ action: "feature" })}>Mark: {featureLabel ?? "Featured"}</button><button type="button" className="adm-btn adm-btn-sm" disabled={busy} onClick={() => setAsk({ action: "unfeature" })}>Unmark</button></>}
           {setField && (
             <>
@@ -91,7 +104,7 @@ export function BulkBar({ type, plural, featurable, featureLabel, setField, tags
             <><p><b>{ask.action === "feature" ? "Mark" : "Unmark"} {sel.length} record{sel.length === 1 ? "" : "s"} ({featureLabel ?? "Featured"})?</b> The public site follows after &quot;Apply order to live site&quot; or the next publish.</p><ul>{sel.map((s) => <li key={s.id}>{s.title}</li>)}</ul></>
           )}
           {error && <p className="adm-alert adm-alert-error" role="alert">{error}</p>}
-          <button type="button" className="adm-btn adm-btn-primary adm-btn-sm" disabled={busy || (ask.action === "publish" && !toPublish.length)} onClick={run} data-bulk-run>{busy ? "Working..." : "Confirm"}</button>{" "}
+          <button type="button" className="adm-btn adm-btn-primary adm-btn-sm" disabled={busy || sel.length>50 || (ask.action === "publish" && !toPublish.length)} onClick={run} data-bulk-run>{busy ? "Working..." : "Confirm"}</button>{" "}
           <button type="button" className="adm-btn adm-btn-sm" disabled={busy} onClick={() => setAsk(null)}>Cancel</button>
         </div>
       )}

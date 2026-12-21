@@ -11,6 +11,7 @@ import { typeDef } from "@/lib/cms/schema";
 import { timeAgo } from "@/lib/cms/format";
 import { RowActions } from "@/components/admin/RowActions";
 import { ListTools } from "@/components/admin/ListTools";
+import { publishErrors } from "@/lib/cms/publish-check";
 import { canImport } from "@/lib/content/seed";
 import { supabaseUser } from "@/lib/supabase/server";
 import { resolveTechCategories, resolveTechTags, techCategoryCounts, type TechCategoryCounts, type TechCategoryDef, type TechTagDef } from "@/content/technologies";
@@ -72,13 +73,36 @@ export default async function ContentList({ params, searchParams }: { params: Pr
     }
   }
   const catShow = cats && (sp.show === "catdraft" || sp.show === "catlive" || sp.show === "catdiff") ? sp.show : undefined;
-  const show = sp.show === "dup" || sp.show === "issues" ? sp.show : catShow;
+  const show = sp.show === "blocked" || sp.show === "dup" || sp.show === "issues" ? sp.show : catShow;
   // Live category filter (published copies): lc=<key>, or lc= for "live with no category".
   const lc = cats && sp.lc !== undefined ? sp.lc : undefined;
-  // Everything without a category fits on one page, so it can be ticked and categorised in one reviewed step.
-  const pageSize = def.type === "technology" && (fv === "" || !!catShow || lc !== undefined) ? 100 : 20;
+  // Keep page selection within the server batch limit.
+  const pageSize = def.type === "technology" && (fv === "" || !!catShow || lc !== undefined) ? 50 : 20;
   let ids: Set<string> | undefined, healthPartial = false;
   const issueCount = new Map<string, number>();
+  const blockers = new Map<string,string[]>();
+  let incomplete = false;
+  if (show === "blocked") {
+    const db = await supabaseUser();
+    if (!db) incomplete = true;
+    else {
+      const input = await readAll<{id:string; title:string; draft:unknown; status:string; version:number; published_version:number|null}>(
+        (from,to)=>db.from("content_items").select("id,title,draft,status,version,published_version")
+          .eq("type",def.type).neq("status","archived").order("id").range(from,to));
+      incomplete = !input.complete;
+      const client = db as unknown as PublishCheckClient;
+      const categories = def.type === "technology" ? await liveTechCategories(client) : undefined;
+      if (categories && !categories.ok) incomplete = true;
+      if (!incomplete) for (const row of input.rows) {
+        if(row.status==="published" && row.version===row.published_version) continue;
+        const result = await publishErrors(client,def,row.title,row.draft,categories?.ok ? categories.value : undefined);
+        if(!result.ok) {incomplete=true;break;}
+        const reasons=Object.values(result.value.errors);
+        if(reasons.length) blockers.set(row.id,reasons);
+      }
+    }
+    ids = new Set(blockers.keys());
+  }
   if (show === "dup") ids = new Set(dupGroups.flat().map((r) => r.id));
   if (show === "issues") {
     const h = await loadHealth();
@@ -142,14 +166,16 @@ export default async function ContentList({ params, searchParams }: { params: Pr
           <p>{def.description}</p>
         </div>
         <div className="adm-actions">
-          <ListTools type={def.type} orderable={def.orderable} canImport={canImport(def.type)} isAdmin={staff.role === "administrator"} adopted={adopted} pendingImported={pendingImported} />
+          <ListTools type={def.type} orderable={!!def.orderable && outline.some(r=>r.status==="published")} canImport={canImport(def.type)} isAdmin={staff.role === "administrator"} adopted={adopted} pendingImported={pendingImported} />
           {fixedLeft > 0 && <Link className="adm-btn adm-btn-primary" href={`${base}/new`}>New {def.label.toLowerCase()}</Link>}
         </div>
       </div>
 
       {canImport(def.type) && !adopted && (
-        <p className="adm-alert" role="status">The live site still shows the built-in starter content for {def.plural.toLowerCase()}. Items here are drafts until an administrator reviews and publishes the imported content.</p>
+        <p className="adm-alert" role="status">The live site still shows the built-in starter content for {def.plural.toLowerCase()}. An administrator must switch this section to CMS content. {def.type==="client" && "Select one or more drafts below to start with only those clients. The full review above includes every imported draft."}</p>
       )}
+      <p><Link className="adm-btn" href={base+"?show=blocked"}>Blocked from publishing · field checks</Link> <span className="adm-hint">Checks drafts and pending edits separately from Content health. Links and first publication are checked at review.</span></p>
+      {incomplete && <p role="alert">Checks incomplete. Reload before relying on this list.</p>}
       <div className="adm-tabs" role="navigation" aria-label="Filter by status">
         {STATUSES.map(([k, label]) => <Link key={k} href={`${base}${qs({ status: k === "all" ? undefined : k })}`} aria-current={status === k ? "page" : undefined}>{label}</Link>)}
       </div>
@@ -242,7 +268,7 @@ export default async function ContentList({ params, searchParams }: { params: Pr
           <p style={{ marginTop: 6 }}>Display order as saved here, published records only{livePub.length > 24 ? ", first 24" : ""}. The public pages follow it after &quot;Apply order to live site&quot; or the next publish; featured records may be pulled forward on some pages.</p>
         </details>) : null; })()}
       {tag && <p className="adm-alert adm-alert-info" role="status" data-tag-filter>Showing technologies whose working copy carries the tag &quot;{workTags.find((t) => t.key === tag)?.label ?? tag}&quot;: {count} found. <Link href={base}>Show all</Link> · <Link href="/admin/tags">Technology tags</Link></p>}
-      <BulkBar type={def.type} plural={def.plural} featurable={def.featurable} featureLabel={def.featureLabel} setField={bulkField} tags={def.type === "technology" ? workTags.filter((t) => !t.retired).map((t) => ({ value: t.key, label: t.label })) : undefined} />
+      <BulkBar key={base+qs({page})+String(adopted)} adopted={adopted} isAdmin={staff.role==="administrator"} type={def.type} plural={def.plural} featurable={def.featurable} featureLabel={def.featureLabel} setField={bulkField} tags={def.type === "technology" ? workTags.filter((t) => !t.retired).map((t) => ({ value: t.key, label: t.label })) : undefined} />
       {error && <p className="adm-alert adm-alert-error" role="alert">Could not load this list. Please reload.</p>}
       {!error && rows.length === 0 ? (
         <div className="adm-empty">
@@ -265,9 +291,9 @@ export default async function ContentList({ params, searchParams }: { params: Pr
               {rows.map((r, i) => {
                 const pending = r.status === "published" && r.published_version !== r.version;
                 return (
-                  <tr key={r.id}>
+                  <tr key={r.id+qs({page})+String(adopted)}>
                     <td className="sel" data-label="Select"><input type="checkbox" data-bulk value={r.id} data-title={r.title} data-state={r.status === "archived" ? "archived" : r.status === "draft" ? "draft" : pending ? "pending" : "live"} aria-label={`Select ${r.title}`} /></td>
-                    <td data-label="Title"><Link className="t" href={`${base}/${r.id}`}>{r.title}</Link>{issueCount.get(r.id) ? <> <Link className="adm-badge" data-s="failed" href={`/admin/health?q=${encodeURIComponent(r.title)}`}>{issueCount.get(r.id)} issue{issueCount.get(r.id) === 1 ? "" : "s"}</Link></> : null}{dupIds.has(r.id) ? <> <span className="adm-badge" data-s="new" title="Another record has the same title">possible duplicate</span></> : null}<span className="sub adm-mono">{def.path ? def.path(r.slug) : r.slug}</span></td>
+                    <td data-label="Title"><Link className="t" href={base+"/"+r.id+"?"+new URLSearchParams({back:qs({page}),queue:rows.map(x=>x.id).join(",")})}>{r.title}</Link>{blockers.get(r.id)?.map((reason,j)=><div className="adm-err" key={j}>{reason}</div>)}{issueCount.get(r.id) ? <> <Link className="adm-badge" data-s="failed" href={`/admin/health?q=${encodeURIComponent(r.title)}`}>{issueCount.get(r.id)} issue{issueCount.get(r.id) === 1 ? "" : "s"}</Link></> : null}{dupIds.has(r.id) ? <> <span className="adm-badge" data-s="new" title="Another record has the same title">possible duplicate</span></> : null}<span className="sub adm-mono">{def.path ? def.path(r.slug) : r.slug}</span></td>
                     <td data-label="Status"><span className="adm-badge" data-s={r.status}>{r.status}</span>{pending && <> <span className="adm-badge" data-s="pending">unpublished edits</span></>}</td>
                     {(def.listKeys ?? []).map((k) => {
                       if (!(cats && k === "category")) return <td key={k} data-label={k}>{String(r.draft[k] ?? "") || <span className="muted">-</span>}</td>;

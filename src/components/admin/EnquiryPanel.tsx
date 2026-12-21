@@ -11,7 +11,7 @@ interface Att { id: string; original_name: string; mime: string; bytes: number }
 
 const NEXT: { value: string; label: string }[] = [{ value: "new", label: "New" }, { value: "in_progress", label: "In progress" }, { value: "closed", label: "Closed" }, { value: "spam", label: "Spam" }];
 
-export function EnquiryPanel({ enquiryId, status, notes, attachments, notification, isAdmin }: { enquiryId: string; status: string; notes: Note[]; attachments: Att[]; notification: { status: string; error: string | null; attempts: number; last: string | null; configured: boolean; label: string }; isAdmin: boolean }) {
+export function EnquiryPanel({ notesUnavailable, filesUnavailable, enquiryId, status, notes, attachments, notification, isAdmin }: { notesUnavailable?:boolean; filesUnavailable?:boolean; enquiryId: string; status: string; notes: Note[]; attachments: Att[]; notification: { status: string; error: string | null; attempts: number; last: string | null; configured: boolean; label: string }; isAdmin: boolean }) {
   const router = useRouter();
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -30,7 +30,7 @@ export function EnquiryPanel({ enquiryId, status, notes, attachments, notificati
 
       <section className="adm-card" aria-labelledby="att-h">
         <h2 id="att-h">Attachments</h2>
-        {attachments.length === 0 ? <p className="adm-hint" style={{ marginTop: 8 }}>No files were attached.</p> : (
+        {filesUnavailable ? <p role="alert">Attachments could not be loaded. <button type="button" className="adm-btn" onClick={()=>router.refresh()}>Retry files</button></p> : attachments.length === 0 ? <p className="adm-hint" style={{ marginTop: 8 }}>No files were attached.</p> : (
           <ul style={{ listStyle: "none", margin: "10px 0 0", padding: 0, display: "grid", gap: 8 }}>
             {attachments.map((a) => (
               <li key={a.id} style={{ display: "flex", gap: 10, justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
@@ -54,7 +54,7 @@ export function EnquiryPanel({ enquiryId, status, notes, attachments, notificati
 
       <section className="adm-card" aria-labelledby="notes-h">
         <h2 id="notes-h">Internal notes</h2>
-        {notes.length === 0 ? <p className="adm-hint" style={{ marginTop: 8 }}>No notes yet.</p> : (
+        {notesUnavailable ? <p role="alert">Notes could not be loaded. <button type="button" className="adm-btn" onClick={()=>router.refresh()}>Retry notes</button></p> : notes.length === 0 ? <p className="adm-hint" style={{ marginTop: 8 }}>No notes yet.</p> : (
           <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
             {notes.map((n) => <div className="adm-note" key={n.id}><small>{n.author_email ?? "Unknown"} · {dateTime(n.created_at)}</small><span style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{n.body}</span></div>)}
           </div>

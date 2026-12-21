@@ -1,5 +1,6 @@
 "use server";
 
+import { planRedirects } from "@/lib/cms/redirect-batch";
 import { revalidatePath } from "next/cache";
 import { supabaseUser } from "@/lib/supabase/server";
 import { AuthError, assertStaff } from "@/lib/cms/auth";
@@ -43,4 +44,20 @@ export async function deleteRedirect(id: string): Promise<ActionResult> {
   if (error) { const f = friendlyDbError(error); return fail(f.error, f.code); }
   revalidatePath("/admin/redirects");
   return { ok: true };
+}
+
+export async function stageRedirects(text:string): Promise<ActionResult> {
+  let staff;
+  try { staff=await assertStaff(); } catch(e){return authFail(e);}
+  if(typeof text!=="string" || text.length>40000) return fail("Check the batch size.","validation");
+  const rows=planRedirects(text,[]);
+  if(!rows.length || rows.length>50 || rows.some(r=>r.reason)) return fail("Check the approved paths.","validation");
+  const sb=await supabaseUser();
+  if(!sb) return fail("Database unavailable.","unavailable");
+  const {error}=await sb.from("redirects").insert(rows.map(r=>({
+    source_path:r.source,target:r.target,status_code:301,enabled:false,created_by:staff.id
+  })));
+  if(error) return fail("Could not stage the batch. Check for existing paths or invalid destinations.","validation");
+  revalidatePath("/admin/redirects");
+  return {ok:true};
 }

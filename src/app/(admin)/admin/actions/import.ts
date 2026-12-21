@@ -29,7 +29,12 @@ export async function importStarterContent(type: string): Promise<ActionResult<{
   const sb = await supabaseUser();
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
 
-  const { data: existing } = await sb.from("content_items").select("slug").eq("type", def.type).limit(2000);
+  const previous = await readAll<{slug:string; imported_at:string|null}>((from,to)=>
+    sb.from("content_items").select("slug,imported_at").eq("type",def.type).order("id").range(from,to));
+  const source = await sb.from("cms_type_adoption").select("type").eq("type",def.type).maybeSingle();
+  if(!previous.complete || source.error) return fail("Could not verify existing content. Import stopped.", "unavailable");
+  if(source.data || previous.rows.some(r=>r.imported_at)) return fail("Starter import was already run. Review existing records instead.", "validation");
+  const existing=previous.rows;
   const have = new Set((existing ?? []).map((r: { slug: string }) => r.slug));
   const todo = seeds.filter((s) => !have.has(s.slug));
   if (!todo.length) return { ok: true, data: { created: 0, skipped: seeds.length } };
@@ -41,58 +46,87 @@ export async function importStarterContent(type: string): Promise<ActionResult<{
   return { ok: true, data: { created: rows.length, skipped: seeds.length - todo.length } };
 }
 
-/**
- * The explicit, reviewed publishing step (administrators only, enforced by the database). Publishes every imported draft of
- * the type in one all-or-nothing step and makes the CMS the source for that type on the live site.
- */
-export async function publishReviewedImport(type: string, reviewed: boolean): Promise<ActionResult<{ published: number }>> {
+export type ReviewRow = {
+  id: string; title: string; version: number; sort_order: number; featured: boolean; reasons: string[];
+};
+type Review = { rows: ReviewRow[]; published?: number };
+
+async function reviewImport(type: string, ids: string[] | null, confirmed?: ReviewRow[]): Promise<ActionResult<Review>> {
   try { await assertAdministrator(); } catch (e) {
     if (e instanceof AuthError) return fail(e.kind === "unauthenticated" ? "Your session has expired. Sign in again." : "Only an administrator can publish imported content.", e.kind);
     throw e;
   }
   const def = typeDef(type);
   if (!def || !canImport(def.type)) return fail("This content type has no starter content.", "validation");
-  if (!reviewed) return fail("Confirm that you have reviewed the imported content.", "validation");
+  if (ids !== null && (type !== "client" || !Array.isArray(ids) || !ids.length || ids.length > 50 ||
+    new Set(ids).size !== ids.length || ids.some(id => typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id))))
+    return fail("Select 1–50 distinct client drafts.", "validation");
   const sb = await supabaseUser();
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
-  // The database publishes every imported draft of the type in one step. Check each of them first with the same rules as the single
-  // publish action (publishErrors), so the bulk step cannot put live anything that "Save and publish" would refuse, such as a
-  // technology whose category is not in the published list. All or nothing: one failing record stops the whole step.
-  const { data: drafts, error: readError } = await sb.from("content_items").select("title,draft").eq("type", def.type).eq("status", "draft").not("imported_at", "is", null).order("sort_order").limit(2000);
-  if (readError) return fail("The imported drafts could not be read, so nothing was published. Try again in a moment.", "unavailable");
+  type Draft = Omit<ReviewRow, "reasons"> & { draft: unknown };
+  const batch = await readAll<Draft>((from, to) => {
+    const query = sb.from("content_items").select("id,title,version,sort_order,featured,draft")
+      .eq("type", def.type).eq("status", "draft");
+    return (ids ? query.in("id", ids) : query.not("imported_at", "is", null))
+      .order("sort_order").order("id").range(from, to);
+  });
+  const drafts = batch.rows;
+  if (!batch.complete || !drafts.length || (ids && drafts.length !== ids.length))
+    return fail("Could not verify every draft. Refresh the list and review again.", "unavailable");
+  const rows: ReviewRow[] = drafts.map(({id,title,version,sort_order,featured}) =>
+    ({id,title,version,sort_order,featured,reasons:[]}));
+  const issues = new Map(rows.map(r => [r.id, r.reasons]));
   const client = sb as unknown as PublishCheckClient;
   let live;
   if (def.type === "technology") { const r = await liveTechCategories(client); if (!r.ok) return fail(r.error, "unavailable"); live = r.value; }
-  const problems: string[] = [];
-  for (const row of (drafts ?? []) as { title: string; draft: unknown }[]) {
+  for (const row of drafts) {
     const checked = await publishErrors(client, def, row.title, row.draft, live);
     if (!checked.ok) return fail(checked.error, "unavailable");
-    const first = Object.values(checked.value.errors)[0];
-    if (first) problems.push(`"${row.title}": ${first}`);
+    issues.get(row.id)!.push(...Object.values(checked.value.errors));
   }
   // Links: an imported draft may not go live pointing at a record that does not exist (same rule as the single Publish button).
   if (refFieldsOf(def.type).length) {
     const [all, red, init] = await Promise.all([
       readAll<TargetLite>((x, y) => sb.from("content_items").select("id,type,slug").order("id", { ascending: true }).range(x, y)),
-      sb.from("redirects").select("source_path,target").eq("enabled", true).limit(3000),
+      readAll<{ source_path: string; target: string }>((from, to) => sb.from("redirects").select("source_path,target").eq("enabled", true).order("id").range(from, to)),
       sb.rpc("cms_type_initialised"),
     ]);
-    if (!all.complete || red.error || init.error || !Array.isArray(init.data)) return fail("The linked records could not be checked, so nothing was published. Try again in a moment.", "unavailable");
+    if (!all.complete || !red.complete || init.error || !Array.isArray(init.data)) return fail("The linked records could not be checked, so nothing was published. Try again in a moment.", "unavailable");
     const present = new Set(all.rows.map((r) => r.type));
     const unmanaged = new Set(CONTENT_TYPES.filter((t) => !present.has(t) && !(init.data as string[]).includes(t)));
-    const cleaned = ((drafts ?? []) as { title: string; draft: unknown }[]).map((row) => ({ title: row.title, data: cleanData(def, row.draft).data }));
+    const cleaned = (drafts).map((row) => ({ id: row.id, title: row.title, data: cleanData(def, row.draft).data }));
     // Slug-only links: the history of every such slug decides whether the text may be taken to mean the record that holds it today.
     const pairs = cleaned.flatMap((row) => refFieldsOf(def.type).flatMap((f) => { const ids = refIdsOf(row.data)[f.key] ?? {}; return storedSlugs(row.data, f.key).filter((sl) => !ids[sl]).map((sl) => ({ type: f.target, slug: sl })); }));
     const ev = await readSlugEvidence(sb, pairs);
     for (const row of cleaned) {
-      const bad = newInvalidRefs(def.type, row.data, null, all.rows, (red.data ?? []) as { source_path: string; target: string }[], unmanaged, ev)[0];
-      if (bad) problems.push(bad.why === "reused" ? `"${row.title}": ${bad.label}: the slug "${bad.stored}" has belonged to more than one record; open the draft and choose the record.` : `"${row.title}": ${bad.label}: "${bad.stored}" does not match any record.`);
+      for (const bad of newInvalidRefs(def.type, row.data, null, all.rows, red.rows, unmanaged, ev))
+      issues.get(row.id)!.push(bad.why === "reused" ? `"${row.title}": ${bad.label}: the slug "${bad.stored}" has belonged to more than one record; open the draft and choose the record.` : `"${row.title}": ${bad.label}: "${bad.stored}" does not match any record.`);
     }
   }
-  if (problems.length) return fail(`Nothing was published. ${problems.length === 1 ? "One imported draft" : `${problems.length} imported drafts`} cannot be published yet. ${problems.slice(0, 5).join(" ")}${problems.length > 5 ? ` (and ${problems.length - 5} more)` : ""}`, "validation");
-  const { data, error } = await sb.rpc("cms_publish_reviewed_import", { p_type: def.type, p_reviewed: true });
+  if (!confirmed) return {ok:true, data:{rows}};
+  if (!Array.isArray(confirmed) || confirmed.length !== rows.length || rows.some((r,i) => {
+    const prior = confirmed[i];
+    return !prior || r.id !== prior.id || r.version !== prior.version || r.title !== prior.title ||
+      r.sort_order !== prior.sort_order || r.featured !== prior.featured;
+  })) return fail("Drafts changed. Refresh and review again.", "conflict");
+  if (rows.some(r => r.reasons.length)) return fail("Resolve the listed problems and review again.", "validation");
+  const { data, error } = type === "client"
+    ? await sb.rpc("cms_start_clients", {p_rows:rows.map(({id,version,sort_order,featured}) =>
+        ({id,version,sort_order,featured})), p_reviewed:true, p_all:ids === null})
+    : await sb.rpc("cms_publish_reviewed_import", { p_type: def.type, p_reviewed: true });
+  if (error?.code === "PGRST202" && type === "client")
+    return fail("Client activation is not installed yet. Ask an administrator to check the migration.", "unavailable");
   if (error) { const f = friendlyDbError(error); return fail(f.error, f.code); }
   updateTag("content");
   revalidatePath("/", "layout");
-  return { ok: true, data: { published: Number(data) || 0 } };
+  return {ok:true,data:{rows,published:Number(data)}};
+}
+
+export async function previewImport(type: string, ids: string[] | null) {
+  return reviewImport(type,ids);
+}
+
+export async function publishReviewedImport(type: string, reviewed: boolean, ids: string[] | null, confirmed: ReviewRow[]): Promise<ActionResult<Review>> {
+  if (reviewed !== true || !Array.isArray(confirmed)) return fail("Review the listed drafts first.", "validation");
+  return reviewImport(type,ids,confirmed);
 }

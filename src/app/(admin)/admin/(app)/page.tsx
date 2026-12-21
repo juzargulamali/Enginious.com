@@ -100,9 +100,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 const c = counts[t] ?? { total: 0, draft: 0, published: 0, pending: 0, archived: 0 };
                 return (
                   <tr key={t}>
-                    <td data-label="Type"><Link className="t" href={`/admin/content/${t}`}>{TYPE_DEFS[t].plural}</Link></td>
-                    <td className="num" data-label="Published">{c.published}</td><td className="num" data-label="Draft">{c.draft}</td>
-                    <td className="num" data-label="Unpublished edits">{c.pending}</td><td className="num" data-label="Archived">{c.archived}</td>
+                    <td data-label="Type"><Link className="t" href={`/admin/content/${t}`}>{TYPE_DEFS[t].plural}</Link>{!!(c.draft || c.pending) && <div><Link prefetch={false} href={`/admin/content/${t}?show=blocked`}>Check publishing blockers</Link></div>}</td>
+                    <td className="num" data-label="Published">{c.published}</td><td className="num" data-label="Draft"><Link href={`/admin/content/${t}?status=draft`}>{c.draft}</Link></td>
+                    <td className="num" data-label="Unpublished edits"><Link href={`/admin/content/${t}?status=pending`}>{c.pending}</Link></td><td className="num" data-label="Archived">{c.archived}</td>
                   </tr>
                 );
               })}

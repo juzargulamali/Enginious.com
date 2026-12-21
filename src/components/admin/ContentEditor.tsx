@@ -49,7 +49,7 @@ const showValue = (v: unknown) => { const t = v === undefined ? "(empty)" : type
 
 const stateOf = (i: EditorItem): State => ({ title: i.title, slug: i.slug, data: i.data, sortOrder: i.sortOrder, featured: i.featured });
 
-export function ContentEditor({ item, def, media, refs, revisions, role, builtInCategories, review, panels, liveProblems = [], seoFallbackKeys = [] }: { item: EditorItem; def: EditorDef; media: MediaOption[]; refs: RefMap; revisions: EditorRevision[]; role: "administrator" | "editor"; builtInCategories?: TechCategoryDef[]; review?: ReviewContext; /** Server-rendered panels: draft versus live, and where this record is used. */ panels?: { compare?: React.ReactNode; usedBy?: React.ReactNode }; /** Review notes on the LIVE copy (problems visitors can meet now). */ liveProblems?: string[]; seoFallbackKeys?: string[] }) {
+export function ContentEditor({ activationRequired, item, def, media, refs, revisions, role, builtInCategories, review, panels, liveProblems = [], seoFallbackKeys = [] }: { activationRequired?: boolean; item: EditorItem; def: EditorDef; media: MediaOption[]; refs: RefMap; revisions: EditorRevision[]; role: "administrator" | "editor"; builtInCategories?: TechCategoryDef[]; review?: ReviewContext; /** Server-rendered panels: draft versus live, and where this record is used. */ panels?: { compare?: React.ReactNode; usedBy?: React.ReactNode }; /** Review notes on the LIVE copy (problems visitors can meet now). */ liveProblems?: string[]; seoFallbackKeys?: string[] }) {
   const router = useRouter();
   const [state, setState] = useState<State>(() => stateOf(item));
   const [baseline, setBaseline] = useState(() => JSON.stringify(stateOf(item)));
@@ -123,7 +123,19 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
   useEffect(() => () => keepCopy.current(), []);
   const restoreRecovery = () => { if (!recovery) return; setState(recovery.s); setRecovery(null); setBanner({ kind: "warn", text: "Unsaved edits restored. They are not saved yet: check them, then use Save draft." }); };
   const discardRecovery = () => { clearRecovery(item.id); setRecovery(null); };
-  const backToHealth = safeHealthReturn(useSearchParams().get("from"));
+  const params = useSearchParams();
+  const backToHealth = safeHealthReturn(params.get("from"));
+  const list = "/admin/content/"+item.type;
+  const back = params.get("back") || "";
+  const queue = (params.get("queue") || "").split(",").slice(0,50).filter(id=>/^[a-f0-9-]{36}$/i.test(id));
+  const pos = queue.indexOf(item.id);
+  const adjacent = (i:number) => list+"/"+queue[i]+"?"+params.toString();
+  const next = pos>=0 && pos+1<queue.length ? adjacent(pos+1) : "";
+  const [advance,setAdvance] = useState(false);
+  useEffect(()=>{
+    if (!advance || pending) return;
+    if (!dirty && next) router.push(next);
+  },[advance,pending,dirty,next,router]);
 
   const setData = (key: string, v: unknown) => setState((s) => {
     const data = { ...s.data };
@@ -239,13 +251,16 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
       <div className="adm-head">
         <div>
           {backToHealth && <p className="ed-back"><Link className="adm-btn adm-btn-sm" href={backToHealth} data-back-to-health>&larr; Back to Content health results</Link></p>}
-          <p className="adm-crumbs"><Link href="/admin">Dashboard</Link> / <Link href={`/admin/content/${item.type}`}>{def.label}</Link> / {state.title || "Untitled"}</p>
+          <p className="adm-crumbs"><Link href="/admin">Dashboard</Link> / <Link href={list+(back.startsWith("?") ? back : "")}>{def.label}</Link> / {state.title || "Untitled"}</p>
           <h1>{state.title || "Untitled"}</h1>
           <p><span className="adm-badge" data-s={status}>{status}</span> {pendingEdits && <span className="adm-badge" data-s="pending">unpublished edits</span>} {dirty && <span className="adm-badge" data-s="draft">unsaved changes</span>}</p>
           <p className="adm-help" data-state-line style={{ marginTop: 4 }}>{stateLine}{dirty ? " You also have changes in this browser that are not saved yet." : ""}</p>
         </div>
         <div className="adm-actions">
           {def.publicPath && live && <a className="adm-btn" href={def.publicPath} target="_blank" rel="noopener">View live page</a>}
+          {pos>=0 && <Link className="adm-btn" href={list+(back.startsWith("?")?back:"")}>Back to results</Link>}
+          {pos>0 && <Link className="adm-btn" href={adjacent(pos-1)}>Previous</Link>}
+          {next && <Link className="adm-btn" href={next}>Next</Link>}
           <a className="adm-btn" href={`/admin/content/${item.type}/${item.id}/preview`} target="_blank" rel="noopener">Preview draft</a>
         </div>
       </div>
@@ -355,7 +370,11 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
           <div className="adm-savebar" role="region" aria-label="Save">
             <span className="status" data-s={shown.s} role="status">{shown.text}</span>
             <button type="submit" className="adm-btn" disabled={pending || !dirty}>Save draft</button>
-            <button type="button" className="adm-btn adm-btn-primary" onClick={publish} disabled={pending || status === "archived" || (!dirty && live && !pendingEdits)}>{live ? (pendingEdits || dirty ? "Save and update live page" : "Published") : "Save and publish"}</button>
+            {next && dirty && <button type="button" className="adm-btn" disabled={pending || !!recovery} onClick={()=>start(async()=>{
+              const snapshot = stateRef.current;
+              if (await doSave() && snapshot===stateRef.current) setAdvance(true);
+            })}>Save draft &amp; next</button>}
+            {activationRequired ? <span>Save a draft, then <Link href={list}>review first publication on the list</Link> (administrator).</span> : <button type="button" className="adm-btn adm-btn-primary" onClick={publish} disabled={pending || status === "archived" || (!dirty && live && !pendingEdits)}>{live ? (pendingEdits || dirty ? "Save and update live page" : "Published") : "Save and publish"}</button>}
           </div>
         </form>
 

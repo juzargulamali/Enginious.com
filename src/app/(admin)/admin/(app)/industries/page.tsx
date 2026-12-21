@@ -39,6 +39,7 @@ export default async function Industries() {
         <div className="adm-actions">{st && <Link className="adm-btn adm-btn-primary" href={`/admin/content/setting/${st.id}`}>Edit the list in Site settings</Link>}<Link className="adm-btn" href="/admin/content/project">Projects</Link></div>
       </div>
       {!(items.complete && pubs.complete) && <p className="adm-alert adm-alert-warn" role="status">Part of the project list could not be read, so the counts below may be too low.</p>}
+      {st && <p className="adm-help">Publishing Site settings includes all pending changes, not just this list. <Link href={`/admin/content/setting/${st.id}?compare=1`}>Review settings together</Link></p>}
       {!st && <p className="adm-alert adm-alert-warn" role="status">Site settings has not been saved in the CMS yet, so the list cannot be stored. Open <Link href="/admin/content/setting">Site settings</Link>, save it once, then return here.</p>}
       {pending && <p className="adm-alert adm-alert-info" role="status" data-industries-pending>Site settings has unpublished edits. Changes to this list reach the public site when you <Link href={`/admin/content/setting/${st!.id}`}>publish Site settings</Link>; publishing the list does not publish any project.</p>}
       <h2 className="adm-h2">The list ({rows.length})</h2>

@@ -39,6 +39,7 @@ export default async function Tags() {
         <div className="adm-actions"><Link className="adm-btn" href="/admin/content/technology">Technologies</Link></div>
       </div>
       {!complete && <p className="adm-alert adm-alert-warn" role="status">Part of the technology list could not be read, so the counts below may be too low.</p>}
+      {st && <p className="adm-help">Publishing Site settings includes all pending changes, not just this list. <Link href={`/admin/content/setting/${st.id}?compare=1`}>Review settings together</Link></p>}
       {!st && <p className="adm-alert adm-alert-warn" role="status">Site settings has not been saved in the CMS yet, so tags cannot be stored. Open <Link href="/admin/content/setting">Site settings</Link>, save it once, then return here.</p>}
       {st && <TagManager rows={rows} version={st.version} settingsId={st.id} pending={pending} untagged={untagged} total={techs.rows.length} />}
     </>

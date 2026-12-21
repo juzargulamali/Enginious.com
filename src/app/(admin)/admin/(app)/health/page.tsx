@@ -25,6 +25,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <h1 className="adm-h1">Content health</h1>
+      <p className="adm-help">For draft permissions and required fields, use <Link href="/admin">Check publishing blockers on the dashboard</Link>. Recommendations are separate.</p>
       <p className="adm-muted" style={{ maxWidth: "72ch" }}>Every check is computed from the current CMS data each time this page opens: {snap.items.length} records, {snap.media.length} media files, {snap.redirects.length} redirects. There is no overall score. An area is called healthy only when all of its data was read and nothing was found.</p>
 
       <div className="hl-tiles" data-health-totals>

@@ -57,6 +57,7 @@ export default async function FinderAdmin() {
       {!(techs.complete && pubs.complete) && <p className="adm-alert adm-alert-warn" role="alert">Not every technology could be read; the figures below may be incomplete. Reload the page.</p>}
       <section className="adm-card" aria-labelledby="fr-h" data-finder-readiness={liveReady.ready ? "ready" : "off"}>
         <h2 id="fr-h">Is the Finder public?</h2>
+        <p>{fItem ? "Working copy available" : "No saved configuration found. The preview can use defaults."} · <Link href="/admin/content/finder">Review configuration</Link> · <Link href="/admin/content/build_stage">Review Inside the Build stages separately</Link></p>
         <p style={{ marginTop: 8 }}><span className="adm-badge" data-s={liveReady.ready ? "published" : "draft"}>{liveReady.ready ? "Public: /experience-finder is live" : "Not public"}</span></p>
         {!liveReady.ready && <ul style={{ margin: "10px 0 0", paddingLeft: 18 }} data-finder-blockers>{liveReady.blockers.map((b) => <li key={b}>{b}</li>)}</ul>}
         <p className="adm-help" style={{ marginTop: 10 }}>Published now: {liveReady.coverage.withData} of {liveReady.coverage.technologies} technologies carry suitability information ({liveReady.coverage.events} for kinds of project, {liveReady.coverage.objectives} for objectives, {liveReady.coverage.preferences} for kind of experience, {liveReady.coverage.spaces} for space sizes).</p>
