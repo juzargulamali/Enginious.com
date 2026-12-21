@@ -456,7 +456,11 @@ The website serves the company profile at one stable address, **`/company-profil
 | Order | Result |
 |---|---|
 | New code, old database (migration not applied) | "Start with selected clients" shows "not installed on this database yet" and offers no publish button; nothing is published and the section does not switch. It never falls back to publishing everything. Review all imported drafts, every other section and ordinary publishing work as before. |
-| Old code, new database | Nothing breaks: the old code never calls the new function. The one visible difference is that publishing a client without the name permission is now refused by the database too (the application refused it already). |
+| Old code, new database | Ordinary publishing and every other section work. Two visible differences: publishing a client without the permissions the new rules need is refused by the database too (the old application refused it already), and the older all-imported call `cms_publish_reviewed_import('client', true)` is **refused** ("Clients are started from the reviewed list ..."), so the previous application's "Review all imported drafts" cannot start Clients on a migrated database. That is why the code is approved and deployed first. |
+| Previous schema, full review | On a database WITHOUT the migration the selected start is blocked, but "Review all N imported drafts" still publishes every imported draft. It is a different button, not a workaround; never use it to get around the blocked selected start. Apply the migration instead. |
+
+### 19.3a Locking and the older import call (PR #29 review)
+`cms_publish` takes the publish advisory lock first and reads the record `FOR UPDATE`, so the permission check and the copy written are the same version (`cms-publish-race-db`, 24 checks). Lock order everywhere: advisory lock, then record. The older `cms_publish_reviewed_import` refuses `'client'` after the migration. See `docs/pr29-review-corrections.md`.
 
 ### 19.4 Release order (each hosted step only with the owner's separate approval)
 1. **Code approval** (review and merge of the draft PR). Merging deploys the application only; the new start action stays disabled until step 4.

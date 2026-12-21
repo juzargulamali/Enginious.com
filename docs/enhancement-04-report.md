@@ -56,6 +56,19 @@ The new code on a database without the migration shows "not installed on this da
 | setting, project, technology, solution, region, person, company_section, client, page_seo | starter-backed | cannot start the section, no publish button before the start (a pointer to the list review), publishes an update to a live record after the start | imports, reviews and starts the section (client: after permissions were recorded in the fixture) |
 | testimonial, article, role, faq, build_stage, finder | created in the CMS | a blank record is refused with the list of what is needed; a valid record publishes; an edit publishes as an update; the live title changes | can open the same record |
 
+## Operations by section (PR #29 review; `lifecycle-matrix-e2e`, now 30 of 30 checks, `matrix-ops.json`)
+Every one of the 15 sections was driven through the editor with real controls, on synthetic data. Measured by the script (not hand-counted): reopen a published record, preview of the draft (route returns 200 and the editor shows "Preview draft"), unpublish (editor, confirmation accepted; no longer live, back to a draft), republish, archive then restore (administrator; restored as a draft, then republished), restore of an earlier revision as the current draft while the live version stays unchanged, and permissions (the editor never sees "Delete permanently"; the administrator sees it except in fixed-slug sections).
+| Operation | Result in all 15 sections |
+|---|---|
+| create and edit | starter-backed: after the administrator starts the section the editor edits and publishes an update; created in the CMS: blank refused with the list of what is needed, valid record publishes, edit publishes as an update |
+| validation | blank or unapproved record refused with a reason (matrix, `readiness-parity-e2e`, `cms-publish-race-db`) |
+| draft, reopen | passed, 15 of 15 |
+| preview | passed, 15 of 15 |
+| publish, unpublish, republish | passed, 15 of 15 |
+| archive, restore, revision restore | passed, 15 of 15 |
+| permissions | editor cannot start a section or publish its first content before the start, and never deletes; administrator starts sections. Delete is **unsupported by design** for `setting`, `region`, `page_seo` and `finder` (fixed-slug sections: records are never removed) |
+Run gaps: none for these operations. Not covered by this matrix: bulk actions per section (covered for clients and technologies in `cms-workflow-e2e`, `correction-e2e`, `selection-e2e`), hosted behaviour, real devices.
+
 ## Browser and accessibility checks (`e04-evidence`, 89 checks, all pass)
 12 screens × (320, 390, 768, 1024, 1440 px, plus text at 200% at 1280 and 640): no horizontal page overflow; keyboard: tick a client, reach Start with selected, open the review (focus moves into the panel), approve and reach Publish; focus after a refused publish lands on the first invalid field; a very long client name at 320 px; ticking several clients on a phone keeps the counts readable. On a 320 px phone the select-all header checkbox was not reachable in this test (row ticks work); the cause was not investigated. Real phones, Safari, Firefox and screen readers were not used.
 

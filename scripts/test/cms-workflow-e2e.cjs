@@ -110,9 +110,9 @@ async function login(ctx, email) { const p = await ctx.newPage(); await p.goto(B
   // ===== 06 selection cap and 07 named results (technologies: 85 starter records, several pages)
   await p.goto(BASE + "/admin/content/technology", { waitUntil: "load" });
   const rowsOnPage = await p.locator("input[data-bulk]").count();
-  ok("06 the header checkbox says it selects this page only", new RegExp(`Select this page \\(${rowsOnPage} rows\\)`).test(await p.locator("input[data-bulk-all]").getAttribute("aria-label")));
+  ok("06 the header checkbox says it selects this page only", new RegExp(`Select this page \\(${rowsOnPage} rows\\)`).test(await p.getByRole("checkbox", { name: /^Select this page/ }).getAttribute("aria-label")));
   ok("06 nothing is selected on arrival (no hidden cross-page selection)", (await p.locator("[data-bulk-bar]").count()) === 0);
-  await p.locator("input[data-bulk-all]").check();
+  await p.getByRole("checkbox", { name: /^Select this page/ }).check();
   ok("06 selecting a page shows the exact count", new RegExp(`^${rowsOnPage} selected`).test(await p.locator("[data-bulk-count]").innerText()));
   ok("06 20 rows: no cap warning", (await p.locator("[data-bulk-cap]").count()) === 0 && !(await p.locator("[data-bulk-publish]").isDisabled()));
   // Navigating to another page or filter drops the selection.

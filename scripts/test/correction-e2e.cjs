@@ -65,7 +65,7 @@ const reviewAndPublishPlain = async (p) => {
   merge("client", cc, { industry: "Fixture industry" });
   const vc = liveV(cc);
   await p.goto(`${BASE}/admin/content/client`, { waitUntil: "load" });
-  await p.locator("input[data-bulk-all]").first().check(); await p.locator("[data-bulk-publish]").click(); await p.locator("[data-bulk-run]").click(); await p.waitForSelector("[data-bulk-results]", { timeout: 30000 });
+  await p.getByRole("checkbox", { name: /^Select this page/ }).check(); await p.locator("[data-bulk-publish]").click(); await p.locator("[data-bulk-run]").click(); await p.waitForSelector("[data-bulk-results]", { timeout: 30000 });
   ok("bulk publish: clients with permission are published, the one without is refused", liveV(a) === va && Number(liveV(bb)) > Number(vb) && Number(liveV(cc)) > Number(vc), `${va}->${liveV(a)} ${vb}->${liveV(bb)} ${vc}->${liveV(cc)}`);
   ok("bulk publish names the reason for the refused client", /permission/i.test(await p.locator("[data-bulk-results]").innerText()));
   ok("internal approval fields are not in the public copy", sql("select count(*) from content_published where type='client' and (data ? '_display_approved' or data ? '_logo_approved')") === "0");
@@ -101,7 +101,7 @@ const reviewAndPublishPlain = async (p) => {
   const refIds = () => sql(`select count(*) from content_items where type='technology' and draft ? 'ref_ids'`);
   const before = rest(), idsBefore = refIds();
   await p.goto(BASE + "/admin/content/technology", { waitUntil: "load" });
-  await p.locator("input[data-bulk-all]").first().check(); await p.selectOption("[data-bulk-tag]", "sports"); await p.locator("[data-bulk-tag-add]").click(); await p.locator("[data-bulk-run]").click(); await p.waitForSelector("[data-bulk-results]", { timeout: 30000 });
+  await p.getByRole("checkbox", { name: /^Select this page/ }).check(); await p.selectOption("[data-bulk-tag]", "sports"); await p.locator("[data-bulk-tag-add]").click(); await p.locator("[data-bulk-run]").click(); await p.waitForSelector("[data-bulk-results]", { timeout: 30000 });
   ok("bulk tagging adds the tag", Number(sql("select count(*) from content_items where type='technology' and draft->'tags' ? 'sports'")) >= 3);
   ok("bulk tagging leaves relationship ids, category, media and every other field untouched", rest() === before && refIds() === idsBefore, `ids ${idsBefore} -> ${refIds()}`);
 

@@ -16,7 +16,7 @@
 2. Press **Start with selected clients (N)**. A review panel lists exactly those clients and any problem next to each, with a link to the field.
 3. Tick "I reviewed these drafts", then **Publish N and switch to the CMS**. Only those N go live. Every other draft stays private.
 4. If someone edits, archives or reorders a reviewed client in the meantime, nothing is published and you review again.
-5. "Review all N imported drafts" remains for starting with everything. It is a different button on purpose.
+5. "Review all N imported drafts" remains for starting with everything. It is a different button on purpose. **Never use it as a way around a message that says starting with selected clients is not installed yet: it would publish every imported draft. Ask an administrator to apply the pending CMS migration instead.** On phones, tick "Select this page (N rows)" above the list to select the rows on the page you are looking at (only that page, at most 50 at once).
 
 **After the section is started:** publish records one by one, or tick several and use **Publish selected** (at most 50 at a time). The result lists each record as done, already live, skipped or failed, with the reason. **Retry failed only** reopens the confirmation for just those.
 

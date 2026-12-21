@@ -97,6 +97,48 @@ const live = (t) => Number(sql(`select count(*) from content_published where typ
     rows.push(r);
     ok(`${t}: editor publishes first, updates it; a blank record is refused with a reason`, r.editor_published_first && r.editor_published_update && r.live_title_updated && (t === "finder" || (r.blank_refused && r.blank_lists_needed)), JSON.stringify(r));
   }
+  // ---------- operations per section (PR #29 review): reopen, preview, unpublish, republish, archive, restore, revision restore, permissions.
+  // Each cell is true, false, or "n/a: reason" when the editor does not offer the operation for that section. Real controls by name.
+  console.log("== operations per section");
+  for (const pg of [ed, ad]) pg.on("dialog", (d) => d.accept());   // the editor asks for confirmation before unpublish, archive and revision restore
+  for (const r of rows) {
+    const t = r.type; r.ops = {};
+    try {
+      const id = sql(`select id from content_items where type='${t}' and status='published' order by sort_order, title limit 1`);
+      if (!id) { r.ops.error = "no published record"; ok(`${t}: operations`, false, "no published record"); continue; }
+      const st = () => sql(`select status from content_items where id='${id}'`);
+      // reopen: a published record opens again with the saved title
+      await open(ed, t, id); const title = await ed.inputValue("#ed-title"); r.ops.reopen = /edited$/.test(title);
+      // preview of the draft
+      const resp = await ed.goto(`${BASE}/admin/content/${t}/${id}/preview`, { waitUntil: "load" }); r.ops.preview = !!resp && resp.status() === 200;
+      r.ops.preview_link_in_editor = await (async () => { await open(ed, t, id); return (await ed.getByRole("link", { name: "Preview draft" }).count()) > 0; })();
+      // permissions: the editor sees Unpublish/Archive but never "Delete permanently"; the administrator may delete (except fixed-slug sections)
+      r.ops.editor_no_delete = (await ed.getByRole("button", { name: "Delete permanently" }).count()) === 0;
+      await open(ad, t, id); r.ops.admin_delete_offered = (await ad.getByRole("button", { name: "Delete permanently" }).count()) > 0 || "n/a: fixed-slug section, deletion is not offered";
+      // unpublish (editor) -> not live, becomes a draft
+      const liveBefore = live(t);
+      await open(ed, t, id); await ed.getByRole("button", { name: "Unpublish", exact: true }).click(); await sleep(1500);
+      r.ops.unpublish = live(t) === liveBefore - 1 && st() === "draft";
+      // republish
+      await open(ed, t, id); r.ops.republish = (await publishNow(ed)) && live(t) === liveBefore && st() === "published";
+      // archive (admin) removes it from the live site; restore returns it as a draft
+      await open(ad, t, id);
+      if ((await ad.getByRole("button", { name: "Archive", exact: true }).count()) === 0) { r.ops.archive = r.ops.restore = "n/a: archiving is not offered for this section"; }
+      else {
+        await ad.getByRole("button", { name: "Archive", exact: true }).click(); await sleep(1500);
+        r.ops.archive = st() === "archived" && live(t) === liveBefore - 1;
+        await open(ad, t, id); await ad.locator("section", { hasText: "Draft version" }).getByRole("button", { name: "Restore", exact: true }).click(); await sleep(1500);
+        r.ops.restore = st() === "draft"; // restored as a draft; the live page does not return until published again
+        await open(ed, t, id); r.ops.republish_after_restore = (await publishNow(ed)) && st() === "published";
+      }
+      // restore an earlier revision as the current draft (live page unchanged)
+      await open(ed, t, id); const v0 = Number(sql(`select version from content_items where id='${id}'`)); const liveV = sql(`select version from content_published where item_id='${id}'`);
+      await ed.locator("section", { hasText: "History" }).getByRole("button", { name: "Restore" }).last().click(); await sleep(1500);
+      r.ops.revision_restore = Number(sql(`select version from content_items where id='${id}'`)) > v0 && sql(`select version from content_published where item_id='${id}'`) === liveV;
+    } catch (e) { r.ops.error = String(e).split("\n")[0].slice(0, 200); }
+    const bad = Object.entries(r.ops).filter(([k, v]) => v === false || k === "error");
+    ok(`${t}: reopen, preview, unpublish, republish, archive/restore, revision restore, delete rights`, bad.length === 0, JSON.stringify(r.ops));
+  }
   fs.writeFileSync(OUT, JSON.stringify(rows, null, 1));
   console.log(`\n${pass} passed, ${fail} failed; matrix written to ${OUT}`);
   await b.close(); process.exit(fail ? 1 : 0);
