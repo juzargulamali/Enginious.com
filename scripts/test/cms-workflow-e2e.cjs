@@ -191,5 +191,21 @@ async function login(ctx, email) { const p = await ctx.newPage(); await p.goto(B
   ok("11 industries: the dependency panel appears with the same wording and link", (await p.locator("[data-settings-dependency]").count()) === 1 && /compare=1/.test(await p.locator("[data-sd-compare]").getAttribute("href")));
   ok("11 industries: the unrelated pending change is shown here too", (await p.locator("[data-sd-unrelated]").count()) === 1);
 
+  // ===== 14 health triage
+  await p.goto(BASE + "/admin/health", { waitUntil: "load" });
+  const num = async (k) => Number((await p.locator(`[data-triage=${k}] strong`).innerText()).trim());
+  const [vis, blk, rev, opt] = [await num("visitors"), await num("blockers"), await num("review"), await num("optional")];
+  const unv = (await p.locator("[data-triage-unverified]").count()) ? Number((await p.locator("[data-triage-unverified]").innerText()).match(/^(\d+)/)[1]) : 0;
+  const all = Number((await p.locator("[data-health-totals-explain]").innerText()).match(/all (\d+) issues/)[1]);
+  ok("14 the four queues account for every issue exactly once", vis + blk + rev + opt + unv === all, `${vis}+${blk}+${rev}+${opt}+${unv} vs ${all}`);
+  ok("14 visitor impact is its own queue and matches the existing tile", vis === Number((await p.locator("[data-visitors-total] strong").innerText()).trim()));
+  ok("14 the search share of optional improvements is stated", /\(\d+ about search\)/.test(await p.locator("[data-triage=optional]").innerText()));
+  ok("14 the triage block lists unpublished relationship targets or says there are none", (await p.locator("[data-triage-targets], [data-triage-no-targets]").count()) === 1);
+  // A draft that cannot be published moves into the blockers queue; an optional gap does not.
+  sql(`insert into content_items(type,slug,title,draft) values ('project','triage-blocked','Triage blocked draft','{}'::jsonb)`);
+  await p.goto(BASE + "/admin/health", { waitUntil: "load" });
+  ok("14 a draft that cannot be published raises the blockers queue and names its section", (await num("blockers")) === blk + 1 && /Projects? \(\d+\)/.test(await p.locator("[data-triage-sections]").innerText()));
+  ok("14 the blockers tile opens exactly the blockers", /q=draft\.blocked/.test(await p.locator("[data-triage=blockers]").getAttribute("href")));
+
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();

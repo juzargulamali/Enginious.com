@@ -302,3 +302,34 @@ export function buildHealth(snap: HealthSnapshot, opts: HealthOptions = {}): Hea
   for (const f of findings) linkCounts[f.cls]++;
   return { issues: unique, findings, groups, totals, linkCounts, unbound: findings.filter((f) => f.cls === "valid" && !f.boundId).length };
 }
+
+/**
+ * Finding 14: what staff should work on first. Four queues that never overlap by meaning:
+ *  - visitors: the public site is wrong or incomplete now (any group);
+ *  - blockers: drafts that cannot be published yet (grouped by section);
+ *  - review: saved edits or imports waiting for a person to review them;
+ *  - optional: everything else that is only a recommendation, with the search-related share counted apart.
+ * An optional improvement never blocks a valid record. Records with an unpublished relationship target are listed so a person can decide; nothing is published for them.
+ */
+export interface Triage {
+  visitors: number;
+  blockers: { total: number; byType: { type: ContentType; count: number }[] };
+  review: number;
+  optional: { total: number; search: number };
+  unverified: number;
+  unpublishedTargets: { id: string; type: ContentType; title: string; usedBy: number }[];
+}
+export function triage(report: Pick<HealthReport, "issues" | "findings">): Triage {
+  const byType = new Map<ContentType, number>();
+  let visitors = 0, blockers = 0, review = 0, optional = 0, search = 0, unverified = 0;
+  for (const i of report.issues) {
+    if (i.visitorsAffected === true) { visitors++; continue; }
+    if (i.code === "draft.blocked") { blockers++; if (i.record) byType.set(i.record.type, (byType.get(i.record.type) ?? 0) + 1); continue; }
+    if (i.code === "draft.pending" || i.code === "draft.import_review") { review++; continue; }
+    if (i.severity === "unverified") { unverified++; continue; }
+    if (i.severity === "recommended") { optional++; if (i.group === "seo") search++; }
+  }
+  const targets = new Map<string, { id: string; type: ContentType; title: string; usedBy: number }>();
+  for (const f of report.findings) if (f.cls === "unpublished" && f.target) { const t = targets.get(f.target.id) ?? { id: f.target.id, type: f.target.type, title: f.target.title, usedBy: 0 }; t.usedBy++; targets.set(f.target.id, t); }
+  return { visitors, blockers: { total: blockers, byType: [...byType].map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count) }, review, optional: { total: optional, search }, unverified, unpublishedTargets: [...targets.values()].sort((a, b) => a.title.localeCompare(b.title)) };
+}
