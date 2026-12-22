@@ -5,10 +5,13 @@
 --   2. cms_publish(uuid): the previous body (relationships_publish_guards) plus the client rules above.
 --   3. cms_start_clients(jsonb, boolean, boolean): administrator only; verifies the exact reviewed set (id, version, order,
 --      featured) under row locks, publishes it through cms_publish and adopts the Clients section, all in one transaction.
--- 4. cms_unpublish, cms_archive and cms_publish_reviewed_import: same lock order; the reviewed import refuses type 'client'.
--- Rollback BEFORE activation: drop function public.cms_start_clients(jsonb, boolean, boolean); the cms_publish and
--- cms_client_publish_problems changes may stay (they only refuse publishing without the recorded permissions) or be restored from
--- 20261217000000_relationships_publish_guards.sql. After activation nothing here restores the starter list (see docs/cms-setup.md).
+--   4. cms_unpublish, cms_archive and cms_publish_reviewed_import: the publish lock is taken first (one lock order everywhere); the
+--      older reviewed import refuses type 'client' (it takes a type, not the reviewed set).
+-- Rollback: use supabase/rollback/client_activation_rollback.sql (tested by scripts/test/client-activation-rollback.sh) and read
+-- docs/cms-setup.md section 19.5. BEFORE activation it removes cms_start_clients and cms_client_publish_problems and restores the
+-- previous bodies of cms_publish, cms_unpublish, cms_archive and cms_publish_reviewed_import, after which this migration can be
+-- applied again. AFTER activation (a 'client' row in cms_type_adoption) the rollback file refuses to run and removes nothing; no SQL
+-- here restores the built-in starter list, which needs a separate, reviewed, owner-approved change (docs/cms-setup.md 19.5).
 begin;
 
 do $prereq$

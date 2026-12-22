@@ -1,15 +1,20 @@
--- Enhancement 04 rollback. Read docs/cms-setup.md first: there are TWO situations.
+-- Enhancement 04 rollback. Read docs/cms-setup.md section 19.5 first: there are TWO situations. Tested locally on isolated databases by
+-- scripts/test/client-activation-rollback.sh.
 --
 -- A) BEFORE the Clients section was started from the CMS (no row for 'client' in cms_type_adoption).
---    This file restores the previous behaviour completely: the new start function is removed and cms_publish is put back to the
---    body from 20261217000000_relationships_publish_guards.sql. Nothing else was changed by the migration, so no data is touched.
+--    This file restores the previous behaviour completely, in one transaction:
+--      - drops cms_start_clients(jsonb, boolean, boolean) and cms_client_publish_problems(jsonb);
+--      - restores cms_publish to its body from 20261217000000_relationships_publish_guards.sql;
+--      - restores cms_unpublish and cms_archive to their original bodies (20261005010000_cms_content.sql, without the publish lock);
+--      - restores cms_publish_reviewed_import to its body from 20261006000000_import_review.sql (the client refusal is removed).
+--    No table or row is read or changed, so no data is touched. The migration can be applied again afterwards.
 --
--- B) AFTER activation. Nothing here restores the built-in starter client list: the published clients, the adoption row and the
---    audit entry are normal CMS data. Do NOT run this file to "undo" a start; it only removes the ability to start again.
---    To return the live site to the starter list an administrator must (with the owner's approval) archive the published clients
---    and delete the adoption row, as a separate, reviewed, hand-written change. See docs/cms-setup.md.
+-- B) AFTER activation (a 'client' row exists in cms_type_adoption). The block below STOPS the script and nothing at all is changed.
+--    There is no override in this file. The published clients, the adoption row and the audit entry are ordinary CMS data and
+--    nothing here restores the built-in starter client list. Returning the live site to the starter list is a separate,
+--    reviewed, hand-written change that needs the owner's approval (archive the published clients and delete the adoption row);
+--    see docs/cms-setup.md section 19.5.
 --
--- The block below refuses to run in situation B unless the person running it types the override explicitly.
 begin;
 do $guard$
 begin
