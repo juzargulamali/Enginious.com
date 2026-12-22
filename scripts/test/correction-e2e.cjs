@@ -18,10 +18,10 @@ const publish = (p) => pubBtn(p).click().then(() => p.waitForFunction(() => /Pub
 
 const reviewAndPublishPlain = async (p) => {
   await p.goto(`${BASE}/admin/content/client`, { waitUntil: "load" });
-  await p.getByRole("button", { name: "Review and publish imported content" }).click();
-  await p.getByLabel(/I have opened and reviewed every imported item/).check();
-  await p.getByRole("button", { name: "Publish reviewed content" }).click();
-  await p.waitForFunction(() => /Published \d+ reviewed item/.test(document.body.innerText), null, { timeout: 40000 });
+  await p.getByRole("button", { name: /^Review all \d+ imported drafts$/ }).click(); await p.waitForSelector("[data-activation-approve]", { timeout: 60000 });
+  await p.locator("[data-activation-approve]").check();
+  await p.locator("[data-activation-publish]").click();
+  await p.waitForSelector("[data-activation-done]", { timeout: 60000 });
 };
 
 (async () => {
@@ -37,15 +37,14 @@ const reviewAndPublishPlain = async (p) => {
   await importDrafts(p, BASE, "client");
   const clients = sql("select string_agg(slug, ',' order by sort_order, title) from content_items where type='client'").split(",");
   await p.goto(`${BASE}/admin/content/client`, { waitUntil: "load" });
-  await p.getByRole("button", { name: "Review and publish imported content" }).click();
-  await p.getByLabel(/I have opened and reviewed every imported item/).check();
-  await p.getByRole("button", { name: "Publish reviewed content" }).click(); await sleep(4000);
+  await p.getByRole("button", { name: /^Review all \d+ imported drafts$/ }).click(); await p.waitForSelector("[data-activation-panel]", { timeout: 60000 }); await sleep(500);
+  ok("reviewed import: the review offers no publish step while clients lack name permission", (await p.locator("[data-activation-publish]").count()) === 0 && (await p.locator("[data-activation-blocked]").count()) === 1);
   ok("reviewed import: clients without name permission are not published (nothing goes live)", liveClients() === 0, `live=${liveClients()}`);
   ok("reviewed import: the refusal says what is missing", /permission/i.test(await p.locator("body").innerText()));
   await shot(p, "client-import-refused");
   const [a, bb, cc] = clients;
-  await open("client", a); await pubBtn(p).click(); await sleep(2500);
-  ok("single publish: a client without name permission is refused", liveClients() === 0);
+  await open("client", a);
+  ok("single publish: before the section is started the editor offers no publish button, only a pointer to the list review", (await pubBtn(p).count()) === 0 && /review first publication on the list/.test(await p.locator("body").innerText()) && liveClients() === 0);
   // With the permissions recorded (local fixture), the reviewed import publishes; this is the step that adopts the type.
   approveFixtureClients(); sql("update content_items set draft = draft - '_logo_approved' where type='client'");
   await reviewAndPublishPlain(p);
@@ -66,7 +65,7 @@ const reviewAndPublishPlain = async (p) => {
   merge("client", cc, { industry: "Fixture industry" });
   const vc = liveV(cc);
   await p.goto(`${BASE}/admin/content/client`, { waitUntil: "load" });
-  await p.locator("input[data-bulk-all]").first().check(); await p.locator("[data-bulk-publish]").click(); await p.locator("[data-bulk-run]").click(); await p.waitForSelector("[data-bulk-results]", { timeout: 30000 });
+  await p.getByRole("checkbox", { name: /^Select this page/ }).check(); await p.locator("[data-bulk-publish]").click(); await p.locator("[data-bulk-run]").click(); await p.waitForSelector("[data-bulk-results]", { timeout: 30000 });
   ok("bulk publish: clients with permission are published, the one without is refused", liveV(a) === va && Number(liveV(bb)) > Number(vb) && Number(liveV(cc)) > Number(vc), `${va}->${liveV(a)} ${vb}->${liveV(bb)} ${vc}->${liveV(cc)}`);
   ok("bulk publish names the reason for the refused client", /permission/i.test(await p.locator("[data-bulk-results]").innerText()));
   ok("internal approval fields are not in the public copy", sql("select count(*) from content_published where type='client' and (data ? '_display_approved' or data ? '_logo_approved')") === "0");
@@ -95,14 +94,14 @@ const reviewAndPublishPlain = async (p) => {
   sql(`update content_items set draft = jsonb_set(draft, '{technology_tags}', (select jsonb_agg(x - 'retired') from jsonb_array_elements(draft->'technology_tags') x)) where type='setting' and slug='site'`);
   await open("technology", techs[1]);
   sql(`update content_items set draft = jsonb_set(draft, '{technology_tags}', (select jsonb_agg(case when x->>'key'='temp' then x || '{"retired":true}' else x end) from jsonb_array_elements(draft->'technology_tags') x)) where type='setting' and slug='site'`);
-  await p.locator("[data-multipick-option='temp']").first().check({ force: true }); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(2500);
+  await p.locator("[data-multipick-option='temp']").first().check({ force: true }); await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(2500);
   ok("a retired tag cannot be newly assigned: the save is refused", sql(`select coalesce(draft->'tags','[]') ? 'temp' from content_items where type='technology' and slug='${techs[1]}'`) === "f" && /retired or no longer in the tag list/i.test(await p.locator("body").innerText()));
   // Bulk tagging changes the tags and nothing else: relationship ids, category and media stay byte for byte.
   const rest = () => sql(`select md5(string_agg((draft - 'tags')::text, '|' order by slug)) from content_items where type='technology'`);
   const refIds = () => sql(`select count(*) from content_items where type='technology' and draft ? 'ref_ids'`);
   const before = rest(), idsBefore = refIds();
   await p.goto(BASE + "/admin/content/technology", { waitUntil: "load" });
-  await p.locator("input[data-bulk-all]").first().check(); await p.selectOption("[data-bulk-tag]", "sports"); await p.locator("[data-bulk-tag-add]").click(); await p.locator("[data-bulk-run]").click(); await p.waitForSelector("[data-bulk-results]", { timeout: 30000 });
+  await p.getByRole("checkbox", { name: /^Select this page/ }).check(); await p.selectOption("[data-bulk-tag]", "sports"); await p.locator("[data-bulk-tag-add]").click(); await p.locator("[data-bulk-run]").click(); await p.waitForSelector("[data-bulk-results]", { timeout: 30000 });
   ok("bulk tagging adds the tag", Number(sql("select count(*) from content_items where type='technology' and draft->'tags' ? 'sports'")) >= 3);
   ok("bulk tagging leaves relationship ids, category, media and every other field untouched", rest() === before && refIds() === idsBefore, `ids ${idsBefore} -> ${refIds()}`);
 

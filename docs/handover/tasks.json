@@ -1,5 +1,5 @@
 {
- "updated": "18 December 2026",
+ "updated": "21 December 2026",
  "roles": {
   "OWN": "Owner (Juzar)",
   "CON": "Content and marketing",
@@ -670,6 +670,58 @@
    "proof": "Screenshot of /company at desktop and phone width",
    "dep": "",
    "status": "Open (new in post-freeze Enhancement 03; optional)"
+  },
+  {
+   "id": "OWN-E04-1",
+   "p": "P1",
+   "role": "OWN",
+   "record": "Enhancement 04 (CMS publishing and team workflows): code approval",
+   "path": "GitHub: the single draft pull request for branch claude/cms-workflow-04",
+   "source": "The pull request evidence table (17 findings), the evidence ZIP and the review by the independent reviewer",
+   "steps": "Read the pull request. Decide only whether the CODE may be merged. Merging deploys the application only; the new Start with selected clients action stays switched off on the hosted site until the database step below is separately approved. Hosted checks listed as pending are not done.",
+   "accept": "You have recorded a decision on the code only. Nothing hosted has changed.",
+   "proof": "",
+   "dep": "None",
+   "status": "Open"
+  },
+  {
+   "id": "OWN-E04-2",
+   "p": "P1",
+   "role": "OWN",
+   "record": "Enhancement 04: hosted database step (separate approval)",
+   "path": "Hosted SQL editor: supabase/preflight/client_activation_preflight.sql, then supabase/migrations/20261221000000_client_activation.sql, then the preflight again",
+   "source": "docs/cms-setup.md section 19 (release order, backup, verification, rollback)",
+   "steps": "Only after the code is merged: take a backup, run the read-only preflight and keep the output, apply the migration once, run the preflight again and compare. Rollback before activation is supplied; after activation nothing returns the starter list.",
+   "accept": "The second preflight shows the new functions installed and identical totals. The Start with selected clients button is enabled for administrators.",
+   "proof": "",
+   "dep": "None",
+   "status": "Open"
+  },
+  {
+   "id": "OWN-E04-3",
+   "p": "P1",
+   "role": "OWN",
+   "record": "Enhancement 04: client showcase activation (separate decision)",
+   "path": "CMS > Clients (administrator): tick the clients, Start with selected clients",
+   "source": "Written client permissions (OWN-06, CON-04)",
+   "steps": "Decide which clients may be named. Record the name permission on only those records, tick them, press Start with selected clients, review the panel, confirm. Every other draft stays private and can be published later one by one.",
+   "accept": "Only the chosen clients are live on the homepage; no other client name appears.",
+   "proof": "",
+   "dep": "None",
+   "status": "Open"
+  },
+  {
+   "id": "CON-E04-1",
+   "p": "P2",
+   "role": "CON",
+   "record": "Staff guide for the new publishing workflow",
+   "path": "docs/staff-guide-cms-publishing.md",
+   "source": "The guide (Part A is today, Part B only after the release is live)",
+   "steps": "Read Part A now. Read Part B after the owner confirms the release is live. Try the readiness filters, Save draft & next and the redirect batch check on a few records.",
+   "accept": "You can say how to start a section with a few clients and how to retry failed records.",
+   "proof": "",
+   "dep": "None",
+   "status": "Open"
   }
  ],
  "example": {

@@ -11,9 +11,10 @@ interface Att { id: string; original_name: string; mime: string; bytes: number }
 
 const NEXT: { value: string; label: string }[] = [{ value: "new", label: "New" }, { value: "in_progress", label: "In progress" }, { value: "closed", label: "Closed" }, { value: "spam", label: "Spam" }];
 
-export function EnquiryPanel({ enquiryId, status, notes, attachments, notification, isAdmin }: { enquiryId: string; status: string; notes: Note[]; attachments: Att[]; notification: { status: string; error: string | null; attempts: number; last: string | null; configured: boolean; label: string }; isAdmin: boolean }) {
+export function EnquiryPanel({ notesUnavailable, filesUnavailable, enquiryId, status, notes, attachments, notification, isAdmin }: { notesUnavailable?:boolean; filesUnavailable?:boolean; enquiryId: string; status: string; notes: Note[]; attachments: Att[]; notification: { status: string; error: string | null; attempts: number; last: string | null; configured: boolean; label: string }; isAdmin: boolean }) {
   const router = useRouter();
   const [note, setNote] = useState("");
+  const [link, setLink] = useState<{ id: string; url: string; at: number } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const report = (r: { ok: boolean; error?: string }, okText: string) => { setMsg(r.ok ? { ok: true, text: okText } : { ok: false, text: r.error ?? "Failed" }); if (r.ok) router.refresh(); };
@@ -30,12 +31,13 @@ export function EnquiryPanel({ enquiryId, status, notes, attachments, notificati
 
       <section className="adm-card" aria-labelledby="att-h">
         <h2 id="att-h">Attachments</h2>
-        {attachments.length === 0 ? <p className="adm-hint" style={{ marginTop: 8 }}>No files were attached.</p> : (
+        {filesUnavailable ? <p role="alert">Attachments could not be loaded. <button type="button" className="adm-btn" onClick={()=>router.refresh()}>Retry files</button></p> : attachments.length === 0 ? <p className="adm-hint" style={{ marginTop: 8 }}>No files were attached.</p> : (
           <ul style={{ listStyle: "none", margin: "10px 0 0", padding: 0, display: "grid", gap: 8 }}>
             {attachments.map((a) => (
               <li key={a.id} style={{ display: "flex", gap: 10, justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
                 <span style={{ overflowWrap: "anywhere" }}>{a.original_name} <span className="adm-help">({a.mime.split("/")[1]}, {formatBytes(a.bytes)})</span></span>
-                <button type="button" className="adm-btn adm-btn-sm" disabled={pending} onClick={() => start(async () => { const r = await attachmentUrl(a.id); if (r.ok) window.open(r.data.url, "_blank", "noopener"); else setMsg({ ok: false, text: r.error }); })}>Open (link expires in 1 minute)</button>
+                <button type="button" className="adm-btn adm-btn-sm" disabled={pending} onClick={() => start(async () => { const r = await attachmentUrl(a.id); if (r.ok) { const w = window.open(r.data.url, "_blank", "noopener"); setLink(w ? null : { id: a.id, url: r.data.url, at: Date.now() }); setMsg(null); } else setMsg({ ok: false, text: r.error }); })}>Open (link expires in 1 minute)</button>
+                {link?.id === a.id && <span role="status" data-attachment-link>Your browser blocked the new tab. <a href={link.url} target="_blank" rel="noopener">Open the file now</a> (valid for one minute). If it has expired, press Open again for a fresh link.</span>}
               </li>
             ))}
           </ul>
@@ -54,7 +56,7 @@ export function EnquiryPanel({ enquiryId, status, notes, attachments, notificati
 
       <section className="adm-card" aria-labelledby="notes-h">
         <h2 id="notes-h">Internal notes</h2>
-        {notes.length === 0 ? <p className="adm-hint" style={{ marginTop: 8 }}>No notes yet.</p> : (
+        {notesUnavailable ? <p role="alert">Notes could not be loaded. <button type="button" className="adm-btn" onClick={()=>router.refresh()}>Retry notes</button></p> : notes.length === 0 ? <p className="adm-hint" style={{ marginTop: 8 }}>No notes yet.</p> : (
           <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
             {notes.map((n) => <div className="adm-note" key={n.id}><small>{n.author_email ?? "Unknown"} · {dateTime(n.created_at)}</small><span style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{n.body}</span></div>)}
           </div>

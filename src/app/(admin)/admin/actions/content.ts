@@ -15,6 +15,8 @@ import { liveTechCategories, publishErrors, type PublishCheckClient } from "@/li
 import { resolveTechCategories, resolveTechTags } from "@/content/technologies";
 import { bindLookups, bindRefIds, newInvalidRefs, refFieldsOf, refIdsOf, storedSlugs, type TargetLite } from "@/lib/cms/refs";
 import { CONTENT_TYPES, type ContentType } from "@/lib/cms/schema";
+import { readAll } from "@/lib/cms/media-list";
+import { BULK_MAX, bulkKind, type BulkKind } from "@/lib/cms/bulk";
 
 const authFail = (e: unknown) => {
   if (e instanceof AuthError) return fail(e.kind === "unauthenticated" ? "Your session has expired. Sign in again." : "You do not have permission to do that.", e.kind);
@@ -327,11 +329,48 @@ export async function setFeatured(id: string, featured: boolean): Promise<Action
   return { ok: true };
 }
 
-/** Apply the current order and featured flags of already-published items to the live site (does not publish text edits). */
-export async function applyOrder(type: string): Promise<ActionResult<{ changed: number }>> {
+export interface OrderChange { id: string; title: string; liveRank: number; newRank: number; liveFeatured: boolean; newFeatured: boolean }
+export interface OrderPreview { live: number; changes: OrderChange[]; pendingText: number; signature: string }
+
+/** Read-only: what "apply order" would change on the live site. Only published records count; draft text is never touched. */
+async function orderPreview(type: ContentType): Promise<OrderPreview | { error: string }> {
+  const sb = await supabaseUser();
+  if (!sb) return { error: "The CMS is not connected to its database." };
+  const [items, pub] = await Promise.all([
+    readAll<{ id: string; title: string; sort_order: number; featured: boolean; status: string; version: number; published_version: number | null }>((a, b) =>
+      sb.from("content_items").select("id,title,sort_order,featured,status,version,published_version").eq("type", type).eq("status", "published").order("id").range(a, b)),
+    readAll<{ item_id: string; sort_order: number; featured: boolean; title: string }>((a, b) => sb.from("content_published").select("item_id,sort_order,featured,title").eq("type", type).order("item_id").range(a, b)),
+  ]);
+  if (!items.complete || !pub.complete) return { error: "Could not read every record, so the order cannot be compared. Nothing was changed. Try again." };
+  const live = new Map(pub.rows.map((r) => [r.item_id, r]));
+  const rows = items.rows.filter((r) => live.has(r.id));
+  const rank = (key: (r: (typeof rows)[number]) => number) => new Map([...rows].sort((x, y) => key(x) - key(y) || x.title.localeCompare(y.title) || x.id.localeCompare(y.id)).map((r, i) => [r.id, i + 1]));
+  const liveRank = rank((r) => live.get(r.id)!.sort_order), newRank = rank((r) => r.sort_order);
+  const changes = rows.filter((r) => live.get(r.id)!.sort_order !== r.sort_order || live.get(r.id)!.featured !== r.featured)
+    .map((r) => ({ id: r.id, title: r.title, liveRank: liveRank.get(r.id)!, newRank: newRank.get(r.id)!, liveFeatured: live.get(r.id)!.featured, newFeatured: r.featured }))
+    .sort((a, b) => a.newRank - b.newRank);
+  const signature = changes.map((c) => `${c.id}:${c.newRank}:${c.newFeatured}`).join("|");
+  return { live: rows.length, changes, pendingText: rows.filter((r) => r.published_version !== r.version).length, signature };
+}
+
+export async function previewOrder(type: string): Promise<ActionResult<OrderPreview>> {
   try { await assertStaff(); } catch (e) { return authFail(e); }
   const def = typeDef(type);
   if (!def) return fail("Unknown content type.", "validation");
+  const r = await orderPreview(def.type);
+  return "error" in r ? fail(r.error, "unavailable") : { ok: true, data: r };
+}
+
+/** Apply the order and featured flags of already-published items (never draft text). Only what the person previewed is applied. */
+export async function applyOrder(type: string, reviewed?: string): Promise<ActionResult<{ changed: number }>> {
+  try { await assertStaff(); } catch (e) { return authFail(e); }
+  const def = typeDef(type);
+  if (!def) return fail("Unknown content type.", "validation");
+  const now = await orderPreview(def.type);
+  if ("error" in now) return fail(now.error, "unavailable");
+  if (!now.live) return fail("No records of this type are live yet, so there is no live order to change.", "validation");
+  if (typeof reviewed !== "string" || reviewed !== now.signature) return fail("The order changed since you previewed it. Nothing was applied. Review the changes again.", "conflict");
+  if (!now.changes.length) return { ok: true, data: { changed: 0 } };
   const sb = await supabaseUser();
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
   const { data, error } = await sb.rpc("cms_apply_order", { p_type: def.type });
@@ -340,7 +379,7 @@ export async function applyOrder(type: string): Promise<ActionResult<{ changed: 
   return { ok: true, data: { changed: Number(data) || 0 } };
 }
 
-export interface BulkResult { id: string; title: string; ok: boolean; message?: string }
+export interface BulkResult { id: string; title: string; ok: boolean; message?: string; kind?: BulkKind }
 const BULK_FIELDS: Partial<Record<ContentType, string[]>> = { technology: ["category"], project: ["region"], client: ["relationship"] };
 
 /**
@@ -354,7 +393,7 @@ export async function bulkUpdate(input: { type: string; ids: string[]; action: "
   if (!def) return fail("Unknown content type.", "validation");
   const ids = [...new Set((Array.isArray(input.ids) ? input.ids : []).filter((x) => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x)))];
   if (!ids.length) return fail("Select at least one record.", "validation");
-  if (ids.length > 50) return fail("Select at most 50 records at a time.", "validation");
+  if (ids.length > BULK_MAX) return fail(`Select at most ${BULK_MAX} records at a time. Nothing was changed. Use a filter or the next page for the rest.`, "validation");
   const sb = await supabaseUser();
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
   const { data, error } = await sb.from("content_items").select("id,title,status,version,published_version,draft").eq("type", def.type).in("id", ids).limit(100);
@@ -408,7 +447,7 @@ export async function bulkUpdate(input: { type: string; ids: string[]; action: "
   }
   for (const id of ids) if (!rows.some((r) => r.id === id)) results.push({ id, title: "(not found)", ok: false, message: "This record no longer exists." });
   await sb.rpc("cms_audit_log", { p_action: `content.bulk_${input.action}`, p_target: def.type, p_detail: { selected: ids.length, ok: results.filter((r) => r.ok).length, field: input.field ?? null, value: input.value ?? null } });
-  return { ok: true, data: { results } };
+  return { ok: true, data: { results: results.map((r) => ({ ...r, kind: bulkKind(r) })) } };
 }
 
 /**
@@ -525,5 +564,5 @@ export async function saveSuitability(input: { field: string; rows: { id: string
     results.push(e3 ? { id: it.id, title: it.title, ok: false, message: friendlyDbError(e3).error } : !saved?.length ? { id: it.id, title: it.title, ok: false, message: "Changed by someone else at the same moment; left untouched." } : { id: it.id, title: it.title, ok: true, message: it.status === "published" ? "Saved as an unpublished edit (not live yet)." : "Saved." });
   }
   revalidatePath("/admin/finder");
-  return { ok: true, data: { results } };
+  return { ok: true, data: { results: results.map((r) => ({ ...r, kind: bulkKind(r) })) } };
 }

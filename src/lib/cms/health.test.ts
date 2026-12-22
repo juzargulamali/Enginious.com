@@ -168,3 +168,25 @@ test("Phase 3 fields: few aggregated reminders, never one per optional field", a
   // Unreadable data: says nothing rather than something wrong.
   assert.deepEqual(enrichmentIssues(snap([client("x", {})], { complete: { items: false, published: true, media: true, redirects: true, history: true, adoption: true } })), []);
 });
+
+import { triage } from "./health.ts";
+test("triage separates visitor impact, publication blockers, review work and optional improvements (finding 14)", () => {
+  const rec = (id: string, type: string) => ({ id, type, title: id, slug: id, status: "draft" });
+  const mk = (code: string, group: string, severity: string, visitorsAffected: boolean | null, type = "client") => ({ id: code + Math.random(), code, group, severity, visitorsAffected, record: rec("r" + Math.random(), type), scope: "draft", what: "", why: "", fix: "", href: "" });
+  const issues = [
+    mk("ref.missing", "relationships", "attention", true),
+    mk("draft.blocked", "draft", "recommended", false), mk("draft.blocked", "draft", "recommended", false, "project"), mk("draft.blocked", "draft", "recommended", false),
+    mk("draft.pending", "draft", "recommended", false), mk("draft.import_review", "draft", "recommended", false),
+    mk("seo.description_missing", "seo", "recommended", false), mk("seo.title_short", "seo", "recommended", false), mk("media.alt_missing", "media", "recommended", false),
+    mk("ref.unverified", "relationships", "unverified", null),
+  ] as never;
+  const findings = [
+    { cls: "unpublished", target: { id: "t1", type: "project", title: "Alpha", slug: "a", status: "draft" } }, { cls: "unpublished", target: { id: "t1", type: "project", title: "Alpha", slug: "a", status: "draft" } },
+    { cls: "unpublished", target: { id: "t2", type: "client", title: "Beta", slug: "b", status: "draft" } }, { cls: "valid" },
+  ] as never;
+  const t = triage({ issues, findings });
+  assert.equal(t.visitors, 1); assert.equal(t.blockers.total, 3); assert.deepEqual(t.blockers.byType.map((b) => [b.type, b.count]), [["client", 2], ["project", 1]]);
+  assert.equal(t.review, 2); assert.deepEqual(t.optional, { total: 3, search: 2 }); assert.equal(t.unverified, 1);
+  assert.deepEqual(t.unpublishedTargets.map((x) => [x.title, x.usedBy]), [["Alpha", 2], ["Beta", 1]]);
+  assert.equal(t.visitors + t.blockers.total + t.review + t.optional.total + t.unverified, 10, "every issue lands in exactly one queue");
+});

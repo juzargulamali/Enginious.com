@@ -20,7 +20,9 @@ export default async function Enquiries({ searchParams }: { searchParams: Promis
   const sb = await supabaseUser();
   const rows: { id: string; reference: string; name: string; company: string | null; email: string; region: string; status: string; created_at: string; notification_status: string; attachment_count: number; project_type: string | null }[] = [];
   let count = 0;
+  let loadError = !sb;
   const counts: Record<string, number> = {};
+  const failedTabs: string[] = [];
   if (sb) {
     let q = sb.from("enquiries").select("id,reference,name,company,email,region,status,created_at,notification_status,attachment_count,project_type", { count: "exact" }).order("created_at", { ascending: false });
     if (status !== "all") q = q.eq("status", status);
@@ -29,10 +31,12 @@ export default async function Enquiries({ searchParams }: { searchParams: Promis
     if (term) q = q.or(`name.ilike.*${term}*,email.ilike.*${term}*,company.ilike.*${term}*,reference.ilike.*${term}*,message.ilike.*${term}*`);
     const from = (page - 1) * pageSize;
     const res = await q.range(from, from + pageSize - 1);
+    loadError = !!res.error;
     rows.push(...((res.data ?? []) as typeof rows));
     count = res.count ?? rows.length;
     await Promise.all(STATUS_TABS.filter(([k]) => k !== "all").map(async ([k]) => {
       const c = await sb.from("enquiries").select("id", { count: "exact", head: true }).eq("status", k);
+      if (c.error) failedTabs.push(k);
       counts[k] = c.count ?? 0;
     }));
   }
@@ -63,7 +67,9 @@ export default async function Enquiries({ searchParams }: { searchParams: Promis
           {(sp.q || region) && <Link className="adm-btn adm-btn-ghost" href={`/admin/enquiries${qs({ q: undefined, region: undefined })}`}>Clear</Link>}
         </form>
       </div>
-      {rows.length === 0 ? (
+      {loadError && <p className="adm-alert adm-alert-error" role="alert" data-enquiries-load-error>The enquiries could not be loaded, so this is not an empty inbox. <a href={`/admin/enquiries${qs({})}`}>Reload</a>.</p>}
+      {!loadError && failedTabs.length > 0 && <p className="adm-alert adm-alert-warn" role="status" data-enquiries-counts-error>The tab counts could not be loaded. The list below is complete.</p>}
+      {loadError ? null : rows.length === 0 ? (
         <div className="adm-empty"><h3>{sp.q || region || status !== "all" ? "No matching enquiries" : "No enquiries yet"}</h3><p>{sp.q || region || status !== "all" ? "Try clearing the filters." : "When someone sends the contact form, it appears here."}</p></div>
       ) : (
         <div className="adm-tablewrap">

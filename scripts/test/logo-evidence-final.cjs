@@ -17,7 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const adv = async () => { if (!(await p.locator("[data-logo-advanced]").evaluate((d) => d.open))) await p.locator("[data-logo-advanced] summary").click(); await sleep(150); };
   const shot = (name) => p.locator("[data-logo-manager]").screenshot({ path: `${OUT}/${name}.png` });
   const trim = (n) => p.locator("[data-logo-trim]").getByRole("radio", { name: n, exact: true }).click();
-  const save = async () => { await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1600); };
+  const save = async () => { await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1600); };
 
   await open("american-hospital"); await adv(); await shot("01-automatic-before-saving-message-shown");
   await trim("Off"); await sleep(300); await p.locator("[data-logo-info] summary").click(); await shot("02-transparent-space-OFF-whole-picture-no-claim");

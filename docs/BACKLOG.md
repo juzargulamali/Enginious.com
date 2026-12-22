@@ -15,6 +15,20 @@
 
 **Development status, 17 December 2026: CODE FREEZE. All six phases, the targeted correction pass (PR #19, `5654c13`) and the final pre-launch pass (PR #22, `320b704`: S11, S12, responsive and CMS layout corrections) are complete and merged. No known mandatory application coding remains from the approved scope. Only genuine defects, security issues, launch blockers found in hosted verification and separately approved enhancements may be built; nothing starts automatically.** Remaining work is the unticked items below: team content tasks (`docs/content-todo.md`), owner decisions and hosted verification, and the launch-day steps in `LAUNCH.md`.
 
+## Post-freeze Enhancement 04: CMS publishing and team workflows (owner-authorised narrow exception, 21 December 2026; DRAFT PR, not merged)
+- [x] 01 to 05 first start of Clients with the selected clients, scopes, readiness, grouped error report, commit-time freshness (migration written and tested locally; NOT applied hosted)
+- [x] 06 to 08 selection caps, named outcomes with Retry failed only, Save draft & next and back to results
+- [x] 09 to 11 live order preview, repeat-import block on the server, settings dependency panel
+- [x] 12 to 14 staged media upload queue, redirect batch dry run, Content health triage
+- [x] 15 to 17 audit filters and paging, enquiry load states, Finder and Inside the Build visibility labels
+- [x] Evidence: 15-section lifecycle matrix, parity across all types, previous-schema compatibility, preflight and rollback files, responsive and keyboard checks (`docs/enhancement-04-report.md`)
+- [x] PR #29 review corrections: finding 05 lock order and legacy import, mobile select-page control and checkbox state, operations matrix, old-schema wording (`docs/pr29-review-corrections.md`)
+- [ ] Owner decision 1: code approval of the draft PR (application only)
+- [ ] Owner decision 2: hosted database step (backup, preflight, migration, verify) in the order in `docs/cms-setup.md` section 19
+- [ ] Owner decision 3: client showcase activation (which clients may be named)
+- [ ] Hosted verification of the preview and, after approval, the hosted database; real phones, Safari, Firefox, screen readers
+- [ ] Follow-ups (not started): select-all header checkbox on a 320 px phone not reachable in the test (cause not investigated); health and readiness differ for a technology without a category (documented)
+
 ## Post-freeze Enhancement 03: hero kit (Global presence layout, /solutions and /company heroes) (owner-authorised, scoped exception to the code freeze, 19 December 2026; MERGED as PR #27, `a013c5d`; freeze reinstated)
 - [x] A: Global presence rebuilt as two independent columns, closable rail, Champagne selection, network lines, Offices row, narrow summary
 - [x] B: /solutions split hero with the supplied miniature, 01/02/03 markers, numbered strip, three editorial sections, supporting-services sequence

@@ -109,7 +109,7 @@ const good = () => ({ submissionId: crypto.randomUUID(), region: "ksa", name: "T
   ok("the inbox lists enquiries with status and region", (await a.locator("table.adm-table tbody tr").count()) >= 3 && /New/.test(await a.locator(".adm-tabs").innerText()));
   await a.goto(BASE + "/admin/enquiries?q=browser%40client.test", { waitUntil: "load" });
   ok("search finds an enquiry by email", (await a.locator("table.adm-table tbody tr").count()) === 1);
-  await a.locator("table.adm-table a.t").first().click(); await a.waitForSelector("h1");
+  await a.locator("table.adm-table a.t").first().click(); await a.waitForURL(/\/admin\/enquiries\/[0-9a-f-]{36}([?].*)?$/); await a.waitForSelector("[data-enquiry-brief]");
   await a.screenshot({ path: "/tmp/claude-0/adm/enquiry-detail.png", fullPage: true });
   ok("the detail view shows the message and the private attachment", /permanent installation in Dubai/.test(await a.locator("body").innerText()) && /brief\.pdf/.test(await a.locator("body").innerText()));
   await a.getByRole("button", { name: "In progress" }).click(); await sleep(1200);

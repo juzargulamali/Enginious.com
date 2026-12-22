@@ -96,10 +96,10 @@ export async function listItemsFiltered(q: ListQuery, f: ListFilters): Promise<{
 }
 
 /** Light rows of one type (no draft): for duplicate detection and the public order preview. */
-export async function typeOutline(type: ContentType): Promise<{ id: string; title: string; slug: string; status: Status; sort_order: number; featured: boolean }[]> {
+export async function typeOutline(type: ContentType): Promise<{ id: string; title: string; slug: string; status: Status; sort_order: number; featured: boolean; version: number; published_version: number | null }[]> {
   const sb = await supabaseUser();
   if (!sb) return [];
-  const { data } = await sb.from("content_items").select("id,title,slug,status,sort_order,featured").eq("type", type).neq("status", "archived").order("sort_order", { ascending: true }).order("title", { ascending: true }).limit(1000);
+  const { data } = await sb.from("content_items").select("id,title,slug,status,sort_order,featured,version,published_version").eq("type", type).neq("status", "archived").order("sort_order", { ascending: true }).order("title", { ascending: true }).limit(1000);
   return (data ?? []) as never;
 }
 

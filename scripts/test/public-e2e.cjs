@@ -22,10 +22,10 @@ async function login(ctx, email) {
 async function openItem(p, type, text) {
   await p.goto(`${BASE}/admin/content/${type}?q=${encodeURIComponent(text)}`, { waitUntil: "load" });
   await p.locator("table.adm-table a.t", { hasText: text }).first().click();
-  await p.waitForURL(new RegExp(`/admin/content/${type}/[0-9a-f-]{36}$`), { timeout: 15000 });
+  await p.waitForURL(new RegExp(`/admin/content/${type}/[0-9a-f-]{36}([?].*)?$`), { timeout: 15000 });
   await p.waitForSelector("#ed-title");
 }
-const saveDraft = async (p) => { await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 }); };
+const saveDraft = async (p) => { await p.getByRole("button", { name: "Save draft", exact: true }).click(); await p.waitForFunction(() => /Saved/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 }); };
 const publish = async (p) => { await p.getByRole("button", { name: /Save and (publish|update live page)/ }).click(); await p.waitForFunction(() => /Published\. The public page/.test(document.body.innerText), null, { timeout: 20000 }); };
 
 (async () => {
@@ -51,14 +51,13 @@ const publish = async (p) => { await p.getByRole("button", { name: /Save and (pu
   for (const t of TYPES) await importDrafts(p, BASE, t);
   await sleep(500);
   ok("editor sees the 'still starter content' notice", /still shows the built-in starter content/.test(await (async () => { await p.goto(`${BASE}/admin/content/project`, { waitUntil: "load" }); return p.locator("body").innerText(); })()));
-  ok("editor does not get the reviewed-publish control", (await p.getByRole("button", { name: "Review and publish imported content" }).count()) === 0);
+  ok("editor does not get the reviewed-publish control", (await p.getByRole("button", { name: /Review all \d+ imported drafts/ }).count()) === 0);
   ok("after a draft-only import the live /work is byte-for-byte the same count of projects", count((await get("/work")).text) === count(beforeWork) && count(beforeWork) > 20);
   ok("after a draft-only import the home page and company page are unchanged", (await get("/")).text.length === beforeHome.length && (await get("/company")).text.length === beforeCompany.length);
   await openItem(p, "project", "World Health Expo");
   await p.fill("#ed-title", "IMPORTED DRAFT EDIT");
   await saveDraft(p);
-  await p.getByRole("button", { name: /Save and publish/ }).click();
-  await p.waitForFunction(() => /still shows the built-in starter content|reviews|Review and publish/i.test(document.body.innerText), null, { timeout: 15000 });
+  ok("the editor offers no single publish button before the section is started, only a pointer to the list review", (await p.getByRole("button", { name: /Save and publish/ }).count()) === 0 && /review first publication on the list/.test(await p.locator("body").innerText()));
   ok("an editor cannot publish one imported item ahead of the review step", !/Published\. The public page/.test(await p.locator("body").innerText()));
   await sleep(400);
   ok("the live site never showed the edited draft", !/IMPORTED DRAFT EDIT/.test((await get("/work")).text));
@@ -67,14 +66,14 @@ const publish = async (p) => { await p.getByRole("button", { name: /Save and (pu
   const actx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const ap = await login(actx, "admin@test.local");
   await ap.goto(`${BASE}/admin/content/project`, { waitUntil: "load" });
-  await ap.getByRole("button", { name: "Review and publish imported content" }).click();
-  ok("publishing needs the review confirmation ticked", await ap.getByRole("button", { name: "Publish reviewed content" }).isDisabled());
+  await ap.getByRole("button", { name: /^Review all \d+ imported drafts$/ }).click(); await ap.waitForSelector("[data-activation-publish]", { timeout: 60000 });
+  ok("publishing needs the review confirmation ticked", await ap.locator("[data-activation-publish]").isDisabled());
   await actx.close();
   const actx2 = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const ap2 = await login(actx2, "admin@test.local");
   for (const t of TYPES) await reviewAndPublish(ap2, BASE, t);
   await actx2.close();
-  await sleep(500);
+  await sleep(3000); // the public content cache revalidates shortly after a publish: do not read it too early
   const afterWork = (await get("/work")).text;
   const nBefore = count(beforeWork), nAfter = count(afterWork);
   ok("after the reviewed publish /work lists the same number of projects", /World Health Expo|IMPORTED DRAFT EDIT/.test(afterWork) && nAfter === nBefore, `${nAfter} vs ${nBefore}`);
@@ -140,7 +139,7 @@ const publish = async (p) => { await p.getByRole("button", { name: /Save and (pu
   // ---- 8. testimonials: approval gate, and only real published ones are public
   await p.goto(`${BASE}/admin/content/testimonial/new`, { waitUntil: "load" });
   await p.fill("#title", "Approved test quote"); await p.getByRole("button", { name: "Create draft" }).click();
-  await p.waitForURL(/\/testimonial\/[0-9a-f-]{36}$/);
+  await p.waitForURL(/\/testimonial\/[0-9a-f-]{36}([?].*)?$/);
   await p.getByLabel("Quote").fill("The experience stopped people in the aisle and gave our team a clear story to tell.");
   await p.getByLabel("Person").fill("Test Person"); await p.getByLabel("Role").first().fill("Head of Test"); await p.getByLabel("Organisation").fill("Test Organisation");
   await p.getByRole("button", { name: /Save and publish/ }).click(); await sleep(1800);
@@ -159,7 +158,7 @@ const publish = async (p) => { await p.getByRole("button", { name: /Save and (pu
   // ---- 9. insights article
   await p.goto(`${BASE}/admin/content/article/new`, { waitUntil: "load" });
   await p.fill("#title", "How we build kinetic stands"); await p.getByRole("button", { name: "Create draft" }).click();
-  await p.waitForURL(/\/article\/[0-9a-f-]{36}$/);
+  await p.waitForURL(/\/article\/[0-9a-f-]{36}([?].*)?$/);
   await p.getByLabel("Excerpt").fill("A short, honest explanation of how a kinetic stand is built.");
   await p.locator("textarea.adm-md").first().fill("## Why it matters\n\nWe build kinetic stands in **one team**. [Contact us](/contact)\n\n<script>alert(1)</script>");
   await publish(p);
@@ -175,7 +174,7 @@ const publish = async (p) => { await p.getByRole("button", { name: /Save and (pu
   // ---- 10. careers + FAQ + settings
   await p.goto(`${BASE}/admin/content/role/new`, { waitUntil: "load" });
   await p.fill("#title", "Unity Developer"); await p.getByRole("button", { name: "Create draft" }).click();
-  await p.waitForURL(/\/role\/[0-9a-f-]{36}$/);
+  await p.waitForURL(/\/role\/[0-9a-f-]{36}([?].*)?$/);
   await p.getByLabel("Location").fill("Dubai, UAE"); await p.getByLabel("Description").first().fill("Build interactive experiences in Unity.");
   await p.getByRole("button", { name: /Save and publish/ }).click(); await sleep(1800);
   ok("a role needs an application link or email to publish", /application link or an application email/i.test(await p.locator("body").innerText()));
@@ -185,7 +184,7 @@ const publish = async (p) => { await p.getByRole("button", { name: /Save and (pu
 
   await p.goto(`${BASE}/admin/content/faq/new`, { waitUntil: "load" });
   await p.fill("#title", "How long does a project take?"); await p.getByRole("button", { name: "Create draft" }).click();
-  await p.waitForURL(/\/faq\/[0-9a-f-]{36}$/);
+  await p.waitForURL(/\/faq\/[0-9a-f-]{36}([?].*)?$/);
   await p.locator("textarea.adm-md").first().fill("It depends on scope. We confirm timings after the first conversation."); await publish(p); await sleep(600);
   r = await get("/contact"); ok("published FAQ appears on the contact page", /How long does a project take\?/.test(r.text));
 

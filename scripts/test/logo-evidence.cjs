@@ -13,7 +13,7 @@ const eid = (slug) => L.sql(`select id from content_items where type='client' an
 const login = async (p) => { await p.goto(BASE + "/admin/login"); await p.fill("#email", "editor@test.local"); await p.fill("#password", "correct-horse-battery"); await p.click('button[type="submit"]'); await p.waitForURL(/\/admin(?!\/login)/); };
 const open = async (p, slug) => { await p.goto(`${BASE}/admin/content/client/${eid(slug)}`, { waitUntil: "load" }); await p.waitForSelector("[data-logo-manager]"); await sleep(1500); };
 const size = async (p, v) => p.locator('input[type="range"][aria-label="Logo size"]').fill(String(v));
-const save = async (p) => { const b = p.getByRole("button", { name: "Save draft" }); if (await b.isEnabled()) { await b.click(); await sleep(1500); } };
+const save = async (p) => { const b = p.getByRole("button", { name: "Save draft", exact: true }); if (await b.isEnabled()) { await b.click(); await sleep(1500); } };
 const mgr = (p, name) => p.locator("[data-logo-manager]").screenshot({ path: `${CMS}/${name}.png` });
 (async () => {
   const b = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
@@ -75,12 +75,12 @@ const mgr = (p, name) => p.locator("[data-logo-manager]").screenshot({ path: `${
   await v.locator('[data-preview-mode="mobile"]').click(); await pause(); await v.locator('[data-preview-state="selected"]').click(); await pause();
   await v.locator('[data-preview-mode="desktop"]').click(); await v.locator('[data-preview-state="normal"]').click();
   await v.getByRole("radio", { name: "White", exact: true }).click(); await size(v, 120); await pause();
-  await v.getByRole("button", { name: "Save draft" }).click(); await sleep(2200);
+  await v.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(2200);
   await v.getByRole("button", { name: /Save and (publish|update live page)/ }).click();
   await v.waitForFunction(() => /Published\. The public page/.test(document.body.innerText), null, { timeout: 25000 }); await pause();
   const pv = await rc.newPage(); await pv.goto(BASE + "/", { waitUntil: "load" }); await pv.waitForSelector(".cl-node"); await pv.locator(".cl").first().scrollIntoViewIfNeeded(); await sleep(2200);
   await pv.close(); await v.bringToFront(); await sleep(400);
-  await v.getByRole("button", { name: "Reset to automatic" }).click(); await pause(); await v.getByRole("button", { name: "Save draft" }).click(); await sleep(2200);
+  await v.getByRole("button", { name: "Reset to automatic" }).click(); await pause(); await v.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(2200);
   await rc.close();
 
   // D. public screenshots (after) and measurements

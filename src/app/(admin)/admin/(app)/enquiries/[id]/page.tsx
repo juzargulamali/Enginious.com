@@ -20,7 +20,9 @@ export default async function EnquiryDetail({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const sb = await supabaseUser();
   if (!sb || !/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { data: e } = await sb.from("enquiries").select("*").eq("id", id).maybeSingle();
+  const { data: e, error: loadError } = await sb.from("enquiries").select("*").eq("id", id).maybeSingle();
+  // A read error is not "no such enquiry": say so and offer a retry, instead of a not-found page.
+  if (loadError) return <><p className="adm-crumbs"><Link href="/admin">Dashboard</Link> / <Link href="/admin/enquiries">Enquiries</Link></p><h1>Enquiry</h1><p className="adm-alert adm-alert-error" role="alert" data-enquiry-load-error>This enquiry could not be loaded just now. It has not been deleted. <Link href={`/admin/enquiries/${id}`}>Try again</Link>.</p></>;
   if (!e) notFound();
   // One reading of the stored row, shared with the staff email (lib/enquiry.ts): structured rows by their columns, earlier rows as written.
   const v = readEnquiry(e);
@@ -32,7 +34,7 @@ export default async function EnquiryDetail({ params }: { params: Promise<{ id: 
   const { data: techNow } = chosen.length || v.unmatched.length ? await sb.from("content_items").select("id,slug,title,status").eq("type", "technology").in("slug", [...chosen, ...v.unmatched]).limit(200) : { data: [] };
   const tech = new Map(((techNow ?? []) as { id: string; slug: string; title: string; status: string }[]).map((t) => [t.slug, t]));
   const brief = briefRows(v.brief);
-  const [{ data: notes }, { data: atts }] = await Promise.all([
+  const [{ data: notes, error: noteError }, { data: atts, error: attachmentError }] = await Promise.all([
     sb.from("enquiry_notes").select("id,body,author_email,created_at").eq("enquiry_id", id).order("created_at", { ascending: true }),
     sb.from("enquiry_attachments").select("id,original_name,mime,bytes,created_at").eq("enquiry_id", id).order("created_at", { ascending: true }),
   ]);
@@ -104,7 +106,7 @@ export default async function EnquiryDetail({ params }: { params: Promise<{ id: 
             <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }} data-enquiry-message>{e.message}</p>
             {v.legacy && <p className="adm-help" style={{ marginTop: 10 }} data-enquiry-legacy>Stored in the earlier form (before structured enquiry storage). Shown as it was recorded.</p>}
           </section>
-          <EnquiryPanel enquiryId={e.id} status={e.status} notes={(notes ?? []) as never} attachments={(atts ?? []) as never} notification={{ status: e.notification_status, error: e.notification_error, attempts: e.notification_attempts, last: e.notification_last_at, configured: ns.configured, label: ns.label }} isAdmin={staff.role === "administrator"} />
+          <EnquiryPanel notesUnavailable={!!noteError} filesUnavailable={!!attachmentError} enquiryId={e.id} status={e.status} notes={(notes ?? []) as never} attachments={(atts ?? []) as never} notification={{ status: e.notification_status, error: e.notification_error, attempts: e.notification_attempts, last: e.notification_last_at, configured: ns.configured, label: ns.label }} isAdmin={staff.role === "administrator"} />
         </div>
         <aside className="adm-sidepanel" aria-label="Summary">
           <section className="adm-card">

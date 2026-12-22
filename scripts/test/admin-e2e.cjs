@@ -61,7 +61,7 @@ async function login(ctx, email, password = "correct-horse-battery") {
   const imported = await p.locator("table.adm-table tbody tr").count();
   ok("import starter content creates the existing projects as drafts", imported >= 20, String(imported));
   ok("every imported project is a draft (nothing published by the import)", (await p.locator("table.adm-table tbody .adm-badge[data-s=published]").count()) === 0);
-  ok("an editor does not get the reviewed-publish button", (await p.getByRole("button", { name: "Review and publish imported content" }).count()) === 0);
+  ok("an editor does not get the reviewed-publish button", (await p.getByRole("button", { name: /Review all \d+ imported drafts/ }).count()) === 0);
   {
     const actx = await b.newContext({ viewport: { width: 1440, height: 900 } });
     const ap = await login(actx, "admin@test.local");
@@ -76,7 +76,7 @@ async function login(ctx, email, password = "correct-horse-battery") {
   await p.fill("#title", "Test Expo 2027");
   ok("slug is suggested from the title", (await p.inputValue("#slug")) === "test-expo-2027");
   await p.getByRole("button", { name: "Create draft" }).click();
-  await p.waitForURL(/\/admin\/content\/project\/[0-9a-f-]{36}$/, { timeout: 15000 });
+  await p.waitForURL(/\/admin\/content\/project\/[0-9a-f-]{36}([?].*)?$/, { timeout: 15000 });
   ok("new draft opens in the editor", (await p.locator("h1").first().innerText()) === "Test Expo 2027");
   const editorUrl = p.url();
 
@@ -89,7 +89,7 @@ async function login(ctx, email, password = "correct-horse-battery") {
   // fill, save, unsaved-changes indicator
   await p.fill("textarea >> nth=0", "A short, plain summary of the test project.");
   ok("editing shows unsaved changes", /Unsaved changes/.test(await p.locator(".adm-savebar .status").innerText()));
-  await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1500);
+  await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1500);
   ok("saving shows a saved status", /Saved/.test(await p.locator(".adm-savebar .status").innerText()), await p.locator(".adm-savebar .status").innerText());
 
   // slug collision

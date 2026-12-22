@@ -440,3 +440,39 @@ The website serves the company profile at one stable address, **`/company-profil
 **Never:** put a private file, a draft upload or a file from another bucket here (it will not be served), or link to the storage address by hand (it is not a stable address).
 
 **Not covered by this:** any other file under `/wp-content/`. Only the one historical address is kept; all other old file addresses are ordinary 404s unless the owner decides otherwise.
+
+## 19. Enhancement 04: CMS publishing and team workflows (migration `20261221000000_client_activation.sql`; NOT applied to any hosted database)
+**Status: proposed, on a draft branch. Nothing in this section has been run against a hosted database. Current production behaviour is described separately below; do not mix the two.**
+
+### 19.1 Current production behaviour (unchanged until the owner approves a release)
+- The Clients section starts from the CMS only through **Review and publish imported content**: it publishes every imported draft at once and switches the section. If any draft fails a check the whole step stops. There is no way to start with a chosen few.
+- The database does not itself refuse a client without the recorded name permission; only the application does.
+
+### 19.2 What the proposed release changes
+- **Application** (no migration needed for most of it): readiness filters and counts on every list, a grouped error report, selection caps, outcome reports with retry, editor navigation, live order preview, staged media upload queue, a redirect batch dry run, health triage, audit filters and paging, honest enquiry load states, and separate Finder and Inside the Build visibility panels.
+- **One additive migration**: `cms_start_clients(jsonb, boolean, boolean)` (administrator only; one transaction; verifies the exact reviewed set, publishes it through `cms_publish`, adopts the section) and `cms_client_publish_problems(jsonb)` (the client permission rules the application already enforces, now also enforced in the database), and a `cms_publish` that calls it. It changes no data when applied.
+
+### 19.3 Compatibility in both orders (tested locally: `previous-schema-e2e`, 7 checks)
+| Order | Result |
+|---|---|
+| New code, old database (migration not applied) | "Start with selected clients" shows "not installed on this database yet" and offers no publish button; nothing is published and the section does not switch. It never falls back to publishing everything. Review all imported drafts, every other section and ordinary publishing work as before. |
+| Old code, new database | Ordinary publishing and every other section work. Two visible differences: publishing a client without the permissions the new rules need is refused by the database too (the old application refused it already), and the older all-imported call `cms_publish_reviewed_import('client', true)` is **refused** ("Clients are started from the reviewed list ..."), so the previous application's "Review all imported drafts" cannot start Clients on a migrated database. That is why the code is approved and deployed first. |
+| Previous schema, full review | On a database WITHOUT the migration the selected start is blocked, but "Review all N imported drafts" still publishes every imported draft. It is a different button, not a workaround; never use it to get around the blocked selected start. Apply the migration instead. |
+
+### 19.3a Locking and the older import call (PR #29 review)
+`cms_publish` takes the publish advisory lock first and reads the record `FOR UPDATE`, so the permission check and the copy written are the same version (`cms-publish-race-db`, 24 checks). Lock order everywhere: advisory lock, then record. The older `cms_publish_reviewed_import` refuses `'client'` after the migration. See `docs/pr29-review-corrections.md`.
+
+### 19.4 Release order (each hosted step only with the owner's separate approval)
+1. **Code approval** (review and merge of the draft PR). Merging deploys the application only; the new start action stays disabled until step 4.
+2. **Read-only preflight** (hosted SQL editor): run `supabase/preflight/client_activation_preflight.sql`. It is one read-only transaction of SELECTs; it prints counts and names of functions only. Keep the output. Check: section 2 all `true`; section 3 shows whether Clients already run from the CMS (if so, the start action is not needed); section 6 lists how many client drafts lack the name permission (they will be refused whichever route is used).
+3. **Backup**: take a database backup (Supabase dashboard: Database, Backups) and note its time. The migration changes no rows, but this is the standing rule for every hosted migration.
+4. **Hosted database approval**: apply `supabase/migrations/20261221000000_client_activation.sql` once (idempotent; a second run is harmless). It aborts with "Nothing was changed" if the earlier relationships migration is missing.
+5. **Verify**: run the preflight again. Section 1 is now `true | true`; section 5 totals are identical to step 2. Open Clients as an administrator: the "Start with selected clients" button is enabled.
+6. **Client showcase activation** is a third, separate decision (which clients may be named): nothing in this release chooses clients or records any permission.
+
+### 19.5 Rollback
+- **Before activation (Clients not yet started from the CMS):** run `supabase/rollback/client_activation_rollback.sql`. It removes `cms_start_clients`, restores the previous `cms_publish` and drops the permission function. Tested locally: it runs, and the migration can be applied again afterwards.
+- **After activation:** the published clients, the section switch and the audit entry are ordinary CMS data, so nothing here restores the built-in starter list. The rollback file refuses to run (it prints "STOPPED: Clients are already running from the CMS") rather than pretend to. Recovery means a separate, reviewed change that archives the published clients and removes the adoption row, taken only with the owner's approval after a fresh backup.
+
+### 19.6 What was tested without touching a hosted database
+`scripts/test/cms-start-clients-db.cjs` (real Postgres, two concurrent sessions: two starters, an edit during a review, archive, reorder, a publish racing a start, a failure rolling back everything); `scripts/test/client-activation-rollback.sh` (preflight before and after, double apply, rollback before and after activation); `previous-schema-e2e` (new code on the old schema). All use synthetic local data and local stand-ins only.

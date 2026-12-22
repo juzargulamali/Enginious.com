@@ -57,10 +57,11 @@ export async function attachmentUrl(attachmentId: string): Promise<ActionResult<
   if (!ID.test(attachmentId)) return fail("Invalid request.", "validation");
   const sb = await supabaseUser();
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
-  const { data: att } = await sb.from("enquiry_attachments").select("storage_path").eq("id", attachmentId).maybeSingle();
-  if (!att) return fail("Attachment not found.", "not_found");
+  const { data: att, error: readError } = await sb.from("enquiry_attachments").select("storage_path").eq("id", attachmentId).maybeSingle();
+  if (readError) return fail("The attachment record could not be read just now, so this is not a missing file. Try again.", "unavailable");
+  if (!att) return fail("This attachment no longer exists (it may have been deleted).", "not_found");
   const { data, error } = await sb.storage.from("enquiry-attachments").createSignedUrl(att.storage_path as string, 60);
-  if (error || !data) return fail("Could not open the attachment.", "unavailable");
+  if (error || !data) return fail("The file could not be reached in storage just now. Try again; the record is still there.", "unavailable");
   return { ok: true, data: { url: data.signedUrl } };
 }
 

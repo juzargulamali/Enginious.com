@@ -1,5 +1,7 @@
 "use server";
 
+import { MAX_BATCH, planRedirects, type BatchPlan } from "@/lib/cms/redirect-batch";
+import { loadBatchContext } from "@/lib/cms/redirect-context";
 import { revalidatePath } from "next/cache";
 import { supabaseUser } from "@/lib/supabase/server";
 import { AuthError, assertStaff } from "@/lib/cms/auth";
@@ -41,6 +43,36 @@ export async function deleteRedirect(id: string): Promise<ActionResult> {
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
   const { error } = await sb.from("redirects").delete().eq("id", id);
   if (error) { const f = friendlyDbError(error); return fail(f.error, f.code); }
+  revalidatePath("/admin/redirects");
+  return { ok: true };
+}
+
+/** Dry run: read-only, checked against the database as it is now. Creates nothing. */
+export async function previewRedirects(text: string): Promise<{ ok: true; plan: BatchPlan } | { ok: false; error: string }> {
+  try { await assertStaff(); } catch (e) { const r = authFail(e); return { ok: false, error: r.error }; }
+  if (typeof text !== "string" || text.length > 40000) return { ok: false, error: "Check the batch size." };
+  const sb = await supabaseUser();
+  if (!sb) return { ok: false, error: "The CMS is not connected to its database." };
+  const ctx = await loadBatchContext(sb);
+  if (!ctx) return { ok: false, error: "Could not read the current redirects and pages. Try again." };
+  return { ok: true, plan: planRedirects(text, ctx) };
+}
+
+/** Creates DISABLED 301 rules only, after checking the whole batch again against the database. One insert: all rows or none. */
+export async function stageRedirects(text: string): Promise<ActionResult> {
+  let staff;
+  try { staff = await assertStaff(); } catch (e) { return authFail(e); }
+  if (typeof text !== "string" || text.length > 40000) return fail("Check the batch size.", "validation");
+  const sb = await supabaseUser();
+  if (!sb) return fail("Database unavailable.", "unavailable");
+  const ctx = await loadBatchContext(sb);
+  if (!ctx) return fail("Could not read the current redirects and pages. Nothing was saved.", "unavailable");
+  const plan = planRedirects(text, ctx);
+  if (!plan.ok) return fail(plan.tooMany ? `Use at most ${MAX_BATCH} rows.` : plan.rows.length ? `${plan.invalid} of ${plan.rows.length} rows need attention. Nothing was saved.` : "Paste at least one row.", "validation");
+  const { error } = await sb.from("redirects").insert(plan.rows.map((r) => ({
+    source_path: r.source, target: r.target, status_code: 301, enabled: false, note: r.note || null, created_by: staff.id,
+  })));
+  if (error) return fail("Could not save the batch (a rule may have been added meanwhile). Nothing was saved. Check it again.", "validation");
   revalidatePath("/admin/redirects");
   return { ok: true };
 }

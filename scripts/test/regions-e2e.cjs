@@ -103,9 +103,9 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   ok(`all ${techs.length} published technologies have a working page`, techs.length >= 6 && badT === 0, `bad=${badT}`);
 
   await p.goto(BASE + "/admin/content/project/new", { waitUntil: "load" }); await sleep(400);
-  await p.fill("#title", "Brand New Expo 2027"); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(/\/admin\/content\/project\/[0-9a-f-]{36}$/);
+  await p.fill("#title", "Brand New Expo 2027"); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(/\/admin\/content\/project\/[0-9a-f-]{36}([?].*)?$/);
   await p.fill("textarea >> nth=0", "A plain summary for the brand new project.");
-  await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1200);
+  await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1200);
   ok("a draft project has NO public page", (await get("/work/brand-new-expo-2027")).status === 404);
   await p.locator('[data-field="video_url"] input').fill("https://youtu.be/aqz-KE-bpKQ"); await p.locator('[data-field="video_preview_start"] input').fill("20"); await p.locator('[data-field="video_preview_seconds"] input').fill("5");
   await publish(p);
@@ -118,9 +118,9 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   ok("unpublishing makes the page private again (404)", (await get("/work/brand-new-expo-2027")).status === 404);
 
   await p.goto(BASE + "/admin/content/technology/new", { waitUntil: "load" }); await sleep(400);
-  await p.fill("#title", "Brand New Tech"); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(/\/admin\/content\/technology\/[0-9a-f-]{36}$/);
+  await p.fill("#title", "Brand New Tech"); await p.getByRole("button", { name: "Create draft" }).click(); await p.waitForURL(/\/admin\/content\/technology\/[0-9a-f-]{36}([?].*)?$/);
   await p.selectOption('[data-field="category"] select', { index: 1 }); await p.fill('[data-field="summary"] textarea', "A plain summary of the brand new technology.");
-  await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1200);
+  await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1200);
   ok("a draft technology has no public page", (await get("/technologies/brand-new-tech")).status === 404);
   await publish(p);
   const nt = await get("/technologies/brand-new-tech");

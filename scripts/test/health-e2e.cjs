@@ -225,7 +225,7 @@ const shot = async (p, name, full = false) => { if (SHOTS) await p.screenshot({ 
   sql(`insert into content_items (type, slug, title, draft) values ('project', '${s1}', 'Unrelated Reuser', '{"summary":"Unrelated."}')`);
   const reuser = sql(`select id from content_items where type='project' and slug='${s1}'`);
   const fxId = sql(`select id from content_items where slug='fx-draft-client'`);
-  const saveDraft = async () => { await p.getByRole("button", { name: "Save draft" }).click(); await p.waitForFunction(() => /Saved \d|All changes saved/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 }); };
+  const saveDraft = async () => { await p.getByRole("button", { name: "Save draft", exact: true }).click(); await p.waitForFunction(() => /Saved \d|All changes saved/.test(document.querySelector(".adm-savebar .status")?.textContent || ""), null, { timeout: 15000 }); };
   await p.goto(`${BASE}/admin/content/client/${fxId}`, { waitUntil: "load" }); await p.waitForSelector("#ed-title");
   await p.fill("#ed-title", "Fx Draft Client edited"); await saveDraft();
   ok("saving a record does NOT tie an old slug-only link to an unrelated record that reused the slug", sql(`select coalesce(draft#>>'{ref_ids,projects,${s1}}','none') || '|' || version from content_items where id='${fxId}'`) === "none|2");
@@ -277,7 +277,7 @@ const shot = async (p, name, full = false) => { if (SHOTS) await p.screenshot({ 
   await p.locator("input[data-bulk]").nth(0).check(); await p.locator("[data-bulk-publish]").click();
   ok("bulk publish names exactly the selected record", /Publish 1 of the 1 selected/.test(await p.locator("[data-bulk-confirm]").innerText()) && /No other record is published/.test(await p.locator("[data-bulk-confirm]").innerText()));
   await p.locator("[data-bulk-run]").click(); await p.waitForSelector("[data-bulk-results]", { timeout: 30000 });
-  ok("bulk publish published one record and no unrelated draft", /1 of 1 done/.test(await p.locator("[data-bulk-results]").innerText()) && sql(`select count(*) from content_items where status='published' and version <> published_version and type <> 'project'`) === pendingOthers && Number(sql(`select count(*) from content_items where type='project' and status='published' and version <> published_version`)) === pendingProjects - 1);
+  ok("bulk publish published one record and no unrelated draft", /1 selected: 1 newly published/.test(await p.locator("[data-bulk-results]").innerText()) && sql(`select count(*) from content_items where status='published' and version <> published_version and type <> 'project'`) === pendingOthers && Number(sql(`select count(*) from content_items where type='project' and status='published' and version <> published_version`)) === pendingProjects - 1);
 
   // ----- 8. categories: Site settings may not drop a category a live technology uses
   const sid = sql(`select id from content_items where type='setting' and slug='site'`);
@@ -312,7 +312,7 @@ const shot = async (p, name, full = false) => { if (SHOTS) await p.screenshot({ 
     ok("editor: unsaved edits are offered for recovery after leaving without saving", (await p.locator('[data-recovery="same-version"]').count()) === 1 && (await p.inputValue("#ed-title")) === before);
     await p.locator("[data-recovery-restore]").click(); await sleep(300);
     ok("...restoring brings them back as unsaved edits (nothing is saved or published)", (await p.inputValue("#ed-title")) === before + " UNSAVED" && sql(`select count(*) from content_items where title like '% UNSAVED'`) === "0");
-    await p.fill("#ed-title", before + " kept"); await p.getByRole("button", { name: "Save draft" }).click(); await sleep(1800);
+    await p.fill("#ed-title", before + " kept"); await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1800);
     await p.goto(BASE + href, { waitUntil: "load" }); await p.waitForSelector("#ed-title");
     p.off("dialog", acceptLeave);
     ok("...and the local copy is cleared once the record is saved", (await p.locator("[data-recovery]").count()) === 0); }

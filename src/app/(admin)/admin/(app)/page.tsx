@@ -21,6 +21,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const sum = (k: "draft" | "published" | "pending") => Object.values(counts).reduce((a, c) => a + c[k], 0);
 
   let enq = { new: 0, in_progress: 0, failedNotify: 0 };
+  let enqError = false;
   if (sb) {
     const [n, p, f] = await Promise.all([
       sb.from("enquiries").select("id", { count: "exact", head: true }).eq("status", "new"),
@@ -28,6 +29,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       sb.from("enquiries").select("id", { count: "exact", head: true }).eq("notification_status", "failed"),
     ]);
     enq = { new: n.count ?? 0, in_progress: p.count ?? 0, failedNotify: f.count ?? 0 };
+    enqError = !!(n.error || p.error || f.error);
   }
   const notify = notificationStatus();
   const total = Object.keys(counts).length;
@@ -49,7 +51,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {supabaseConfigured() && !supabaseAdmin() && <p className="adm-alert adm-alert-warn">SUPABASE_SERVICE_ROLE_KEY is not set: enquiry storage, invitations and attachments are unavailable until it is.</p>}
 
       <div className="adm-grid" style={{ marginBottom: 20 }}>
-        <Link className="adm-stat" href="/admin/enquiries?status=new"><b>{enq.new}</b><span>New enquiries</span><small>{enq.in_progress} in progress</small></Link>
+        <Link className="adm-stat" href="/admin/enquiries?status=new" data-enquiry-stat={enqError ? "error" : "ok"}><b>{enqError ? "?" : enq.new}</b><span>New enquiries</span><small>{enqError ? "Could not be loaded. This is not zero. Open the inbox to check." : `${enq.in_progress} in progress`}</small></Link>
         <div className="adm-stat"><b>{sum("published")}</b><span>Published items</span><small>live on the public site</small></div>
         <div className="adm-stat"><b>{sum("draft")}</b><span>Drafts</span><small>not public</small></div>
         <div className="adm-stat"><b>{sum("pending")}</b><span>Published with unpublished edits</span><small>live version unchanged</small></div>
@@ -100,9 +102,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 const c = counts[t] ?? { total: 0, draft: 0, published: 0, pending: 0, archived: 0 };
                 return (
                   <tr key={t}>
-                    <td data-label="Type"><Link className="t" href={`/admin/content/${t}`}>{TYPE_DEFS[t].plural}</Link></td>
-                    <td className="num" data-label="Published">{c.published}</td><td className="num" data-label="Draft">{c.draft}</td>
-                    <td className="num" data-label="Unpublished edits">{c.pending}</td><td className="num" data-label="Archived">{c.archived}</td>
+                    <td data-label="Type"><Link className="t" href={`/admin/content/${t}`}>{TYPE_DEFS[t].plural}</Link>{!!(c.draft || c.pending) && <div><Link prefetch={false} href={`/admin/content/${t}?show=blocked`}>Check publishing blockers</Link></div>}</td>
+                    <td className="num" data-label="Published">{c.published}</td><td className="num" data-label="Draft"><Link href={`/admin/content/${t}?status=draft`}>{c.draft}</Link></td>
+                    <td className="num" data-label="Unpublished edits"><Link href={`/admin/content/${t}?status=pending`}>{c.pending}</Link></td><td className="num" data-label="Archived">{c.archived}</td>
                   </tr>
                 );
               })}

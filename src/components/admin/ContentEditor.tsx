@@ -10,6 +10,7 @@ import { SearchPreview } from "./SearchPreview";
 import { VideoCheck } from "./VideoCheck";
 import type { MediaOption, RefMap } from "./fields/types";
 import type { ContentType, Data, Field } from "@/lib/cms/schema";
+import { validateForPublish, TYPE_DEFS } from "@/lib/cms/schema";
 import { reviewNotes, type ReviewContext } from "@/lib/cms/review";
 import { pickRefIds } from "@/lib/cms/refs";
 import { dateTime, timeAgo } from "@/lib/cms/format";
@@ -49,7 +50,7 @@ const showValue = (v: unknown) => { const t = v === undefined ? "(empty)" : type
 
 const stateOf = (i: EditorItem): State => ({ title: i.title, slug: i.slug, data: i.data, sortOrder: i.sortOrder, featured: i.featured });
 
-export function ContentEditor({ item, def, media, refs, revisions, role, builtInCategories, review, panels, liveProblems = [], seoFallbackKeys = [] }: { item: EditorItem; def: EditorDef; media: MediaOption[]; refs: RefMap; revisions: EditorRevision[]; role: "administrator" | "editor"; builtInCategories?: TechCategoryDef[]; review?: ReviewContext; /** Server-rendered panels: draft versus live, and where this record is used. */ panels?: { compare?: React.ReactNode; usedBy?: React.ReactNode }; /** Review notes on the LIVE copy (problems visitors can meet now). */ liveProblems?: string[]; seoFallbackKeys?: string[] }) {
+export function ContentEditor({ activationRequired, item, def, media, refs, revisions, role, builtInCategories, review, panels, liveProblems = [], seoFallbackKeys = [] }: { activationRequired?: boolean; item: EditorItem; def: EditorDef; media: MediaOption[]; refs: RefMap; revisions: EditorRevision[]; role: "administrator" | "editor"; builtInCategories?: TechCategoryDef[]; review?: ReviewContext; /** Server-rendered panels: draft versus live, and where this record is used. */ panels?: { compare?: React.ReactNode; usedBy?: React.ReactNode }; /** Review notes on the LIVE copy (problems visitors can meet now). */ liveProblems?: string[]; seoFallbackKeys?: string[] }) {
   const router = useRouter();
   const [state, setState] = useState<State>(() => stateOf(item));
   const [baseline, setBaseline] = useState(() => JSON.stringify(stateOf(item)));
@@ -123,7 +124,25 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
   useEffect(() => () => keepCopy.current(), []);
   const restoreRecovery = () => { if (!recovery) return; setState(recovery.s); setRecovery(null); setBanner({ kind: "warn", text: "Unsaved edits restored. They are not saved yet: check them, then use Save draft." }); };
   const discardRecovery = () => { clearRecovery(item.id); setRecovery(null); };
-  const backToHealth = safeHealthReturn(useSearchParams().get("from"));
+  const params = useSearchParams();
+  const backToHealth = safeHealthReturn(params.get("from"));
+  const list = "/admin/content/"+item.type;
+  const back = params.get("back") || "";
+  const queue = (params.get("queue") || "").split(",").slice(0,50).filter(id=>/^[a-f0-9-]{36}$/i.test(id));
+  const pos = queue.indexOf(item.id);
+  const pg = /^(\d{1,4})\.(\d{1,4})$/.exec(params.get("pg") || "");
+  const pageNo = pg ? Number(pg[1]) : 1, pageCount = pg ? Number(pg[2]) : 1;
+  const nextPageHref = (() => {
+    if (!(pos >= 0 && pos === queue.length - 1 && pageNo < pageCount && back.startsWith("?"))) return "";
+    const q = new URLSearchParams(back.slice(1)); q.set("page", String(pageNo + 1)); return list + "?" + q.toString();
+  })();
+  const adjacent = (i:number) => list+"/"+queue[i]+"?"+params.toString();
+  const next = pos>=0 && pos+1<queue.length ? adjacent(pos+1) : "";
+  const [advance,setAdvance] = useState(false);
+  useEffect(()=>{
+    if (!advance || pending) return;
+    if (!dirty && next) router.push(next);
+  },[advance,pending,dirty,next,router]);
 
   const setData = (key: string, v: unknown) => setState((s) => {
     const data = { ...s.data };
@@ -179,7 +198,8 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
       setErrors(r.fieldErrors ?? {});
       const why = Object.entries(r.fieldErrors ?? {}).map(([k, m]) => { const f = def.fields.find((x) => x.key === k.split(".")[0]); return f && !m.startsWith(f.label) ? `${f.label}: ${m}` : m; });
       setBanner({ kind: "error", text: `${r.error}${r.code === "validation" ? " Your draft is saved; the live page has not changed." : ""}`, list: why });
-      window.requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-invalid="true"]')?.scrollIntoView({ block: "center", behavior: "smooth" }));
+      // Focus moves to the first field that needs attention (as after a refused save), so keyboard and screen reader users land on the problem.
+      window.requestAnimationFrame(() => { const el = document.querySelector<HTMLElement>('[data-invalid="true"] input, [data-invalid="true"] textarea, [data-invalid="true"] select, [data-invalid="true"] button'); if (el) el.focus(); else document.querySelector<HTMLElement>('[data-invalid="true"]')?.scrollIntoView({ block: "center", behavior: "smooth" }); });
     }
   });
   const simple = (fn: (id: string) => Promise<{ ok: boolean; error?: string }>, ok: string, confirmText?: string, after?: () => void) => () => {
@@ -218,7 +238,18 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
   const groupHasError = (g: { fields: Field[] }) => g.fields.some((f) => Object.keys(errors).some((k) => k === f.key || k.startsWith(`${f.key}.`)));
   const gid = (name: string) => `g-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   // What still stands between this record and a good public page: needed to publish, and recommended (never blocking).
-  const needed = [...(state.title.trim() ? [] : [{ key: "title", label: def.titleLabel, group: "" }]), ...def.fields.filter((f) => f.required && !filled(f)).map((f) => ({ key: f.key, label: f.label, group: f.group ?? "Details" }))];
+  // The SAME rule set the server enforces on publish (validateForPublish), so this list, the content list filters, Content health and the server agree.
+  const needed = (() => {
+    const out: { key: string; label: string; group: string }[] = [];
+    for (const [k, msg] of Object.entries(validateForPublish(TYPE_DEFS[def.type as ContentType], state.title, state.data))) {
+      const base = k.split(".")[0];
+      if (out.some((n) => n.key === base)) continue;
+      if (base === "title") { out.push({ key: "title", label: def.titleLabel, group: "" }); continue; }
+      const f = def.fields.find((x) => x.key === base);
+      out.push({ key: base, label: f ? f.label : msg, group: f ? (f.group ?? "Details") : "" });
+    }
+    return out;
+  })();
   const advised = def.fields.filter((f) => f.recommended && !f.required && !filled(f)).map((f) => ({ key: f.key, label: f.label, group: f.group ?? "Details" }));
 
   // Review notes follow what is typed. They never stop a draft from being saved; a "block" note stops publishing (the server checks it too).
@@ -239,13 +270,18 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
       <div className="adm-head">
         <div>
           {backToHealth && <p className="ed-back"><Link className="adm-btn adm-btn-sm" href={backToHealth} data-back-to-health>&larr; Back to Content health results</Link></p>}
-          <p className="adm-crumbs"><Link href="/admin">Dashboard</Link> / <Link href={`/admin/content/${item.type}`}>{def.label}</Link> / {state.title || "Untitled"}</p>
+          <p className="adm-crumbs"><Link href="/admin">Dashboard</Link> / <Link href={list+(back.startsWith("?") ? back : "")}>{def.label}</Link> / {state.title || "Untitled"}</p>
           <h1>{state.title || "Untitled"}</h1>
           <p><span className="adm-badge" data-s={status}>{status}</span> {pendingEdits && <span className="adm-badge" data-s="pending">unpublished edits</span>} {dirty && <span className="adm-badge" data-s="draft">unsaved changes</span>}</p>
           <p className="adm-help" data-state-line style={{ marginTop: 4 }}>{stateLine}{dirty ? " You also have changes in this browser that are not saved yet." : ""}</p>
         </div>
         <div className="adm-actions">
           {def.publicPath && live && <a className="adm-btn" href={def.publicPath} target="_blank" rel="noopener">View live page</a>}
+          {pos>=0 && <span className="adm-hint" data-queue-position>Record {pos + 1} of {queue.length} on page {pageNo} of {pageCount}</span>}
+          {pos>=0 && <Link className="adm-btn" href={list+(back.startsWith("?")?back:"")} data-back-to-results>Back to results</Link>}
+          {nextPageHref && <Link className="adm-btn" href={nextPageHref} data-next-page>End of this page: continue on page {pageNo + 1}</Link>}
+          {pos>0 && <Link className="adm-btn" href={adjacent(pos-1)}>Previous</Link>}
+          {next && <Link className="adm-btn" href={next}>Next</Link>}
           <a className="adm-btn" href={`/admin/content/${item.type}/${item.id}/preview`} target="_blank" rel="noopener">Preview draft</a>
         </div>
       </div>
@@ -355,7 +391,11 @@ export function ContentEditor({ item, def, media, refs, revisions, role, builtIn
           <div className="adm-savebar" role="region" aria-label="Save">
             <span className="status" data-s={shown.s} role="status">{shown.text}</span>
             <button type="submit" className="adm-btn" disabled={pending || !dirty}>Save draft</button>
-            <button type="button" className="adm-btn adm-btn-primary" onClick={publish} disabled={pending || status === "archived" || (!dirty && live && !pendingEdits)}>{live ? (pendingEdits || dirty ? "Save and update live page" : "Published") : "Save and publish"}</button>
+            {next && dirty && <button type="button" className="adm-btn" disabled={pending || !!recovery} onClick={()=>start(async()=>{
+              const snapshot = stateRef.current;
+              if (await doSave() && snapshot===stateRef.current) setAdvance(true);
+            })}>Save draft &amp; next</button>}
+            {activationRequired ? <span>Save a draft, then <Link href={list}>review first publication on the list</Link> (administrator).</span> : <button type="button" className="adm-btn adm-btn-primary" onClick={publish} disabled={pending || status === "archived" || (!dirty && live && !pendingEdits)}>{live ? (pendingEdits || dirty ? "Save and update live page" : "Published") : "Save and publish"}</button>}
           </div>
         </form>
 

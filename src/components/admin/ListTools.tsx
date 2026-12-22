@@ -2,15 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { applyOrder } from "@/app/(admin)/admin/actions/content";
-import { importStarterContent, publishReviewedImport } from "@/app/(admin)/admin/actions/import";
+import { applyOrder, previewOrder, type OrderPreview } from "@/app/(admin)/admin/actions/content";
+import { ActivationReview } from "./ActivationReview";
+import { importStarterContent } from "@/app/(admin)/admin/actions/import";
 
 export function ListTools({ type, orderable, canImport, isAdmin, adopted, pendingImported }: { type: string; orderable: boolean; canImport: boolean; isAdmin: boolean; adopted: boolean; pendingImported: number }) {
   const router = useRouter();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
-  const [reviewing, setReviewing] = useState(false);
-  const [reviewed, setReviewed] = useState(false);
   const importNow = () => {
     if (!window.confirm("Copy the built-in starter content for this type into the CMS as DRAFTS?\n\nNothing is published and the live site does not change. You review the drafts, then an administrator publishes them in a separate step.")) return;
     start(async () => {
@@ -19,28 +18,41 @@ export function ListTools({ type, orderable, canImport, isAdmin, adopted, pendin
       if (r.ok) router.refresh();
     });
   };
-  const publishNow = () => start(async () => {
-    const r = await publishReviewedImport(type, reviewed);
-    setMsg(r.ok ? { ok: true, text: `Published ${r.data.published} reviewed item(s). The live site now uses the CMS for this type.` } : { ok: false, text: r.error });
-    if (r.ok) { setReviewing(false); setReviewed(false); router.refresh(); }
+  const [order, setOrder] = useState<OrderPreview | null>(null);
+  const review = () => start(async () => {
+    setMsg(null);
+    const r = await previewOrder(type);
+    if (!r.ok) { setMsg({ ok: false, text: r.error }); setOrder(null); return; }
+    setOrder(r.data);
   });
   const apply = () => start(async () => {
-    const r = await applyOrder(type);
-    setMsg(r.ok ? { ok: true, text: r.data.changed ? `Applied order and featured settings to ${r.data.changed} live item(s).` : "The live site already uses this order." } : { ok: false, text: r.error });
+    if (!order) return;
+    const r = await applyOrder(type, order.signature);
+    setOrder(null);
+    setMsg(r.ok ? { ok: true, text: r.data.changed ? `Applied order and featured settings to ${r.data.changed} live item(s). Draft text was not published.` : "The live site already uses this order." } : { ok: false, text: r.error });
+    if (r.ok) router.refresh();
   });
   return (
     <>
-      {canImport && <button type="button" className="adm-btn" onClick={importNow} disabled={pending}>Import starter content as drafts</button>}
-      {canImport && !adopted && pendingImported > 0 && isAdmin && <button type="button" className="adm-btn adm-btn-primary" onClick={() => setReviewing((v) => !v)} aria-expanded={reviewing}>Review and publish imported content</button>}
-      {orderable && <button type="button" className="adm-btn" onClick={apply} disabled={pending} title="Publishes only the order and featured flags, not text edits">Apply order to live site</button>}
-      {reviewing && (
-        <fieldset className="adm-alert" style={{ flexBasis: "100%" }}>
-          <legend>Reviewed publishing step</legend>
-          <p>This publishes all {pendingImported} imported draft(s) of this type and switches the live site from the built-in starter content to the CMS. If any draft fails validation, nothing is published.</p>
-          <label><input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} /> I have opened and reviewed every imported item and the live site may use them.</label>
-          <p><button type="button" className="adm-btn adm-btn-primary" onClick={publishNow} disabled={pending || !reviewed}>Publish reviewed content</button></p>
-        </fieldset>
-      )}
+      {canImport && !adopted && !pendingImported && <button type="button" className="adm-btn" onClick={importNow} disabled={pending}>Import starter content as drafts</button>}
+      {canImport && !adopted && pendingImported > 0 && isAdmin &&
+        <ActivationReview type={type} scope="all" total={pendingImported} ids={null} />}
+      {orderable && adopted && <button type="button" className="adm-btn" onClick={review} disabled={pending} data-order-review title="Shows what would change on the live site. Applies order and featured flags only, never draft text">Review live order changes</button>}
+      {order && <div className="adm-card" data-order-changes role="group" aria-label="Live order changes" style={{ flexBasis: "100%" }}>
+        {order.changes.length === 0
+          ? <p data-order-none>The live site already uses this order and these featured flags ({order.live} live record{order.live === 1 ? "" : "s"}). Nothing to apply.</p>
+          : <>
+            <p><b>{order.changes.length}</b> of {order.live} live record{order.live === 1 ? "" : "s"} would change position or featured status. Visitors see this as soon as you apply it.</p>
+            <ul style={{ maxHeight: "30vh", overflowY: "auto", paddingLeft: "1.1rem" }} tabIndex={0} aria-label="Changes">
+              {order.changes.map((c) => <li key={c.id} data-order-change>{c.title}: position {c.liveRank} → {c.newRank}{c.liveFeatured !== c.newFeatured ? `, ${c.newFeatured ? "now featured" : "no longer featured"}` : ""}</li>)}
+            </ul>
+          </>}
+        {order.pendingText > 0 && <p className="adm-help" data-order-pending>{order.pendingText} live record{order.pendingText === 1 ? " has" : "s have"} unpublished text edits. Applying order does not publish them.</p>}
+        <div style={{ display: "flex", gap: 8 }}>
+          {order.changes.length > 0 && <button type="button" className="adm-btn adm-btn-primary" onClick={apply} disabled={pending} data-order-apply>Apply {order.changes.length} change{order.changes.length === 1 ? "" : "s"} to the live site</button>}
+          <button type="button" className="adm-btn" onClick={() => setOrder(null)} data-order-cancel>{order.changes.length ? "Cancel" : "Close"}</button>
+        </div>
+      </div>}
       {msg && <span className={msg.ok ? "adm-help" : "adm-err"} role="status">{msg.text}</span>}
     </>
   );

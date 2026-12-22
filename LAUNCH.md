@@ -71,6 +71,7 @@ Noindex and canonical are separate signals: a page can be kept out of search and
 | 30 days | OWNER | decide: Experience Finder, Inside the Build, analytics, Arabic | decisions recorded | none |
 
 ## F. Still open and outside this runbook
+- Enhancement 04 (CMS publishing and team workflows) is a DRAFT pull request. Three separate owner approvals: code, hosted database step, client showcase activation. Order and rollback: `docs/cms-setup.md` section 19. It is not a launch step and changes nothing about DNS, indexing or environment.
 - Plans: Vercel Pro (the Hobby plan is non-commercial) and Supabase Pro (backups, no pausing): owner decision.
 - Notification email: provider variables set and tested with an override address on a preview before production (`docs/cms-setup.md`).
 - Arabic / right-to-left: separate approved work (`docs/i18n-plan.md`); no language links exist and none should be added before reviewed Arabic content exists.

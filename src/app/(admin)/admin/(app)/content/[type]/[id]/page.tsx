@@ -1,3 +1,4 @@
+import { canImport } from "@/lib/content/seed";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStaffPage } from "@/lib/cms/auth";
@@ -157,9 +158,10 @@ export default async function EditItem({ params, searchParams }: { params: Promi
   }
   const sp = await searchParams;
 
+  const activationRequired = canImport(item.type) && !(await sbx?.from("cms_type_adoption").select("type").eq("type",item.type).maybeSingle())?.data;
   const prefix = def.path ? def.path("{slug}").replace("{slug}", "") : "";
   return (
-    <ContentEditor
+    <ContentEditor key={item.id} activationRequired={activationRequired}
       item={{ id: item.id, type: item.type, title: item.title, slug: item.slug, status: item.status, version: item.version, publishedVersion: item.published_version, publishedAt: item.published_at, updatedAt: item.updated_at, sortOrder: item.sort_order, featured: item.featured, data }}
       def={{ type: def.type, label: def.label, titleLabel: def.titleLabel, fields, fixedSlugs: def.fixedSlugs, orderable: def.orderable, featurable: def.featurable, featureLabel: def.featureLabel, publicPath: def.path ? def.path(item.slug) : null, slugPrefix: prefix }}
       media={media}
