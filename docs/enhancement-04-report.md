@@ -2,7 +2,7 @@
 
 **Status: DRAFT. Not merged. No hosted SQL, hosted CMS write, production configuration, DNS, indexing, mail or launch change was made.** Everything below was run against local stand-ins with synthetic data (local Postgres, local Supabase stand-in, local mail sink). The Vercel preview and any hosted check are listed as pending; a deployment reported as successful is not a browser verification.
 
-Branch `claude/cms-workflow-04`, based on the earlier checkpoint `0a4e9cc` (`codex/cms-workflow-04`, untouched), merge base `main` `a05c7fa`. Migration: one additive file, `supabase/migrations/20261221000000_client_activation.sql`, **not applied anywhere hosted**. Release order, backup, verification and rollback: `docs/cms-setup.md` section 19. Staff guide: `docs/staff-guide-cms-publishing.md`.
+Branch `claude/cms-workflow-04`, based on the earlier checkpoint `0a4e9cc` (`codex/cms-workflow-04`, untouched), merge base `main` `a05c7fa`. Migration: one additive file, `supabase/migrations/20261221000000_client_activation.sql`, **applied to the hosted database by the owner on 22 December 2026 (owner-reported and verified by the owner; not independently verified by Claude); Clients not yet started**. Release order, backup, verification and rollback: `docs/cms-setup.md` section 19. Staff guide: `docs/staff-guide-cms-publishing.md`.
 
 ## Evidence table (all 17)
 Status words: **Complete (local)** = implemented and passing local tests; hosted verification still pending for all rows. Nothing is marked complete on the strength of a hosted check.

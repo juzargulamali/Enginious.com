@@ -441,8 +441,8 @@ The website serves the company profile at one stable address, **`/company-profil
 
 **Not covered by this:** any other file under `/wp-content/`. Only the one historical address is kept; all other old file addresses are ordinary 404s unless the owner decides otherwise.
 
-## 19. Enhancement 04: CMS publishing and team workflows (migration `20261221000000_client_activation.sql`; NOT applied to any hosted database)
-**Status: the application is merged and deployed (PR #29, `f9540ac`, 22 December 2026). The migration is NOT applied to any hosted database and nothing in this section has been run against one. Current hosted behaviour (without the migration) is described separately below; do not mix the two.**
+## 19. Enhancement 04: CMS publishing and team workflows (migration `20261221000000_client_activation.sql`; APPLIED to the hosted database, owner-reported 22 December 2026)
+**Status: the application is merged and deployed (PR #29, `f9540ac`, 22 December 2026). The hosted migration was applied by the owner on 22 December 2026 after a fresh backup and a passing preflight, and the owner's post-migration verification passed (both new functions present, unchanged results confirmed). **Owner-reported and verified by the owner on 22 December 2026; NOT independently verified by Claude (no hosted access).** Client showcase activation has NOT happened and is a separate pending decision. The "without the migration" behaviour below is now historical for the hosted site and still applies to any other database.**
 
 ### 19.1 Current production behaviour (unchanged until the owner approves a release)
 - The Clients section starts from the CMS only through **Review and publish imported content**: it publishes every imported draft at once and switches the section. If any draft fails a check the whole step stops. There is no way to start with a chosen few.
