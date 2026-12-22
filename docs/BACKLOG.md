@@ -23,7 +23,7 @@
 - [x] 15 to 17 audit filters and paging, enquiry load states, Finder and Inside the Build visibility labels
 - [x] Evidence: 15-section lifecycle matrix, parity across all types, previous-schema compatibility, preflight and rollback files, responsive and keyboard checks (`docs/enhancement-04-report.md`)
 - [x] PR #29 review corrections: finding 05 lock order and legacy import, mobile select-page control and checkbox state, operations matrix, old-schema wording (`docs/pr29-review-corrections.md`)
-- [ ] Owner decision 1: code approval of the draft PR (application only)
+- [x] Owner decision 1: code approval. PR #29 squash-merged as `f9540ac` (22 December 2026); production deployment verified; code freeze reinstated
 - [ ] Owner decision 2: hosted database step (backup, preflight, migration, verify) in the order in `docs/cms-setup.md` section 19
 - [ ] Owner decision 3: client showcase activation (which clients may be named)
 - [ ] Hosted verification of the preview and, after approval, the hosted database; real phones, Safari, Firefox, screen readers

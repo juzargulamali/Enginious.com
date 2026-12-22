@@ -442,7 +442,7 @@ The website serves the company profile at one stable address, **`/company-profil
 **Not covered by this:** any other file under `/wp-content/`. Only the one historical address is kept; all other old file addresses are ordinary 404s unless the owner decides otherwise.
 
 ## 19. Enhancement 04: CMS publishing and team workflows (migration `20261221000000_client_activation.sql`; NOT applied to any hosted database)
-**Status: proposed, on a draft branch. Nothing in this section has been run against a hosted database. Current production behaviour is described separately below; do not mix the two.**
+**Status: the application is merged and deployed (PR #29, `f9540ac`, 22 December 2026). The migration is NOT applied to any hosted database and nothing in this section has been run against one. Current hosted behaviour (without the migration) is described separately below; do not mix the two.**
 
 ### 19.1 Current production behaviour (unchanged until the owner approves a release)
 - The Clients section starts from the CMS only through **Review and publish imported content**: it publishes every imported draft at once and switches the section. If any draft fails a check the whole step stops. There is no way to start with a chosen few.
@@ -469,6 +469,21 @@ The website serves the company profile at one stable address, **`/company-profil
 4. **Hosted database approval**: apply `supabase/migrations/20261221000000_client_activation.sql` once (idempotent; a second run is harmless). It aborts with "Nothing was changed" if the earlier relationships migration is missing.
 5. **Verify**: run the preflight again. Section 1 is now `true | true`; section 5 totals are identical to step 2. Open Clients as an administrator: the "Start with selected clients" button is enabled.
 6. **Client showcase activation** is a third, separate decision (which clients may be named): nothing in this release chooses clients or records any permission.
+
+### 19.7 Final SQL files (permalinks at the merged commit `f9540ac`) and expected verification results
+- Preflight (read-only): https://github.com/juzargulamali/Enginious.com/blob/f9540ac8a60c2ac93f34b585e0aae39e6761f4c6/supabase/preflight/client_activation_preflight.sql
+- Migration: https://github.com/juzargulamali/Enginious.com/blob/f9540ac8a60c2ac93f34b585e0aae39e6761f4c6/supabase/migrations/20261221000000_client_activation.sql
+- Rollback: https://github.com/juzargulamali/Enginious.com/blob/f9540ac8a60c2ac93f34b585e0aae39e6761f4c6/supabase/rollback/client_activation_rollback.sql
+
+Expected results (checked on an isolated local database; hosted counts will differ, the true/false pattern must not):
+| Step | Expected |
+|---|---|
+| Preflight BEFORE | section 1: `false, false`; section 2: `true, true, true` (if any is false, STOP: a prerequisite migration is missing); section 3: `clients_already_on_cms` false before activation, plus counts of drafts, imported drafts and live clients; section 5 totals: record these four numbers; section 6: how many client drafts lack the name permission (they will be refused, by design) |
+| Migration | one transaction, no rows changed; running it a second time is harmless; it stops with "Nothing was changed" if a prerequisite is missing |
+| Preflight AFTER | section 1: `true, true`; sections 2, 3 and 4 as before; **section 5 identical to the BEFORE numbers**; section 6 as before |
+| Rollback BEFORE activation | runs without error; section 1 returns to `false, false`; `cms_publish`, `cms_unpublish`, `cms_archive` and `cms_publish_reviewed_import` are restored to their previous bodies; the migration can be applied again |
+| Rollback AFTER activation | stops with "STOPPED: Clients are already running from the CMS" and changes nothing. No override exists. Recovery is a separate reviewed owner-approved change (19.5) |
+These are the results of `scripts/test/client-activation-rollback.sh` (13 checks) on isolated databases.
 
 ### 19.5 Rollback
 - **Before activation (Clients not yet started from the CMS):** run `supabase/rollback/client_activation_rollback.sql`. It removes `cms_start_clients`, restores the previous `cms_publish` and drops the permission function. Tested locally: it runs, and the migration can be applied again afterwards.
