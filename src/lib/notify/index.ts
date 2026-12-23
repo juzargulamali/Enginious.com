@@ -1,6 +1,7 @@
 import "server-only";
 import { appendFile } from "node:fs/promises";
 import { briefRows, readEnquiry, type EnquiryRowLike } from "@/lib/enquiry";
+import { PROJECT_TYPES } from "@/content/site";
 
 /**
  * Enquiry notification adapter. A notification is an INTERNAL email to staff; visitors are never emailed from here.
@@ -76,7 +77,7 @@ export function enquiryEmail(e: EnquiryForEmail, adminUrl: string): NotifyMessag
   const lines = [
     `New enquiry ${e.reference} (${e.region.toUpperCase()})`, "",
     `Name: ${e.name}`, `Email: ${e.email}`, ...(e.company ? [`Company: ${e.company}`] : []), ...(e.country ? [`Project country: ${e.country}`] : []),
-    ...(e.project_type ? [`Type: ${e.project_type}`] : []), ...(e.event_date ? [`Event date: ${e.event_date}`] : []), ...(e.budget ? [`Budget: ${e.budget}`] : []),
+    ...(e.project_type ? [`Type: ${PROJECT_TYPES.find((t) => t.value === e.project_type)?.label ?? e.project_type}`] : []), ...(e.event_date ? [`Event date: ${e.event_date}`] : []), ...(e.budget ? [`Budget: ${e.budget}`] : []),
     ...(ref?.state === "confirmed" ? [`Reference project: ${ref.title ?? ref.slug} (/work/${ref.slug})`] : []),
     ...(ref?.state === "not_published" ? [`Reference project requested, but it was not a published project when this was sent (not confirmed): ${ref.slug ?? ref.id}`] : []),
     ...(ref?.state === "unchecked" ? [`Reference project as sent by the visitor (NOT checked): ${ref.slug ?? ref.id}`] : []),

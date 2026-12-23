@@ -39,6 +39,7 @@ const PAGES = ["/", "/work", "/technologies", "/company", "/solutions", "/uae", 
   const order = ["id=\"projects\"", "id=\"capabilities\"", "id=\"engineering\"", "id=\"technology\"", "id=\"global\"", "id=\"people\""].map((s) => r.text.indexOf(s));
   ok("home: selected work comes before the offers, then engineering and showroom, then the map and people", order.every((x) => x > 0) && order.every((x, i) => i === 0 || x > order[i - 1]), order.join(","));
   ok("home: the map intro uses the new sentence", /Our teams are based in Dubai, Riyadh and Poznań\. Explore where we.ve worked or choose an office to discuss your project\./.test(t));
+  ok("starter mode keeps the built-in reel picks and shows no detached proof figures", (r.text.match(/data-home-project/g) || []).length >= 4 && !/data-home-proof/.test(r.text));
   ok("header and footer: Insights is hidden while there are no public articles", !/href="\/insights"/.test(r.text));
   r = await get("/insights"); ok("/insights stays reachable with Work and Technologies links", r.status === 200 && /href="\/work"/.test(r.text) && /href="\/technologies"/.test(r.text));
   r = await get("/privacy"); ok("/privacy keeps its Provisional warning and noindex", /Provisional/.test(r.text) && /noindex/.test(r.text));
