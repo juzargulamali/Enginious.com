@@ -249,7 +249,10 @@ Home + Living Canvas, technologies showroom + Tri-Helix page, Work index + WHX c
 
 ## PR #32 final QA erratum
 - [x] Header Saved ideas button accessible name; Phase 6 and runners fail on failures; preflight section 7 null-safe; evidence gaps; corrected full run (61 of 61).
-- [ ] Independent review of the erratum; then the owner's three separate decisions (code merge, database application, content approval).
+- [x] Independent review of the erratum; code merge (PR #32, `3e924af`, 24 December 2026) and database application (owner-reported) done.
+- [ ] Owner content approval: company figures and privacy/retention wording (`OWN-E05-1`, `OWN-E05-2`, `OWN-E05-8`), then administrator Approve and Publish in Site settings.
+- [ ] Hosted QA still open: real phones, Safari, Firefox, screen readers, full hosted audit.
+- [ ] Code freeze is reinstated; any further change needs a new owner-authorised exception.
 
 ## Later
 - [ ] Experience composer (3D) only after core launch.
