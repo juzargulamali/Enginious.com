@@ -34,7 +34,7 @@ const inside = (art, box, tol = 0.6) => art[0] >= box[0] - tol && art[1] >= box[
   const b = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
   const p = await ctx.newPage();
-  const errors = []; p.on("pageerror", (e) => errors.push(e.message));
+  const errors = []; p.on("pageerror", (e) => errors.push(p.url().replace(BASE, "") + ": " + e.message.slice(0, 120)));
   await p.goto(BASE + "/admin/login"); await p.fill("#email", "editor@test.local"); await p.fill("#password", "correct-horse-battery"); await p.click('button[type="submit"]'); await p.waitForURL(/\/admin(?!\/login)/);
 
   console.log("== uploads: long thin and small logos are accepted");

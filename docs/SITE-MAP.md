@@ -127,12 +127,13 @@ An engineering navigation index: route or feature, where it starts, what it lean
 ## Enhancement 05 changes by route (draft, not merged; details in `docs/enhancement-05-report.md`)
 | Route or component | Change |
 |---|---|
-| `/` | Order and copy above; `CompanyFigures` below the hero (Site settings > Homepage company figures); map intro sentence; no office strip in the hero; "Explore our work" |
+| `/` | Order and copy above; `CompanyFigures` below the hero (Site settings > Homepage company figures); map intro sentence; no office strip in the hero; "Explore our work". Reel = published Featured projects when the CMS owns projects (starter mode keeps `REEL_SLUGS`); proof block only from verified outcomes of displayed projects; people preview (five, link to `/company/team`); showroom shows one exhibit with Previous, Next and a product choice |
 | `PlacesMap` (home) | No totals, count pills or published-project wording; legend Office / Delivery location / Selected; "Selected work in X", "Show more projects", "Featured technologies"; delivery-only places offer "Discuss a project in X" |
 | `/uae`, `/saudi-arabia`, `/europe` | No derived counts; "Selected locations"; selected work before capabilities; one local/Dubai label per group; process links to `/company#process`; deduplicated office line |
 | `/work`, `/work/[slug]`, `/technologies`, `/technologies/[slug]` | No totals or completion labels; "Matching examples" / "Matching technologies" only after a filter; place and year once (`lib/projectMeta.ts`); no "digital art" suffix |
 | `/solutions` | Slot assignment in `lib/offerings.ts`; distinct default intros; Contact buttons carry `?offer=`; repeated process becomes a Company link |
 | `/company` | New hero line; capabilities list replaced by a Solutions link; Leadership heading follows approved messages |
-| `/contact`, header | "Saved ideas"; no zero badge; new intro; "Opening or event date"; type "Experience centre or permanent installation" stored as `permanent` |
+| `/contact`, header | "Saved ideas"; no zero badge; new intro; "Opening or event date"; type "Experience centre or permanent installation" stored as `permanent` and labelled in staff email and inbox; one office choice (cards) plus non-interactive destination summary `[data-destination-summary]` |
+| `/careers` | No vacancy: honest text, no recruitment contact invented; vacancy: list with its own apply route |
 | `/insights`, header, footer | Link shown only while a public article exists (`features.insights`) |
-| `/privacy` | Optional owner wording (Site settings > Legal), approval cleared on any change |
+| `/privacy` | Optional owner wording (Site settings > Legal); retention always rendered once; custom notice replaces only the built-in notice sections; approval is a separate administrator action on the saved wording (`lib/privacy-text.ts`) |

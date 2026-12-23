@@ -20,7 +20,8 @@
 - [x] E05-04 homepage company figures in Site settings (manual values, administrator approval, hidden by default, staff-only evidence)
 - [x] E05-05/06/09 homepage sequence and copy, offering assignment diagnostics, Company hero and leadership heading, client copy
 - [x] E05-10/11 Saved ideas, empty-brief copy, Contact intents, Insights hidden until public articles, editable privacy wording with approval gate
-- [ ] Follow-up: lighter people preview on the homepage; one-experience-at-a-time showroom teaser; single office selector with destination summary on Contact
+- [x] PR #32 review: server-owned approvals for figures and privacy (R1 to R3), Home reel and proof from verified published data only (R4), lighter people preview, one showroom exhibit at a time, one office choice on Contact, Careers and Insights states, editor/isolation/journey/interaction e2e suites
+- [ ] **Release decision (owner):** close the direct-database approval boundary with a trigger (schema work, not authorised; proposal in `docs/enhancement-05-report.md`) or accept that trusted staff writing the database directly are outside the guarantee
 - [ ] **Owner:** approve company figures and privacy wording; decide on a fourth stored enquiry type (migration) for experience centres
 - [ ] **Team:** split the combined Solutions record and set Commercial offering on all three; remove typed counts from regional "At a glance" rows
 

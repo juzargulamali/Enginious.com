@@ -202,37 +202,46 @@ Branch `claude/hero-visual-enhancements`, baseline `main` at `bd23b03`, first re
 ## Enhancement 04 (CMS publishing and team workflows): local results, 21 December 2026
 Local stand-ins and synthetic data only; nothing hosted. Branch `claude/cms-workflow-04`. The complete per-suite table with pass counts is in `docs/enhancement-04-report.md` and the evidence ZIP (`logs/`). New suites: `cms-start-clients-db`, `cms-activation-e2e`, `cms-workflow-e2e`, `readiness-parity-e2e`, `lifecycle-matrix-e2e`, `redirect-batch-e2e`, `media-queue-e2e`, `enquiry-states-e2e`, `feature-visibility-e2e`, `previous-schema-e2e` (run with `SKIP_MIGRATION=20261221000000`), `e04-journey`, `e04-evidence`, and `scripts/test/client-activation-rollback.sh`. Database rules: `scripts/test/rls.sh` 228 pass. Skipped or not run: hosted checks; real devices; screen readers.
 
-## Enhancement 05 (visitor-facing copy, proof of scale, simpler journey) - local stand-ins only
+## Enhancement 05 (visitor-facing copy, proof of scale, simpler journey) - local stand-ins only, version 2 (after the review of `903e2e0`)
 
-Branch `claude/visitor-experience-05`, base `e0cf9fb` (main). All results are LOCAL (Postgres stand-in, mock auth/storage). Nothing was run against hosted systems. "Implemented in draft" only: nothing is published or verified on production.
+Branch `claude/visitor-experience-05`, base `e0cf9fb` (main). **Tested code SHA: `efd1aec3c0a5951e59806243edb07951fdbb424f`** (this document and the other docs advance the head after it; the diff from the tested SHA to the pushed head is documentation, the generated team checklist and one logging line in `logo-display-e2e.cjs` only). All results are LOCAL (Postgres stand-in, mock auth/storage, local mail sink, synthetic data). Nothing was run against hosted systems. "Implemented in draft" only: nothing is published or verified on production. Environment: Linux container, Node 22, Next.js 16.3.8 production build, desktop Chromium (emulated devices), YouTube hosts blocked.
 
-| Check | Result |
+| Check (final run, fresh database and build per suite) | Result |
 | --- | --- |
 | `npx tsc --noEmit`, `npx eslint src` | clean |
-| `npm test` (node --test units, incl. new projectMeta, company-figures, offerings, privacy-text) | 345 pass, 0 fail |
-| New `visitor-e05-e2e` (14 pages x 19 forbidden count/jargon patterns, home order, Insights hidden, map, figures lifecycle through the real editor) | 47 pass, 0 fail |
-| public, herokit, herokit-map-mobile, phase4-fix, phase5 | 50 / 353 / 140 / 76 / 142 pass, 0 fail |
-| phase3, phase4, correction, site-fixes, regions, logo-display, feature-visibility, brand, enquiry, cms-workflow, admin, reference | all pass after the assertion updates below (last clean runs recorded in the PR) |
-| visual-fixes-e2e | see "Pre-existing failures" |
+| `npm test` (node units) | 351 pass, 0 fail |
+| `visitor-e05-e2e` (copy and numbers rule on 14 pages, order, map, Insights hidden) | 33 pass |
+| **new** `visitor-e05-editor-e2e` (real administrator and editor sessions: figures add, save, explicit approve, publish, rename clears approval, evidence follows rename, stale tab, forged flags refused at publish, restore, 3 to 2 to 1, privacy pair, retention and notice each once, approval withdrawn by edit, anonymous HTML, RSC and public JSON checked for a sentinel evidence string) | 43 pass |
+| **new** `visitor-e05-journey-e2e` (figures block identical after project, technology, profile and article create, publish, unpublish; fourth year figure; Insights 0, draft, published, unpublished in desktop nav, compact menu, footer, direct route; Home reel authoritative, reorder, unpublish, rename, proof from verified outcomes only; Careers both states; Contact offers, Back and Forward, local mail sink, inbox label; showroom and people preview) | 49 pass |
+| **new** `visitor-e05-interaction-e2e` (7 widths x text 100% and 200% x pointer, touch, reduced motion = 42 states, 42 completed) | 392 pass |
+| public, phase3, phase4, phase4-fix, phase5, correction, site-fixes, regions | 50, 71, 69, 76, 142, 60, 131, 34 pass |
+| herokit, herokit-map-mobile, herokit-motion, herokit-cosmetic | 353, 140, 16, 75 pass |
+| brand, enquiry, enquiry-states, feature-visibility, cms-workflow, cms-activation, admin, reference, health, media, selection, showroom-lifecycle | 197, 39, 13, 14, 67, 31, 27, 56, 97, 82, 177, 16 pass |
+| `seo-audit.sh` (closed and simulated launch) | 29 pass, 0 fail (closed 13 + open 28 in the first run, one thin Insights page found and fixed) |
+| `logo-display-e2e` | **one failed run** (175 pass, 1 fail: React hydration error #418 on an unidentified page) then 176 pass, 0 fail on four consecutive reruns. Not reproduced, root cause not established; the suite now logs the page URL. Treat as an open observation |
+| `visual-fixes-e2e` with its documented fixtures (`visual-fixes-setup.cjs`, then `clients`, `eight`, `shared`) | branch: starter 466, published 466, eight 63, shared 63 pass, 0 fail. Unchanged main (starter and published): 466 and 466 pass with its original assertions |
+| Responsive and enlarged-text audit, 24 routes, widths 320, 360, 390, 768, 1024, 1440, 1920, text 100, 125, 150, 200%, plus 3 landscape sizes and 2 zoom cases | expected 1,008 states, completed 1,008, 0 sideways, 0 clipped, 0 cut off, 0 errors (strict). Per width logs in the evidence ZIP; each width is a checkpoint |
+| Home performance, same fixture database, alternating runs, median of 9 | CLS 0.0000 main and branch at 1440 and 390; LCP 188 vs 196 ms (1440), 136 vs 128 ms (390); DCL 111 vs 113 and 95 vs 96 ms. Page-load table for six pages in the ZIP; differences are noise |
 
-### Assertions changed (each justified by an intended E05 behaviour change)
+`visual-fixes-e2e` run through `e2e.sh` alone (without its setup script) fails on both main and branch: that is an invalid invocation, not a defect on either side. The earlier report that main had "46 failing checks" came from that invalid invocation and is withdrawn. The final chain run of it is kept in the ZIP and marked invalid.
+
+### Assertions changed (each justified by an intended E05 behaviour change; the original assertions are in git history)
 
 | File | Change | Why |
 | --- | --- | --- |
 | phase3-e2e | catalogue prints no total; "Matching examples: 1" | E05-01/07/08 numbers rule |
-| phase4-e2e | home order projects before capabilities; map shows no totals or count pills | E05-05, E05-01/02 |
-| phase4-fix-e2e | brief badge absent when empty; map has no counters; two marker kinds (office, delivery); technology list counted by rows; "Matching technologies: N" only when filtering | E05-10, E05-02, E05-01 |
+| phase4-e2e | home order projects before capabilities; map shows no totals or count pills; Home reel shows exactly the Featured projects | E05-05, E05-01/02, R4 |
+| phase4-fix-e2e | brief badge absent when empty; map has no counters; two marker kinds; technology list counted by rows | E05-10, E05-02, E05-01 |
 | phase5-e2e | no zero badge on the brief menu | E05-10 |
-| correction-e2e, site-fixes-e2e | "Matching examples: N", "Clear filters", "No examples match", "Explore our work", category pills removed | E05-01/07 |
+| correction-e2e, site-fixes-e2e | "Matching examples: N", "Clear filters", "Explore our work"; all eight marked technologies give eight exhibits with exactly one shown | E05-01/07, E05-05 |
 | regions-e2e | an inherited process is one link to `/company#process` | E05-03 |
-| visual-fixes-e2e | menu has 9 links (Insights hidden with no public articles); "Explore our work"; per-row Country label removed | E05-11, E05-09, E05-02 |
-| herokit-map-mobile-e2e | uses the Dubai row; project reachability no longer reads a printed count | E05-01 |
+| visual-fixes-e2e | menu checks named destinations instead of a global count (Insights absent without an article); brief badge optional when empty; year shown once (title or after the place); client prompt "Explore selected collaborations."; per-row Country label removed | E05-11, E05-10, E05-01, E05-09, E05-02 |
+| herokit-map-mobile-e2e | Dubai row; no printed count | E05-01 |
 | logo-display-e2e | "Selected collaboration" | E05-09 |
+| reference-e2e | one office choice; destination summary | E05-10 |
 
-### Pre-existing failures (unchanged main, same fixtures)
-
-`visual-fixes-e2e` fails on unchanged main `e0cf9fb` with the same fixtures (46 failing checks across widths: map chips expanded and named, clients starter fixture, company CMS sequence, brief counts). These are the same checks that still fail on the branch; they are fixture-related and not caused by Enhancement 05. Log kept in the evidence ZIP. Not fixed here (out of scope).
+### Product defects found by the new tests and fixed
+Company hero line overflowed at 1200 px and wider (copy shortened); `/insights` neutral page had too little text for the crawl check; the staff email printed the stored value "permanent" instead of the label; the harness could start a suite while the previous server still held the port.
 
 ### Not tested or not done
-
-Before/after screenshots at all required widths, 200% text and reduced-motion audits are in the evidence ZIP only where listed in the PR. Home performance and layout shift were not re-measured against main. The lighter people preview, one-at-a-time showroom teaser and single office selector on Contact are not implemented (see `docs/enhancement-05-report.md`).
+Hosted preview pages, real phones, Safari, Firefox, screen readers, real photographs and videos (YouTube blocked), field performance. The direct-database approval boundary is documented, not closed (needs a trigger; see `docs/enhancement-05-report.md`). Evidence is synthetic.
