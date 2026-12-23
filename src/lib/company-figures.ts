@@ -57,34 +57,81 @@ export function validateFigures(data: Row, year = new Date().getUTCFullYear()): 
   return errors;
 }
 
-const unchanged = (a: Row, b: Row) =>
-  norm(text(a.label, 200)) === norm(text(b.label, 200)) && a.value === b.value && (a.kind === "year" ? "year" : "number") === (b.kind === "year" ? "year" : "number")
-  && (a.suffix === "+" ? "+" : "") === (b.suffix === "+" ? "+" : "") && text(a.unit, 200) === text(b.unit, 200);
+/** What an approval covers: the claim as a visitor reads it. Label case and spacing do not matter; value, kind, suffix and note do. */
+export function figureFingerprint(r: Row): string {
+  const kind = r.kind === "year" ? "year" : "number";
+  const s = [norm(text(r.label, 200)), String(r.value ?? ""), kind, r.suffix === "+" ? "+" : "", text(r.unit, 200)].join("\u0000");
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, "0");
+}
+
+const ID_RE = /^fg_[a-z0-9]{10,24}$/;
+const newId = () => "fg_" + (globalThis.crypto?.randomUUID?.().replace(/-/g, "").slice(0, 14) ?? Math.random().toString(36).slice(2, 16).padEnd(14, "0"));
+/** The server-held record of which exact claim an administrator approved, per stable row id. Internal; never public. */
+export type FigureLedger = { id: string; fp: string }[];
+const ledgerOf = (v: unknown): FigureLedger => (Array.isArray(v) ? v.filter((e): e is { id: string; fp: string } => typeof e?.id === "string" && typeof e?.fp === "string") : []);
 
 /**
- * The approval rule, applied on the server at every save of the settings (never trusted from the browser).
- *  - An approval stays only while the figure is exactly what was approved (same label, value, kind, suffix and note).
- *  - Changing any of those clears it, whoever saves.
- *  - Ticking "approved" on a figure that was not approved needs an administrator; an editor's tick is cleared.
- * Returns the rows to store and plain messages for anything that was cleared.
+ * Server-owned approval rule, applied at every save of Site settings. The browser cannot grant an approval here.
+ *  - Every row gets a stable id. An id the stored draft does not know, or one used twice, is replaced (a copied or new row is a new row).
+ *  - A row keeps its approval only while its claim is exactly the one approved (checked against the server's ledger, not the checkbox).
+ *  - Renaming, changing the value, kind, suffix or note, or any approval that has no ledger entry (legacy rows) clears it.
+ *  - New approval happens only through approveFigure (an explicit administrator action on the SAVED claim).
  */
-export function applyFigureApproval(prev: unknown, next: Row[], isAdministrator: boolean): { rows: Row[]; notes: string[] } {
-  const before = rows(prev);
+export function saveFigures(prevData: Row | null | undefined, next: Row[]): { rows: Row[]; ledger: FigureLedger; notes: string[] } {
+  const before = rows(prevData?.company_figures);
+  const known = new Set(before.map((b) => b.id).filter((i): i is string => typeof i === "string" && ID_RE.test(i)));
+  const led = ledgerOf(prevData?._figures_approved);
+  const used = new Set<string>();
   const notes: string[] = [];
+  const ledger: FigureLedger = [];
   const out = next.map((r) => {
-    const asked = r.approved === true;
-    const old = before.find((b) => norm(text(b.label, 200)) === norm(text(r.label, 200)) && b.approved === true);
-    if (!asked) return { ...r, approved: false };
-    if (old) {
-      if (unchanged(old, r)) return { ...r, approved: true };
-      notes.push(`"${text(r.label, 40)}" changed, so its approval was cleared. It needs a fresh approval.`);
-      return { ...r, approved: false };
-    }
-    // Same label seen as approved but renamed counts as new: the approval was for the old claim.
-    if (!isAdministrator) { notes.push(`"${text(r.label, 40)}" was not approved: only an administrator can approve a company figure.`); return { ...r, approved: false }; }
-    return { ...r, approved: true };
+    let id = typeof r.id === "string" && ID_RE.test(r.id) && known.has(r.id) && !used.has(r.id) ? r.id : "";
+    if (!id) { do id = newId(); while (used.has(id) || known.has(id)); }
+    used.add(id);
+    const entry = led.find((e) => e.id === id);
+    const wasApproved = !!entry && before.some((b) => b.id === id && figureFingerprint(b) === entry.fp);
+    const row: Row = { ...r, id, approved: false };
+    if (wasApproved && entry!.fp === figureFingerprint(row)) { row.approved = true; ledger.push({ id, fp: entry!.fp }); }
+    else if (r.approved === true || wasApproved) notes.push(wasApproved ? `"${text(r.label, 40)}" changed, so its approval was cleared. Save it, then approve the saved figure.` : `"${text(r.label, 40)}" was not approved. Approving is a separate step: save the figure, then use Approve (administrators only).`);
+    return row;
   });
-  return { rows: out, notes };
+  return { rows: out, ledger, notes };
+}
+
+/** Explicit administrator approval of one SAVED figure, identified by id and the fingerprint the administrator saw. */
+export function approveFigure(data: Row, rowId: string, seenFp: string, isAdministrator: boolean, year = new Date().getUTCFullYear()): { ok: true; rows: Row[]; ledger: FigureLedger } | { ok: false; error: string } {
+  if (!isAdministrator) return { ok: false, error: "Only an administrator can approve a company figure." };
+  const list = rows(data.company_figures);
+  const row = list.find((r) => r.id === rowId);
+  if (!row) return { ok: false, error: "That figure is not in the saved draft. Save it first." };
+  const problem = figureRowProblem(row, year);
+  if (problem) return { ok: false, error: `It cannot be approved yet: ${problem}` };
+  if (figureFingerprint(row) !== seenFp) return { ok: false, error: "The saved figure is different from the one you reviewed. Reload and review it again." };
+  const ledger = ledgerOf(data._figures_approved).filter((e) => e.id !== rowId);
+  ledger.push({ id: rowId, fp: seenFp });
+  return { ok: true, rows: list.map((r) => (r.id === rowId ? { ...r, approved: true } : r)), ledger };
+}
+
+/** Approvals that are ticked but not backed by the server's record of an administrator approval of this exact claim (legacy, imported, restored or edited elsewhere). */
+export function unverifiedFigureApprovals(data: Row | null | undefined): string[] {
+  const led = ledgerOf(data?._figures_approved);
+  return rows(data?.company_figures).filter((r) => r.approved === true && !(typeof r.id === "string" && led.some((e) => e.id === r.id && e.fp === figureFingerprint(r)))).map((r) => text(r.label, 40) || "(no label)");
+}
+export function clearFigureApprovals(data: Row, onlyUnverified = true): Row {
+  const led = ledgerOf(data._figures_approved);
+  const list = rows(data.company_figures).map((r) => (r.approved === true && (!onlyUnverified || !(typeof r.id === "string" && led.some((e) => e.id === r.id && e.fp === figureFingerprint(r)))) ? { ...r, approved: false } : r));
+  const keep = onlyUnverified ? led.filter((e) => list.some((r) => r.id === e.id && r.approved === true)) : [];
+  return { ...data, company_figures: list, _figures_approved: keep };
+}
+
+/** Restricted evidence rows follow a figure when it is renamed (same id), so a source reference never ends up under the wrong or no figure. */
+export function followRenames(prevData: Row | null | undefined, nextRows: Row[], evidence: unknown): Row[] {
+  const prevById = new Map(rows(prevData?.company_figures).filter((r) => typeof r.id === "string").map((r) => [r.id as string, norm(text(r.label, 200))]));
+  const rename = new Map<string, string>();
+  for (const r of nextRows) { const old = typeof r.id === "string" ? prevById.get(r.id) : undefined; const now = norm(text(r.label, 200)); if (old && old !== now) rename.set(old, text(r.label, 40)); }
+  return rows(evidence).map((e) => { const k = norm(text(e.label, 200)); return rename.has(k) ? { ...e, label: rename.get(k) } : e; });
 }
 
 /** Figures the public page may show. Hidden, unapproved, invalid, duplicate and surplus rows are dropped; fewer than two left means no row at all. */

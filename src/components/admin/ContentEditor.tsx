@@ -5,6 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { archiveItem, checkSlug, deleteItem, publishItem, restoreItem, restoreRevision, saveDraft, unpublishItem } from "@/app/(admin)/admin/actions/content";
 import { FieldInput } from "./fields/Fields";
+import { approveSetting } from "@/app/(admin)/admin/actions/content";
+import { figureFingerprint, figureRowProblem } from "@/lib/company-figures";
+import { privacyPairComplete, textFingerprint } from "@/lib/privacy-text";
 import { ShowroomPreview } from "./ShowroomPreview";
 import { SearchPreview } from "./SearchPreview";
 import { VideoCheck } from "./VideoCheck";
@@ -49,6 +52,23 @@ function clearRecovery(id: string) { try { window.localStorage.removeItem(recove
 const showValue = (v: unknown) => { const t = v === undefined ? "(empty)" : typeof v === "string" ? v : JSON.stringify(v, null, 1); return t.length > 1500 ? `${t.slice(0, 1500)} ...` : t; };
 
 const stateOf = (i: EditorItem): State => ({ title: i.title, slug: i.slug, data: i.data, sortOrder: i.sortOrder, featured: i.featured });
+
+type Auth = { privacy_status: string; company_figures: unknown[] };
+const FIGURE_CLAIM = (r: Record<string, unknown>) => JSON.stringify([r.label, r.value, r.kind, r.suffix, r.unit, r.visible]);
+/** Applies the server's approval decisions to the live editor state: ids and approved flags for the rows that were saved, nothing else. Rows edited since the save keep their edits and lose any approval. */
+function mergeAuthoritative<T extends { data: Record<string, unknown> }>(saved: T, live: T, auth: Auth): T {
+  const sRows = (Array.isArray(saved.data.company_figures) ? saved.data.company_figures : []) as Record<string, unknown>[];
+  const lRows = (Array.isArray(live.data.company_figures) ? live.data.company_figures : []) as Record<string, unknown>[];
+  const aRows = auth.company_figures as Record<string, unknown>[];
+  const same = sRows.length === lRows.length && lRows.length === aRows.length;
+  const rows = lRows.map((l, i) => {
+    if (!same) return { ...l, approved: false };
+    return FIGURE_CLAIM(l) === FIGURE_CLAIM(sRows[i]) ? aRows[i] : { ...l, id: aRows[i]?.id ?? l.id, approved: false };
+  });
+  const data = { ...live.data, privacy_status: auth.privacy_status } as Record<string, unknown>;
+  if (rows.length) data.company_figures = rows;
+  return { ...live, data };
+}
 
 export function ContentEditor({ activationRequired, item, def, media, refs, revisions, role, builtInCategories, review, panels, liveProblems = [], seoFallbackKeys = [] }: { activationRequired?: boolean; item: EditorItem; def: EditorDef; media: MediaOption[]; refs: RefMap; revisions: EditorRevision[]; role: "administrator" | "editor"; builtInCategories?: TechCategoryDef[]; review?: ReviewContext; /** Server-rendered panels: draft versus live, and where this record is used. */ panels?: { compare?: React.ReactNode; usedBy?: React.ReactNode }; /** Review notes on the LIVE copy (problems visitors can meet now). */ liveProblems?: string[]; seoFallbackKeys?: string[] }) {
   const router = useRouter();
@@ -159,10 +179,12 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
     const r = await saveDraft({ id: item.id, expectedVersion: version, title: cur.title, slug: cur.slug, data: cur.data, sortOrder: cur.sortOrder, featured: cur.featured });
     if (r.ok) {
       setVersion(r.data.version);
-      // A company figure whose approval the server cleared must show as cleared here too, or the next save would approve it again by accident.
-      const next = r.data.figures ? { ...cur, data: { ...cur.data, company_figures: r.data.figures } } : cur;
-      if (r.data.figures) setState(next as typeof cur);
-      setBaseline(JSON.stringify(next));
+      // The server decides every approval. Show exactly that, without overwriting anything typed while this save was in flight.
+      const auth = r.data.authoritative;
+      const merged = auth ? mergeAuthoritative(cur, stateRef.current, auth) : null;
+      const snap = auth ? { ...cur, data: { ...cur.data, privacy_status: auth.privacy_status, ...(auth.company_figures.length ? { company_figures: auth.company_figures } : {}) } } : cur;
+      if (merged) { stateRef.current = merged as typeof cur; setState(merged as typeof cur); }
+      setBaseline(JSON.stringify(snap));
       setErrors({});
       setSave({ s: "saved", text: `Saved ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` });
       if (!recovery) clearRecovery(item.id);
@@ -375,7 +397,7 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
           {groups.map((g) => { const open = !closed[g.name] || groupHasError(g); return (
             <fieldset className="adm-fieldset" key={g.name} id={gid(g.name)} data-group={g.name} data-open={open}>
               <legend><button type="button" className="ed-fold" aria-expanded={open} onClick={() => setFolded({ ...closed, [g.name]: open })}>{g.name} <span className="adm-muted">{g.fields.every((f) => f.internal) ? "internal, never public · " : ""}{g.fields.filter(filled).length} of {g.fields.length} filled</span></button></legend>
-              {open && g.fields.map((f) => (
+              {open && g.fields.filter((f) => !f.hidden).map((f) => (
                 <div key={f.key} style={{ display: "grid", gap: 6 }}>
                   <FieldInput field={f} value={state.data[f.key]} onChange={(v) => setData(f.key, v)} error={errors[f.key]} errors={errors} path={f.key} media={media} refs={refs} siblings={state.data} itemTitle={state.title} relationship={typeof state.data.relationship === "string" ? state.data.relationship : undefined} savedVersion={version} />
                   {f.video && f.type === "url" && <VideoCheck url={str(f.key)} />}
@@ -389,6 +411,44 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
             <fieldset className="adm-fieldset" data-search-preview>
               <legend>Search and sharing preview</legend>
               <SearchPreview title={state.title} seoTitle={str("seo_title")} description={str("seo_description")} fallbackDescription={seoFallbackKeys.map(str).find(Boolean)} path={def.publicPath} siteName="Enginious" imageUrl={(() => { const idv = str("seo_image") ?? str("video_poster") ?? str("cover"); return idv ? media.find((m) => m.id === idv)?.thumb ?? undefined : undefined; })()} noindex={state.data.seo_noindex === true} />
+            </fieldset>
+          )}
+          {item.type === "setting" && item.slug === "site" && (
+            <fieldset className="adm-fieldset" data-approvals>
+              <legend>Approvals (company figures and privacy wording)</legend>
+              <p className="adm-help">Saving never approves anything. An administrator approves the <b>saved</b> version here. Changing an approved figure or the privacy wording clears its approval.{dirty ? " You have unsaved changes: save first, then approve." : ""}</p>
+              {(() => {
+                const figs = (Array.isArray(state.data.company_figures) ? state.data.company_figures : []) as Record<string, unknown>[];
+                const pStatus = state.data.privacy_status === "approved" ? "approved" : "provisional";
+                const canApprove = role === "administrator" && !dirty && !pending;
+                const approve = (kind: "privacy" | "figure", fingerprint: string, rowId?: string) => start(async () => {
+                  const r = await approveSetting({ id: item.id, expectedVersion: version, kind, rowId, fingerprint });
+                  if (r.ok) {
+                    setVersion(r.data.version);
+                    const next = mergeAuthoritative(stateRef.current, stateRef.current, r.data.authoritative);
+                    stateRef.current = next as typeof stateRef.current; setState(next as typeof stateRef.current); setBaseline(JSON.stringify(next));
+                    setBanner({ kind: "ok", text: "Approved. Publish to make it live." }); router.refresh();
+                  } else setBanner({ kind: "error", text: r.error, reload: r.code === "conflict" });
+                });
+                return <>
+                  <ul data-approval-list style={{ listStyle: "none", padding: 0, display: "grid", gap: 8 }}>
+                    {figs.map((r, i) => {
+                      const label = typeof r.label === "string" && r.label ? r.label : `Figure ${i + 1}`;
+                      const problem = figureRowProblem(r);
+                      const saved = typeof r.id === "string";
+                      return <li key={String(r.id ?? i)} data-figure-approval={String(r.id ?? "")} data-state={r.approved === true ? "approved" : "not-approved"}>
+                        <b>{label}</b>: {r.approved === true ? "approved" : "not approved"}{r.approved === true ? "" : problem ? ` (${problem})` : !saved ? " (save it first)" : ""}
+                        {r.approved !== true && saved && !problem && role === "administrator" && <> <button type="button" className="adm-btn adm-btn-sm" disabled={!canApprove} onClick={() => approve("figure", figureFingerprint(r), String(r.id))}>Approve this saved figure</button></>}
+                      </li>;
+                    })}
+                    <li data-privacy-approval data-state={pStatus}>
+                      <b>Privacy wording</b>: {pStatus === "approved" ? "approved" : "provisional"}{pStatus !== "approved" && !privacyPairComplete(state.data) ? " (write both the notice and the retention wording, and save, before it can be approved)" : ""}
+                      {pStatus !== "approved" && privacyPairComplete(state.data) && role === "administrator" && <> <button type="button" className="adm-btn adm-btn-sm" disabled={!canApprove} onClick={() => approve("privacy", textFingerprint(state.data.privacy_notice_text, state.data.privacy_retention_text))}>Approve the saved wording</button></>}
+                    </li>
+                  </ul>
+                  {role !== "administrator" && <p className="adm-help">Only an administrator can approve. You can still edit and save drafts.</p>}
+                </>;
+              })()}
             </fieldset>
           )}
           <div className="adm-savebar" role="region" aria-label="Save">

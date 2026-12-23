@@ -1,8 +1,8 @@
 "use server";
 
 
-import { applyFigureApproval } from "@/lib/company-figures";
-import { applyPrivacyApproval } from "@/lib/privacy-text";
+import { approveFigure, clearFigureApprovals, followRenames, saveFigures, unverifiedFigureApprovals } from "@/lib/company-figures";
+import { approvePrivacy, clearPrivacyApproval, privacyApprovalProblem, savePrivacy } from "@/lib/privacy-text";
 import { FIT_SPACES, finderDefaultDraft, resolveFinder } from "@/lib/finder";
 import { readSlugEvidence } from "@/lib/cms/slug-evidence";
 import { revalidatePath, updateTag } from "next/cache";
@@ -99,7 +99,10 @@ async function settingListErrors(sb: Sb, prev: Data | null | undefined, next: { 
 }
 const LISTS_UNREADABLE = "The records that use these lists could not be read, so nothing was changed. Try again in a moment.";
 
-export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version: number; updatedAt: string; notes?: string[]; figures?: unknown[] }>> {
+/** What the server decided for the approval fields of Site settings, returned after every save so the editor shows exactly that. Public-safe: no fingerprints, no evidence. */
+export type Authoritative = { privacy_status: string; company_figures: unknown[] };
+
+export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version: number; updatedAt: string; notes?: string[]; authoritative?: Authoritative }>> {
   let staff;
   try { staff = await assertStaff(); } catch (e) { return authFail(e); }
   const sb = await supabaseUser();
@@ -138,20 +141,20 @@ export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version:
   }
   if (Object.keys(errors).length) return fail("Some fields need attention before this can be saved.", "validation", errors);
 
-  // Company figures: the approval is decided here from the stored draft and the signed-in role, never taken from the browser.
+  // Company figures and privacy wording: approval is decided here from the stored draft, never from the browser. A save can keep an approval
+  // (only while the claim is exactly the approved one) or clear it; it never grants one. Approving is a separate administrator action.
   let figureNotes: string[] = [];
-  if (def.type === "setting" && item.slug === "site" && Array.isArray(data.company_figures)) {
-    const r = applyFigureApproval(item.draft?.company_figures, data.company_figures as Data[], staff.role === "administrator");
-    data.company_figures = r.rows as unknown as Data[string];
-    figureNotes = r.notes;
-  }
-
-  // Privacy wording: "approved" only stays while it matches the exact wording that was approved, and only an administrator can grant it.
+  let authoritative: Authoritative | undefined;
   if (def.type === "setting" && item.slug === "site") {
-    const r = applyPrivacyApproval(item.draft, data, staff.role === "administrator");
-    for (const k of Object.keys(data)) if (!(k in r.data)) delete data[k]; // r.data may be the same object as data
+    const prevD = (item.draft ?? null) as Data | null;
+    const f = saveFigures(prevD, Array.isArray(data.company_figures) ? (data.company_figures as Data[]) : []);
+    if (f.rows.length) { data.company_figures = f.rows as unknown as Data[string]; data._figures_approved = f.ledger as unknown as Data[string]; } else { delete data.company_figures; delete data._figures_approved; }
+    if (Array.isArray(data._figures_evidence)) data._figures_evidence = followRenames(prevD, f.rows, data._figures_evidence) as unknown as Data[string];
+    const r = savePrivacy(prevD, data);
+    for (const k of Object.keys(data)) if (!(k in r.data)) delete data[k];
     Object.assign(data, r.data);
-    if (r.notes.length) figureNotes = [...figureNotes, ...r.notes];
+    figureNotes = [...f.notes, ...r.notes];
+    authoritative = { privacy_status: (data.privacy_status as string) ?? "provisional", company_figures: (data.company_figures as unknown[]) ?? [] };
   }
 
   // A client's logo display settings: the measured visible areas are measured again here from the stored files, never taken from the browser.
@@ -172,7 +175,7 @@ export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version:
     return fail(f.code === "conflict" ? `The slug "${slug}" is already used.` : f.error, f.code, f.code === "conflict" ? { slug: "Already in use. Choose another slug." } : undefined);
   }
   if (!rows || rows.length === 0) return fail("Someone else saved changes to this item after you opened it. Reload to see their version before saving yours.", "conflict");
-  return { ok: true, data: { version: rows[0].version as number, updatedAt: rows[0].updated_at as string, ...(figureNotes.length ? { notes: figureNotes, figures: data.company_figures as unknown[] } : {}) } };
+  return { ok: true, data: { version: rows[0].version as number, updatedAt: rows[0].updated_at as string, ...(figureNotes.length ? { notes: figureNotes } : {}), ...(authoritative ? { authoritative } : {}) } };
 }
 
 /** The records a set of link slugs / ids could stand for: every item holding one of the slugs, plus the items with the given ids. Null when a read fails. */
@@ -233,6 +236,17 @@ export async function publishItem(id: string): Promise<ActionResult<{ version: n
     const keep = new Set(resolveTechCategories(checked.value.data.technology_categories).map((c) => c.key));
     const blocked = live.value.filter((c) => !keep.has(c.key)).map((c) => ({ c, names: ((used.data ?? []) as { title: string; data: Data }[]).filter((t) => t.data?.category === c.key).map((t) => t.title) })).filter((x) => x.names.length);
     if (blocked.length) errors.technology_categories = blocked.map((x) => `The category "${x.c.label}" is still used by ${x.names.length} published technolog${x.names.length === 1 ? "y" : "ies"} (${x.names.slice(0, 6).join(", ")}${x.names.length > 6 ? ", ..." : ""}). Move ${x.names.length === 1 ? "it" : "them"} to another category first, or keep this category.`).join(" ");
+  }
+  if (def.type === "setting" && item.slug === "site") {
+    // Approvals must be backed by the server's own record of an administrator approving this exact wording or figure. Anything else (legacy flags,
+    // a draft written outside the editor) is cleared in the draft and the publish is refused, so it cannot go live looking approved.
+    const bad = [...unverifiedFigureApprovals(item.draft), ...(privacyApprovalProblem(item.draft) ? ["privacy notice"] : [])];
+    if (bad.length) {
+      let fixed = clearFigureApprovals(item.draft as Data, true) as Data;
+      if (privacyApprovalProblem(item.draft)) fixed = clearPrivacyApproval(fixed) as Data;
+      const up = await sb.from("content_items").update({ draft: fixed }).eq("id", id).eq("version", item.version).select("version");
+      return fail(`Not published. ${bad.join(", ")} ${bad.length === 1 ? "was" : "were"} marked approved without an administrator approving the saved version, so the approval has been cleared${up.error ? " (could not be cleared automatically: reload and check)" : ""}. Reload this page, have an administrator approve what should be approved, then publish.`, "conflict");
+    }
   }
   if (def.type === "setting" && item.slug === "site") {
     // Publishing may not take a tag or an industry away from records that carry it (compared with what is public now).
@@ -296,6 +310,14 @@ export async function restoreRevision(id: string, revisionId: number): Promise<A
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
   const { error } = await sb.rpc("cms_restore_revision", { p_id: id, p_revision_id: revisionId });
   if (error) { const f = friendlyDbError(error); return fail(f.error, f.code); }
+  // A restored draft never carries an approval: an old revision may hold flags that were withdrawn since.
+  const after = await getItem(id);
+  if (after && after.type === "setting" && after.slug === "site" && after.draft) {
+    let d = clearFigureApprovals(after.draft as Data, false) as Data;
+    d = clearPrivacyApproval(d) as Data;
+    const up = await sb.from("content_items").update({ draft: d }).eq("id", id).eq("version", after.version).select("version");
+    if (up.error) return fail("The revision was restored, but its approvals could not be cleared. Reload and check the Approvals panel before publishing.", "unavailable");
+  }
   return { ok: true };
 }
 
@@ -584,4 +606,32 @@ export async function saveSuitability(input: { field: string; rows: { id: string
   }
   revalidatePath("/admin/finder");
   return { ok: true, data: { results: results.map((r) => ({ ...r, kind: bulkKind(r) })) } };
+}
+
+
+/** Explicit administrator approval of ONE saved company figure or of the saved privacy wording. Never part of a save. */
+export async function approveSetting(input: { id: string; expectedVersion: number; kind: "privacy" | "figure"; rowId?: string; fingerprint: string }): Promise<ActionResult<{ version: number; authoritative: Authoritative }>> {
+  let staff;
+  try { staff = await assertStaff(); } catch (e) { return authFail(e); }
+  if (staff.role !== "administrator") return fail("Only an administrator can approve this.", "forbidden");
+  const sb = await supabaseUser();
+  if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
+  const item = await getItem(input.id);
+  if (!item || item.type !== "setting" || item.slug !== "site") return fail("That item no longer exists.", "not_found");
+  if (item.version !== input.expectedVersion) return fail("Someone saved changes after you opened this page. Reload and review what is saved before approving.", "conflict");
+  const draft = (item.draft ?? {}) as Data;
+  let next: Data;
+  if (input.kind === "privacy") {
+    const r = approvePrivacy(draft, input.fingerprint, true);
+    if (!r.ok) return fail(r.error, "validation");
+    next = r.data as Data;
+  } else {
+    const r = approveFigure(draft, input.rowId ?? "", input.fingerprint, true);
+    if (!r.ok) return fail(r.error, "validation");
+    next = { ...draft, company_figures: r.rows as unknown as Data[string], _figures_approved: r.ledger as unknown as Data[string] };
+  }
+  const { data: rows, error } = await sb.from("content_items").update({ draft: next }).eq("id", input.id).eq("version", input.expectedVersion).select("version");
+  if (error) { const f = friendlyDbError(error); return fail(f.error, f.code); }
+  if (!rows || rows.length === 0) return fail("Someone saved changes after you opened this page. Reload and review what is saved before approving.", "conflict");
+  return { ok: true, data: { version: rows[0].version as number, authoritative: { privacy_status: (next.privacy_status as string) ?? "provisional", company_figures: (next.company_figures as unknown[]) ?? [] } } };
 }

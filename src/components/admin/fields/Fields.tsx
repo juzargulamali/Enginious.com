@@ -261,7 +261,7 @@ export function FieldInput(props: FieldProps) {
           <div className="adm-rep" role="group" aria-label={field.label}>
             {rows.map((row, i) => (
               <div className="adm-rep-row" key={i}>
-                {(field.fields ?? []).map((sf) => (
+                {(field.fields ?? []).filter((sf) => !sf.hidden).map((sf) => (
                   <FieldInput key={sf.key} field={sf} value={row[sf.key]} onChange={(v) => set(i, sf.key, v)} error={errors[`${path}.${i}.${sf.key}`]} errors={errors} path={`${path}.${i}.${sf.key}`} media={media} refs={refs} />
                 ))}
                 <div className="row-actions">
