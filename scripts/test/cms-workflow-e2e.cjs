@@ -129,6 +129,9 @@ async function login(ctx, email) { const p = await ctx.newPage(); await p.goto(B
   }, n);
   for (const [n, capped] of [[50, false], [51, true], [100, true]]) {
     await p.goto(BASE + "/admin/content/technology", { waitUntil: "load" }); await grow(n);
+    // The change event is only handled once the page has hydrated. One run of the corrected full regression timed out here (30 s, no bulk bar) while two isolated reruns
+    // passed; the likely cause is the event firing before hydration. Re-dispatch until the bar exists (3 tries) so the test waits for hydration instead of racing it.
+    for (let t = 0; t < 3 && (await p.locator("[data-bulk-count]").count()) === 0; t++) { await sleep(1500); await grow(n); }
     const cnt = await p.locator("[data-bulk-count]").innerText();
     ok(`06 ${n} selected: count ${cnt.trim()} and ${capped ? "cap explained, publish disabled" : "no cap warning"}`, cnt.startsWith(String(n)) && ((await p.locator("[data-bulk-cap]").count()) === 1) === capped && (await p.locator("[data-bulk-publish]").isDisabled()) === capped);
   }
