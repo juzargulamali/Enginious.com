@@ -19,13 +19,17 @@ if has db; then
   run rls bash scripts/test/rls.sh
   run migration-guards bash scripts/test/migration-guards.sh
   run phase5-migration bash scripts/test/phase5-migration.sh
+  run approvals-db bash -c 'bash scripts/test/db-reset.sh >/dev/null 2>&1; node scripts/test/approvals-db.cjs'
+  run site-approvals-release bash scripts/test/site-approvals-release.sh
 fi
 if has build; then fresh; run production-build bash scripts/test/start-app.sh; fi
 if has e2e; then
   # the standard production build is reused; each suite gets a fresh database and an emptied content cache
-  for s in ${E2E_SUITES:-admin-e2e public-e2e auth-e2e enquiry-e2e media-e2e pdf-e2e health-e2e correction-e2e regions-e2e cms-fixes-e2e site-fixes-e2e video-region-e2e showroom-visual-e2e showroom-lifecycle-e2e phase3-e2e phase4-e2e phase4-fix-e2e phase5-e2e reference-e2e admin-visual hosted-rehearsal logo-display-e2e brand-e2e redirect-outage}; do
+  for s in ${E2E_SUITES:-admin-e2e public-e2e auth-e2e enquiry-e2e media-e2e pdf-e2e health-e2e correction-e2e regions-e2e cms-fixes-e2e site-fixes-e2e video-region-e2e showroom-visual-e2e showroom-lifecycle-e2e phase3-e2e phase4-e2e phase4-fix-e2e phase5-e2e reference-e2e admin-visual hosted-rehearsal logo-display-e2e brand-e2e redirect-outage visitor-e05-e2e visitor-e05-interaction-e2e visitor-e05-journey-e2e visitor-e05-editor-e2e team-carousel-e2e figures-journey-e2e home-featured-e2e herokit-e2e herokit-cosmetic-e2e herokit-map-mobile-e2e herokit-motion-e2e feature-visibility-e2e cms-workflow-e2e cms-activation-e2e selection-e2e enquiry-states-e2e}; do
     run "$s" env REUSE_BUILD=1 bash scripts/test/e2e.sh "$s"
   done
+  # PR #32: the NEW application on the PREVIOUS database schema (setup state, nothing approved, restore refused)
+  run approvals-old-schema-e2e env SKIP_MIGRATION=20261223000000 bash scripts/test/e2e.sh approvals-old-schema-e2e
   # PR #19 visual corrections: their own fixtures, loaded after a fresh database
   [[ " ${SKIP:-} " == *" visual-fixes-e2e "* ]] || run visual-fixes-e2e bash -c 'fresh() { bash scripts/test/db-reset.sh >/dev/null 2>&1; bash scripts/test/start-mock.sh >/dev/null; bash scripts/test/seed-users.sh >/dev/null; bash scripts/test/restart-app.sh; }; fresh && node scripts/test/visual-fixes-setup.cjs && node scripts/test/visual-fixes-e2e.cjs'
 fi

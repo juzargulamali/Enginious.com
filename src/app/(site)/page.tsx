@@ -23,6 +23,7 @@ import { PlacesMap } from "@/components/PlacesMap";
 import { Photo } from "@/components/Photo";
 import { resolveShowreel, YOUTUBE } from "@/content/media";
 import { sampleTestimonials } from "@/content/testimonials";
+import { homeProjects, homeProof } from "@/lib/home-projects";
 import { JsonLd } from "@/components/JsonLd";
 import { getContent } from "@/lib/content/load";
 import { organizationLd, websiteLd } from "@/lib/seo/jsonld";
@@ -49,11 +50,9 @@ export default async function Home() {
   const showreel = { ...base, youtubeId: reelId, poster, mp4, mode: mp4 || base.webm ? ("file" as const) : ("youtube" as const) };
   // Selected projects. Once the CMS owns projects the editors' choice is authoritative: the projects marked Featured, in the CMS display order, up to six,
   // and nothing else is added. Only genuine starter mode (no CMS project records yet) falls back to the built-in picks.
-  const byFeatured = c.projects.filter((p) => p.featured);
-  const picks = c.sources.project === "cms" ? byFeatured : [...byFeatured, ...REEL_SLUGS.map((s) => c.projects.find((p) => p.slug === s)).filter((p): p is NonNullable<typeof p> => !!p)];
-  const REEL = [...new Map(picks.map((p) => [p.slug, p])).values()].slice(0, 6);
+  const REEL = homeProjects(c.projects, c.sources.project, REEL_SLUGS);
   // Proof: only verified results entered on the selected projects themselves, with that project named. No verified result, no proof block, no heading gap.
-  const proof = REEL.flatMap((p) => (p.outcomes ?? []).slice(0, 1).map((o) => ({ value: o.value, label: o.label, from: `${p.title} · ${placeYear(p)}` }))).slice(0, 2);
+  const proof = homeProof(REEL).map((x) => ({ value: x.value, label: x.label, from: `${x.project.title} · ${placeYear(x.project)}` }));
   // Capability cards open the matching offering on the Solutions page; these three anchors always exist there.
   const capHref = { events: "/solutions#events", centres: "/solutions#experience-centres", permanent: "/solutions#permanent-installations" };
   const techName = (s: string) => c.technologies.find((t) => t.slug === s)?.name;

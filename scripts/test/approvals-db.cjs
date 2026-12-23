@@ -238,7 +238,6 @@ const NOTICE = "Synthetic notice wording for the test.", RETENTION = "Synthetic 
     ok(approvedFigs(fin.draft).length === 0 && fin.draft.company_figures?.length === 1, "11b: the restored draft carries no approval", approvedFigs(fin.draft));
     ok(!lv || approvedFigs(lv).length === 0 || approvedFigs(lv).join() === "Team members", "11b: whichever ran first, the live copy only ever shows an approval that existed when it was published", approvedFigs(lv));
     await H.end(); await Pc.end(); await R.end(); }
-  console.log("\n== 12. Existing hosted-like data: migration backfill withdraws unbacked approvals in drafts only");
   const bf = await su.query("select count(*) n from public.content_items where type='setting' and slug='site' and draft::text like '%\"approved\": true%'");
   void bf;
   await su.end();
