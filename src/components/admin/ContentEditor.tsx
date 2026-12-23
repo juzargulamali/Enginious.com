@@ -83,6 +83,7 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
   const [slugNote, setSlugNote] = useState("");
   const [pending, start] = useTransition();
   const stateRef = useRef(state);
+  const approvalChanged = useRef(false); // the last save changed an approval: publishing must wait for a review
   useEffect(() => { stateRef.current = state; });
 
   const dirty = useMemo(() => JSON.stringify(state) !== baseline, [state, baseline]);
@@ -188,7 +189,8 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
       setErrors({});
       setSave({ s: "saved", text: `Saved ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` });
       if (!recovery) clearRecovery(item.id);
-      setBanner(r.data.notes?.length ? { kind: "error", text: "Saved, with a change to approvals.", list: r.data.notes } : null);
+      approvalChanged.current = !!r.data.notes?.length;
+      setBanner(r.data.notes?.length ? { kind: "error", text: "Saved, with a change to approvals. Nothing was published: review the Approvals panel, then publish.", list: r.data.notes } : null);
       router.refresh(); // the comparison with the live version and the where-used list follow the saved copy
       return true;
     }
@@ -213,7 +215,9 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
   };
 
   const publish = () => start(async () => {
+    approvalChanged.current = false;
     if (dirty && !(await doSave())) return;
+    if (approvalChanged.current) return; // an approval was withdrawn by this save: keep the warning, do not publish
     const r = await publishItem(item.id);
     if (r.ok) {
       setStatus("published"); setPublishedVersion(r.data.version); setVersion(r.data.version); setErrors({});
