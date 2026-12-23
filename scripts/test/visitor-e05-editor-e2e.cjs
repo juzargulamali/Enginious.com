@@ -54,6 +54,7 @@ const items = (html) => times(html, /class="cf-item"/g);
   ok("the Approve buttons appear only for saved figures", (await ad.getByRole("button", { name: "Approve this saved figure" }).count()) === 3);
   let h = (await get("/")).text; ok("publishing nothing approved leaves the home page without a row", !/data-company-figures/.test(h));
   // Evidence with a sentinel actually present (restricted)
+  await ad.locator('[data-figures-evidence] summary').click(); // staff-only supporting details are secondary: collapsed until opened
   await ad.locator('[data-field="_figures_evidence"] .adm-rep > div > button').first().evaluate((el) => el.click());
   const ev = ad.locator('[data-field="_figures_evidence"] .adm-rep-row').first();
   await ev.getByLabel("Figure label").fill("Team members"); await ev.getByLabel("Approval log reference").fill(SENTINEL);
@@ -72,7 +73,7 @@ const items = (html) => times(html, /class="cf-item"/g);
   await open(ad, site);
   await fig(ad, 0).getByLabel(/^Label\*?$/).fill("Projects delivered"); await fig(ad, 0).getByLabel("Number or year").fill("99");
   await save(ad);
-  ok("renaming AND changing the value clears the approval, shown in the editor straight after the save", /not approved/.test(await state(ad, "Projects delivered").innerText()) && (await ad.locator("[role=alert], .adm-alert-error").first().innerText()).includes("approval") );
+  ok("renaming AND changing the value clears the approval, shown in the editor straight after the save", /Changed since approval/.test(await state(ad, "Projects delivered").innerText()) && (await ad.locator("[role=alert], .adm-alert-error").first().innerText()).includes("approval") );
   ok("the evidence row followed the rename (same figure id)", /Projects delivered/.test(sql(`select draft->'_figures_evidence'->0->>'label' from content_items where id='${site}'`)));
   h = (await get("/")).text; ok("the live page is untouched by the draft (still three items, old label)", items(h) === 3 && /Team members/.test(strip(h)) && !/Projects delivered/.test(strip(h)));
   // Save-and-publish where the very same click withdraws an approval: the figure "Countries served" is approved; edit it and press publish at once.
