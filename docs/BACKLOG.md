@@ -249,7 +249,16 @@ Home + Living Canvas, technologies showroom + Tri-Helix page, Work index + WHX c
 
 ## PR #32 final QA erratum
 - [x] Header Saved ideas button accessible name; Phase 6 and runners fail on failures; preflight section 7 null-safe; evidence gaps; corrected full run (61 of 61).
-- [ ] Independent review of the erratum; then the owner's three separate decisions (code merge, database application, content approval).
+- [x] Independent review of the erratum; code merge (PR #32, `3e924af`, 24 December 2026).
+- [x] `OWN-E05-7` Site approvals database update: completed by the owner on 24 December 2026, all seven hosted checks reported passing (S1 to S7, recorded in `docs/HANDOVER.md`). Owner-reported, not independently verified. No further SQL.
+- [x] `OWN-E05-1` Homepage company figures: completed by the owner on 24 December 2026 (owner-reported): all four saved figures approved individually in the production CMS, Site settings published, all four seen on the homepage, in this order: 300+ Projects Delivered; 15 Countries Served; 50 In-house Specialists; 100+ Technologies Developed. They are manually managed company figures, independent of uploaded project and profile counts.
+- [x] `OWN-E05-8` (company figures part): approved and published, as above.
+- [ ] `OWN-E05-8` (privacy and retention wording part): still open. Not approved; the owner approves the wording in Site settings (Legal), then an administrator presses Approve and publishes.
+- [ ] `OWN-E05-2` Privacy notice and retention wording: still open (owner to supply and approve).
+- [ ] `OWN-E05-3` Experience-centre enquiries: decision still open. They currently use the existing permanent storage type; no fourth type has been added.
+- [ ] Minor CMS usability follow-up (not implemented; the workflow worked): when the saved and live versions matched, the figures panel said "The figures need no publishing" while all four figures were "Waiting for approval". Suggest an actionable message such as "Approve the figures you want to show, then publish Site settings."
+- [ ] Hosted QA still open: real phones, Safari, Firefox, screen readers, full hosted audit. The browser console resource-load errors seen in the 24 December smoke run were seen from a restricted sandbox network and are not resolved or explained.
+- [x] Code freeze reinstated on 24 December 2026 after Enhancement 05 (status, not a task). Any further change needs a new owner-authorised exception.
 
 ## Later
 - [ ] Experience composer (3D) only after core launch.
