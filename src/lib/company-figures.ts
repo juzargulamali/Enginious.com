@@ -57,73 +57,40 @@ export function validateFigures(data: Row, year = new Date().getUTCFullYear()): 
   return errors;
 }
 
-/** What an approval covers: the claim as a visitor reads it. Label case and spacing do not matter; value, kind, suffix and note do. */
-export function figureFingerprint(r: Row): string {
+/** What an approval covers: the claim as a visitor reads it. Label case and spacing do not matter; value, kind, suffix and note do. (The database applies the same rule and is the authority.) */
+export function figureMaterial(r: Row): string {
   const kind = r.kind === "year" ? "year" : "number";
-  const s = [norm(text(r.label, 200)), String(r.value ?? ""), kind, r.suffix === "+" ? "+" : "", text(r.unit, 200)].join("\u0000");
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h.toString(16).padStart(8, "0");
+  return [norm(text(r.label, 200)), String(r.value ?? ""), kind, r.suffix === "+" ? "+" : "", text(r.unit, 200)].join("\u0000");
 }
 
 const ID_RE = /^fg_[a-z0-9]{10,24}$/;
 const newId = () => "fg_" + (globalThis.crypto?.randomUUID?.().replace(/-/g, "").slice(0, 14) ?? Math.random().toString(36).slice(2, 16).padEnd(14, "0"));
-/** The server-held record of which exact claim an administrator approved, per stable row id. Internal; never public. */
-export type FigureLedger = { id: string; fp: string }[];
-const ledgerOf = (v: unknown): FigureLedger => (Array.isArray(v) ? v.filter((e): e is { id: string; fp: string } => typeof e?.id === "string" && typeof e?.fp === "string") : []);
 
 /**
- * Server-owned approval rule, applied at every save of Site settings. The browser cannot grant an approval here.
- *  - Every row gets a stable id. An id the stored draft does not know, or one used twice, is replaced (a copied or new row is a new row).
- *  - A row keeps its approval only while its claim is exactly the one approved (checked against the server's ledger, not the checkbox).
- *  - Renaming, changing the value, kind, suffix or note, or any approval that has no ledger entry (legacy rows) clears it.
- *  - New approval happens only through approveFigure (an explicit administrator action on the SAVED claim).
+ * Row identity and the editor's notes for a save of Site settings. The DATABASE decides approvals (trigger content_items_a_site_approvals): a write can keep an
+ * approval only while it is exactly what an administrator approved through cms_approve_site_setting, and never grants one. This function only
+ *  - gives every row a stable id (an id the stored draft does not know, or one used twice, is replaced: a copied or new row is a new row);
+ *  - predicts what the database will do so the editor can say so: the browser's approved flag is never trusted, and a row keeps its flag only when the
+ *    stored row was approved and its claim is unchanged (renaming, or changing value, kind, suffix or note, clears it).
+ * `keepApprovals` is false when the database update that records approvals is not installed: nothing is then carried over.
  */
-export function saveFigures(prevData: Row | null | undefined, next: Row[]): { rows: Row[]; ledger: FigureLedger; notes: string[] } {
+export function saveFigures(prevData: Row | null | undefined, next: Row[], keepApprovals = true): { rows: Row[]; notes: string[] } {
   const before = rows(prevData?.company_figures);
   const known = new Set(before.map((b) => b.id).filter((i): i is string => typeof i === "string" && ID_RE.test(i)));
-  const led = ledgerOf(prevData?._figures_approved);
   const used = new Set<string>();
   const notes: string[] = [];
-  const ledger: FigureLedger = [];
   const out = next.map((r) => {
     let id = typeof r.id === "string" && ID_RE.test(r.id) && known.has(r.id) && !used.has(r.id) ? r.id : "";
     if (!id) { do id = newId(); while (used.has(id) || known.has(id)); }
     used.add(id);
-    const entry = led.find((e) => e.id === id);
-    const wasApproved = !!entry && before.some((b) => b.id === id && figureFingerprint(b) === entry.fp);
+    const was = before.find((b) => b.id === id);
+    const wasApproved = keepApprovals && !!was && was.approved === true;
     const row: Row = { ...r, id, approved: false };
-    if (wasApproved && entry!.fp === figureFingerprint(row)) { row.approved = true; ledger.push({ id, fp: entry!.fp }); }
-    else if (r.approved === true || wasApproved) notes.push(wasApproved ? `"${text(r.label, 40)}" changed, so its approval was cleared. Save it, then approve the saved figure.` : `"${text(r.label, 40)}" was not approved. Approving is a separate step: save the figure, then use Approve (administrators only).`);
+    if (wasApproved && figureMaterial(was!) === figureMaterial(row)) row.approved = true;
+    else if (r.approved === true || (was && was.approved === true)) notes.push(wasApproved ? `"${text(r.label, 40)}" changed, so its approval was cleared. Save it, then approve the saved figure.` : `"${text(r.label, 40)}" was not approved. Approving is a separate step an administrator takes on the saved figure.`);
     return row;
   });
-  return { rows: out, ledger, notes };
-}
-
-/** Explicit administrator approval of one SAVED figure, identified by id and the fingerprint the administrator saw. */
-export function approveFigure(data: Row, rowId: string, seenFp: string, isAdministrator: boolean, year = new Date().getUTCFullYear()): { ok: true; rows: Row[]; ledger: FigureLedger } | { ok: false; error: string } {
-  if (!isAdministrator) return { ok: false, error: "Only an administrator can approve a company figure." };
-  const list = rows(data.company_figures);
-  const row = list.find((r) => r.id === rowId);
-  if (!row) return { ok: false, error: "That figure is not in the saved draft. Save it first." };
-  const problem = figureRowProblem(row, year);
-  if (problem) return { ok: false, error: `It cannot be approved yet: ${problem}` };
-  if (figureFingerprint(row) !== seenFp) return { ok: false, error: "The saved figure is different from the one you reviewed. Reload and review it again." };
-  const ledger = ledgerOf(data._figures_approved).filter((e) => e.id !== rowId);
-  ledger.push({ id: rowId, fp: seenFp });
-  return { ok: true, rows: list.map((r) => (r.id === rowId ? { ...r, approved: true } : r)), ledger };
-}
-
-/** Approvals that are ticked but not backed by the server's record of an administrator approval of this exact claim (legacy, imported, restored or edited elsewhere). */
-export function unverifiedFigureApprovals(data: Row | null | undefined): string[] {
-  const led = ledgerOf(data?._figures_approved);
-  return rows(data?.company_figures).filter((r) => r.approved === true && !(typeof r.id === "string" && led.some((e) => e.id === r.id && e.fp === figureFingerprint(r)))).map((r) => text(r.label, 40) || "(no label)");
-}
-export function clearFigureApprovals(data: Row, onlyUnverified = true): Row {
-  const led = ledgerOf(data._figures_approved);
-  const list = rows(data.company_figures).map((r) => (r.approved === true && (!onlyUnverified || !(typeof r.id === "string" && led.some((e) => e.id === r.id && e.fp === figureFingerprint(r)))) ? { ...r, approved: false } : r));
-  const keep = onlyUnverified ? led.filter((e) => list.some((r) => r.id === e.id && r.approved === true)) : [];
-  return { ...data, company_figures: list, _figures_approved: keep };
+  return { rows: out, notes };
 }
 
 /** Restricted evidence rows follow a figure when it is renamed (same id), so a source reference never ends up under the wrong or no figure. */
@@ -194,7 +161,7 @@ export function figuresFlow(draft: Row, saved: Row | null | undefined, live: Row
   const savedRows = rows(base.company_figures);
   const formRows = rows(draft.company_figures);
   const unsavedIds = new Set<string>();
-  formRows.forEach((r, i) => { const s = savedRows.find((x) => x.id && x.id === r.id); if (!r.id || !s || figureFingerprint(s) !== figureFingerprint(r) || s.visible !== r.visible) unsavedIds.add(String(r.id ?? `new-${i}`)); });
+  formRows.forEach((r, i) => { const s = savedRows.find((x) => x.id && x.id === r.id); if (!r.id || !s || figureMaterial(s) !== figureMaterial(r) || s.visible !== r.visible) unsavedIds.add(String(r.id ?? `new-${i}`)); });
   const out: FiguresFlow["rows"] = formRows.map((r, i) => {
     const id = String(r.id ?? `new-${i}`); const label = text(r.label, 40) || `Figure ${i + 1}`;
     if (unsavedIds.has(id)) return { id, label, state: "unsaved", detail: "Not saved yet. Save the draft first." };

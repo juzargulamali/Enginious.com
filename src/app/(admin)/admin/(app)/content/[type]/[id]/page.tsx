@@ -160,7 +160,9 @@ export default async function EditItem({ params, searchParams }: { params: Promi
 
   // Site settings: the published copy, so the figures panel can show what visitors see now next to what the draft would show.
   let liveSite: { readable: boolean; data: Record<string, unknown> | null } | undefined;
+  let approvalsReady = true;
   if (item.type === "setting" && item.slug === "site") {
+    if (sbx) { const probe = await sbx.rpc("cms_site_approvals_ready"); approvalsReady = !probe.error && probe.data === true; }
     if (!sbx) liveSite = { readable: false, data: null };
     else { const { data: lv, error: lerr } = await sbx.from("content_published").select("data").eq("item_id", item.id).maybeSingle(); liveSite = lerr ? { readable: false, data: null } : { readable: true, data: (lv?.data as Record<string, unknown> | undefined) ?? null }; }
   }
@@ -178,6 +180,7 @@ export default async function EditItem({ params, searchParams }: { params: Promi
       review={review}
       liveProblems={liveProblems}
       liveSite={liveSite}
+      approvalsReady={approvalsReady}
       seoFallbackKeys={["short_answer", "summary", "excerpt", "intro", "description"]}
       panels={{
         compare: <ComparePanel comparison={comparison} open={sp.compare === "1"} liveVersion={item.published_version} draftVersion={item.version} />,

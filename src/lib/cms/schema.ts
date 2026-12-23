@@ -491,7 +491,6 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
         help: "Optional. This replaces the built-in sections \"What you send us\", \"How we use it\" and \"What this website does not do\". The sections \"How long we keep it\" and \"Your requests\" are always shown. Your wording is shown to visitors only when BOTH this and the retention wording are written and an administrator has approved the saved pair; until then visitors see the built-in notice marked Provisional. Plain text or simple formatting only; no HTML. This field does not write policy: the owner supplies and approves the words." },
       { key: "privacy_retention_text", label: "How long we keep enquiries (wording)", type: "textarea", max: 1000, group: "Legal",
         help: "Optional. The retention wording must come from the owner. Until it is approved, the notice stays marked Provisional and keeps its retention warning." },
-      { key: "_privacy_text_hash", label: "Fingerprint of the approved wording", type: "text", max: 16, internal: true, group: "Legal", help: "Set by the server when the owner approves. Do not edit." },
       { key: "privacy_status", label: "Privacy notice status", help: "Set by the server. Only an administrator can approve, through the Approve button for the saved wording; any later change to the wording clears it.", hidden: true, type: "select", options: [{ value: "provisional", label: "Provisional (shown as such)" }, { value: "approved", label: "Approved by the owner" }], group: "Legal" },
     ],
   },

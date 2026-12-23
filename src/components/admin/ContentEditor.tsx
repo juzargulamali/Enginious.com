@@ -7,7 +7,7 @@ import { archiveItem, checkSlug, deleteItem, publishItem, restoreItem, restoreRe
 import { FieldInput } from "./fields/Fields";
 import { FiguresPanel } from "./FiguresPanel";
 import { approveSetting } from "@/app/(admin)/admin/actions/content";
-import { privacyPairComplete, textFingerprint } from "@/lib/privacy-text";
+import { privacyPairComplete } from "@/lib/privacy-text";
 import { ShowroomPreview } from "./ShowroomPreview";
 import { SearchPreview } from "./SearchPreview";
 import { VideoCheck } from "./VideoCheck";
@@ -70,7 +70,7 @@ function mergeAuthoritative<T extends { data: Record<string, unknown> }>(saved: 
   return { ...live, data };
 }
 
-export function ContentEditor({ activationRequired, item, def, media, refs, revisions, role, builtInCategories, review, panels, liveProblems = [], liveSite, seoFallbackKeys = [] }: { activationRequired?: boolean; item: EditorItem; def: EditorDef; media: MediaOption[]; refs: RefMap; revisions: EditorRevision[]; role: "administrator" | "editor"; builtInCategories?: TechCategoryDef[]; review?: ReviewContext; /** Server-rendered panels: draft versus live, and where this record is used. */ panels?: { compare?: React.ReactNode; usedBy?: React.ReactNode }; /** Review notes on the LIVE copy (problems visitors can meet now). */ liveProblems?: string[]; /** Site settings only: the published copy. */ liveSite?: { readable: boolean; data: Record<string, unknown> | null }; seoFallbackKeys?: string[] }) {
+export function ContentEditor({ activationRequired, item, def, media, refs, revisions, role, builtInCategories, review, panels, liveProblems = [], liveSite, approvalsReady = true, seoFallbackKeys = [] }: { activationRequired?: boolean; item: EditorItem; def: EditorDef; media: MediaOption[]; refs: RefMap; revisions: EditorRevision[]; role: "administrator" | "editor"; builtInCategories?: TechCategoryDef[]; review?: ReviewContext; /** Server-rendered panels: draft versus live, and where this record is used. */ panels?: { compare?: React.ReactNode; usedBy?: React.ReactNode }; /** Review notes on the LIVE copy (problems visitors can meet now). */ liveProblems?: string[]; /** Site settings only: the published copy. */ liveSite?: { readable: boolean; data: Record<string, unknown> | null }; /** Site settings: false when the database update that records approvals is not installed. */ approvalsReady?: boolean; seoFallbackKeys?: string[] }) {
   const router = useRouter();
   const [state, setState] = useState<State>(() => stateOf(item));
   const [baseline, setBaseline] = useState(() => JSON.stringify(stateOf(item)));
@@ -214,8 +214,8 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
     setSlugNote(r.ok ? (r.available ? "Available." : r.message ?? "Not available.") : "");
   };
 
-  const approveSettingAction = (kind: "privacy" | "figure", fingerprint: string, rowId?: string) => start(async () => {
-    const r = await approveSetting({ id: item.id, expectedVersion: version, kind, rowId, fingerprint });
+  const approveSettingAction = (kind: "privacy" | "figure", rowId?: string) => start(async () => {
+    const r = await approveSetting({ id: item.id, expectedVersion: version, kind, rowId });
     if (r.ok) {
       setVersion(r.data.version);
       const next = mergeAuthoritative(stateRef.current, stateRef.current, r.data.authoritative);
@@ -257,7 +257,7 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
   const restoreRev = (id: number) => {
     if (dirty && !window.confirm("Restoring replaces your unsaved edits with that version. Continue?")) return;
     if (!window.confirm("Restore this version as the current draft? The live page does not change until you publish.")) return;
-    start(async () => { const r = await restoreRevision(item.id, id); if (r.ok) { setBanner({ kind: "ok", text: "Restored as a new draft version." }); window.location.reload(); } else setBanner({ kind: "error", text: r.error }); });
+    start(async () => { const r = await restoreRevision(item.id, id, version); if (r.ok) { setBanner({ kind: "ok", text: "Restored as a new draft version." }); window.location.reload(); } else setBanner({ kind: "error", text: r.error }); });
   };
 
   const groups = useMemo(() => {
@@ -419,9 +419,9 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
                 const figureKeys = new Set(["figures_show", "figures_heading", "company_figures", "_figures_evidence"]);
                 const live = liveSite?.data;
                 const otherChanges = liveSite?.readable && live && savedData ? def.fields.filter((f) => !f.hidden && !f.internal && !figureKeys.has(f.key) && JSON.stringify(savedData![f.key] ?? null) !== JSON.stringify(live[f.key] ?? null) && !(savedData![f.key] === undefined && live[f.key] === undefined)).map((f) => f.label) : [];
-                return <FiguresPanel data={state.data} saved={savedData} live={liveSite} dirty={dirty} pending={pending} role={role}
+                return <FiguresPanel ready={approvalsReady} data={state.data} saved={savedData} live={liveSite} dirty={dirty} pending={pending} role={role}
                   switchField={input("figures_show")} headingField={input("figures_heading")} rowsField={<div data-figures-rows>{input("company_figures", rowsChange)}</div>} evidenceField={input("_figures_evidence")}
-                  onApprove={(rowId, fp) => approveSettingAction("figure", fp, rowId)} onPublish={publish} otherChanges={otherChanges.slice(0, 8)} />;
+                  onApprove={(rowId) => approveSettingAction("figure", rowId)} onPublish={publish} otherChanges={otherChanges.slice(0, 8)} />;
               })()}
               {open && !(item.type === "setting" && item.slug === "site" && g.name === "Homepage company figures") && g.fields.filter((f) => !f.hidden).map((f) => (
                 <div key={f.key} style={{ display: "grid", gap: 6 }}>
@@ -445,12 +445,13 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
               <p className="adm-help">Saving never approves anything. An administrator approves the <b>saved</b> version here. Changing an approved figure or the privacy wording clears its approval.{dirty ? " You have unsaved changes: save first, then approve." : ""}</p>
               {(() => {
                 const pStatus = state.data.privacy_status === "approved" ? "approved" : "provisional";
-                const canApprove = role === "administrator" && !dirty && !pending;
+                const canApprove = approvalsReady && role === "administrator" && !dirty && !pending;
                 return <>
+                  {!approvalsReady && <p className="adm-alert adm-alert-warn" role="status" data-approvals-setup>Setup unavailable: the database update that records administrator approvals has not been applied here, so the privacy wording cannot be approved yet.</p>}
                   <ul data-approval-list-privacy style={{ listStyle: "none", padding: 0, display: "grid", gap: 8 }}>
                     <li data-privacy-approval data-state={pStatus}>
                       <b>Privacy wording</b>: {pStatus === "approved" ? "approved" : "provisional"}{pStatus !== "approved" && !privacyPairComplete(state.data) ? " (write both the notice and the retention wording, and save, before it can be approved)" : ""}.
-                      {pStatus !== "approved" && privacyPairComplete(state.data) && role === "administrator" && <> <button type="button" className="adm-btn adm-btn-sm" disabled={!canApprove} onClick={() => approveSettingAction("privacy", textFingerprint(state.data.privacy_notice_text, state.data.privacy_retention_text))}>Approve the saved wording</button></>}
+                      {pStatus !== "approved" && privacyPairComplete(state.data) && role === "administrator" && <> <button type="button" className="adm-btn adm-btn-sm" disabled={!canApprove} onClick={() => approveSettingAction("privacy")}>Approve the saved wording</button></>}
                     </li>
                   </ul>
                   {role !== "administrator" && <p className="adm-help">Only an administrator can approve. You can still edit and save drafts.</p>}

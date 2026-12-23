@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { approveFigure, clearFigureApprovals, figureFingerprint, followRenames, saveFigures, unverifiedFigureApprovals, figureRowProblem, figuresStatus, formatFigure, publicFigures, validateFigures } from "./company-figures";
+import { figureMaterial, followRenames, saveFigures, figureRowProblem, figuresStatus, formatFigure, publicFigures, validateFigures } from "./company-figures";
 
 const Y = 2026;
 const row = (o: Record<string, unknown> = {}) => ({ label: "Team members", value: 120, kind: "number", suffix: "+", unit: "across three offices", visible: true, approved: true, ...o });
@@ -40,33 +40,33 @@ test("duplicate labels and more than four visible are reported", () => {
   assert.ok(validateFigures(data(["A", "B", "C", "D", "E"].map((l) => row({ label: l }))), Y).company_figures);
 });
 const T = { id: "fg_aaaaaaaaaaaa", label: "Team members", value: 30, kind: "number", suffix: "", unit: "", visible: true, approved: false };
-// Approve through the same path the server uses: save, then approve the saved row.
+// The DATABASE grants approvals (cms_approve_site_setting) and decides what survives a save (trigger content_items_a_site_approvals); both are proven against a
+// real Postgres in scripts/test/approvals-db.cjs. These unit tests cover what the application still owns: stable row ids, the prediction shown to the editor,
+// and that the browser's approved flag is never trusted. A stored row that an administrator approved is modelled as { approved: true } on the stored draft.
 function approved(rows: Record<string, unknown>[]) {
-  let d: Record<string, unknown> = { company_figures: [], _figures_approved: [] };
-  d = { company_figures: saveFigures(d, rows.map((r) => ({ ...r, id: undefined }))).rows };
-  for (const r of d.company_figures as Record<string, unknown>[]) { const a = approveFigure(d, r.id as string, figureFingerprint(r), true, Y); assert.ok(a.ok); if (a.ok) d = { company_figures: a.rows, _figures_approved: a.ledger }; }
-  return d;
+  const saved = saveFigures({}, rows.map((r) => ({ ...r, id: undefined })), true).rows;
+  return { company_figures: saved.map((r) => ({ ...r, approved: true })) } as Record<string, unknown>; // what the database stores after an administrator approves each saved row
 }
 test("saving never grants approval, even for an administrator ticking the box", () => {
   const r = saveFigures({}, [{ ...T, id: undefined, approved: true }]);
   assert.equal(r.rows[0].approved, false); assert.equal(r.notes.length, 1); assert.ok(/^fg_/.test(r.rows[0].id as string));
 });
-test("explicit approval: administrators only, saved row only, exact claim, valid values", () => {
-  const d = saveFigures({}, [{ ...T, id: undefined }]); const saved = { company_figures: d.rows };
-  const id = d.rows[0].id as string, fp = figureFingerprint(d.rows[0]);
-  assert.equal(approveFigure(saved, id, fp, false, Y).ok, false);
-  assert.equal(approveFigure(saved, "fg_missingmissing", fp, true, Y).ok, false);
-  assert.equal(approveFigure(saved, id, "00000000", true, Y).ok, false);
-  assert.equal(approveFigure({ company_figures: [{ ...d.rows[0], value: -1 }] }, id, figureFingerprint({ ...d.rows[0], value: -1 }), true, Y).ok, false);
-  assert.equal(approveFigure(saved, id, fp, true, Y).ok, true);
+test("where the approvals database update is missing nothing is carried over", () => {
+  const d = approved([T]);
+  assert.equal(saveFigures(d, d.company_figures as never, false).rows[0].approved, false);
+});
+test("the material of a figure ignores case and spacing in the label but not value, kind, suffix or note", () => {
+  const base = figureMaterial(T);
+  assert.equal(figureMaterial({ ...T, label: "  TEAM   members " }), base);
+  for (const o of [{ value: 31 }, { suffix: "+" }, { unit: "in total" }, { kind: "year" }, { label: "Offices" }]) assert.notEqual(figureMaterial({ ...T, ...o }), base, JSON.stringify(o));
 });
 test("R3: changing only the value clears approval; renaming clears it; rename AND change clears it; stale checkbox cannot bring it back", () => {
   const d = approved([T]); const id = (d.company_figures as { id: string }[])[0].id;
   const cur = (o: Record<string, unknown>) => saveFigures(d, [{ ...(d.company_figures as object[])[0], ...o, approved: true }]);
   for (const o of [{ value: 42 }, { label: "Countries served" }, { label: "Projects delivered", value: 99 }, { suffix: "+" }, { unit: "in total" }, { kind: "year", value: 2015 }]) {
-    const r = cur(o); assert.equal(r.rows[0].approved, false, JSON.stringify(o)); assert.equal(r.rows[0].id, id); assert.equal(r.ledger.length, 0);
+    const r = cur(o); assert.equal(r.rows[0].approved, false, JSON.stringify(o)); assert.equal(r.rows[0].id, id);
   }
-  const same = cur({}); assert.equal(same.rows[0].approved, true); assert.equal(same.ledger.length, 1);
+  assert.equal(cur({}).rows[0].approved, true);
 });
 test("R3: reorder, hide and case or spacing in the label keep a genuine approval; new, copied and re-added rows do not inherit one", () => {
   const d = approved([T, { ...T, label: "Countries served", value: 9 }]); const [a, b] = d.company_figures as Record<string, unknown>[];
@@ -86,11 +86,8 @@ test("R3: swapping two labels clears both approvals", () => {
   const r = saveFigures(d, [{ ...a, label: b.label, approved: true }, { ...b, label: a.label, approved: true }]);
   assert.deepEqual(r.rows.map((x) => x.approved), [false, false]);
 });
-test("R3: legacy approved rows without an id or ledger are unverified and cleared", () => {
+test("R3: legacy approved rows without a known id are never carried over", () => {
   const legacy = { company_figures: [{ ...T, id: undefined, approved: true }, { ...T, label: "B", id: undefined, approved: true }] };
-  assert.deepEqual(unverifiedFigureApprovals(legacy), ["Team members", "B"]);
-  const cleared = clearFigureApprovals(legacy, true); assert.deepEqual(unverifiedFigureApprovals(cleared), []);
-  assert.equal((cleared.company_figures as { approved: boolean }[]).some((r) => r.approved), false);
   assert.equal(saveFigures(legacy, legacy.company_figures as never).rows.some((r) => r.approved), false);
 });
 test("R3: evidence rows follow a rename by figure id", () => {

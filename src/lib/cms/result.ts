@@ -12,6 +12,7 @@ export function friendlyDbError(err: { code?: string; message?: string } | null 
   const m = err?.message ?? "";
   if (c === "42501" || /row-level security/i.test(m)) return { error: "You do not have permission to do that.", code: "forbidden" };
   if (c === "23505") return { error: "That value is already in use (for example, a duplicate slug).", code: "conflict" };
+  if (c === "40001") return { error: m.replace(/^conflict:\s*/, "") || "Someone changed this after you opened it. Reload and try again.", code: "conflict" };
   if (c === "P0002") return { error: "That item no longer exists.", code: "not_found" };
   if (c === "P0001") return { error: m.replace(/^validation:\s*/, "") || "That change is not allowed.", code: "validation" };
   if (c === "23514" || c === "23502" || c === "22P02") return { error: "Some values are not valid. Please check the form.", code: "validation" };
