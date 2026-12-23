@@ -47,10 +47,13 @@ export default async function Home() {
   const poster = posterAsset ? `${posterAsset.src}-${posterAsset.widths[posterAsset.widths.length - 1]}.webp` : base.poster.startsWith("https://i.ytimg.com") ? `https://i.ytimg.com/vi/${reelId}/maxresdefault.jpg` : base.poster;
   const mp4 = c.settings.showreelMp4Url ?? base.mp4;
   const showreel = { ...base, youtubeId: reelId, poster, mp4, mode: mp4 || base.webm ? ("file" as const) : ("youtube" as const) };
-  // Selected projects: the CMS "featured" ones first, then the long-standing default picks, up to six.
+  // Selected projects. Once the CMS owns projects the editors' choice is authoritative: the projects marked Featured, in the CMS display order, up to six,
+  // and nothing else is added. Only genuine starter mode (no CMS project records yet) falls back to the built-in picks.
   const byFeatured = c.projects.filter((p) => p.featured);
-  const picks = [...byFeatured, ...REEL_SLUGS.map((s) => c.projects.find((p) => p.slug === s)).filter((p): p is NonNullable<typeof p> => !!p)];
+  const picks = c.sources.project === "cms" ? byFeatured : [...byFeatured, ...REEL_SLUGS.map((s) => c.projects.find((p) => p.slug === s)).filter((p): p is NonNullable<typeof p> => !!p)];
   const REEL = [...new Map(picks.map((p) => [p.slug, p])).values()].slice(0, 6);
+  // Proof: only verified results entered on the selected projects themselves, with that project named. No verified result, no proof block, no heading gap.
+  const proof = REEL.flatMap((p) => (p.outcomes ?? []).slice(0, 1).map((o) => ({ value: o.value, label: o.label, from: `${p.title} · ${placeYear(p)}` }))).slice(0, 2);
   // Capability cards open the matching offering on the Solutions page; these three anchors always exist there.
   const capHref = { events: "/solutions#events", centres: "/solutions#experience-centres", permanent: "/solutions#permanent-installations" };
   const techName = (s: string) => c.technologies.find((t) => t.slug === s)?.name;
@@ -74,12 +77,11 @@ export default async function Home() {
         <section id="projects" className="scene home-sec" aria-labelledby="proj-h" style={{ paddingInline: 0 }}>
           <div className="container">
             <SceneHead eyebrow="Selected work" title="Seen on the show floor." id="proj-h" />
-            <div className="proj-top proj-stats">
+            {proof.length > 0 && <div className="proj-top proj-stats" data-home-proof>
               <div className="stats">
-                <div className="stat"><b>16</b><span>technology-led activations across nine booths in a single exhibition.</span><small>Global Health Exhibition · Riyadh · 2025</small></div>
-                <div className="stat"><b>5</b><span>countries activated in one roadshow: UAE, Qatar, Oman, Bahrain and Saudi Arabia.</span><small>FIFA Arab Cup Roadshow · 2025</small></div>
+                {proof.map((x) => <div className="stat" key={x.from + x.label}><b>{x.value}</b><span>{x.label}</span><small>{x.from}</small></div>)}
               </div>
-            </div>
+            </div>}
           </div>
           <div className="container">
             <EvidenceFilm>
@@ -89,7 +91,7 @@ export default async function Home() {
               </div>
             </EvidenceFilm>
           </div>
-          <div className="reel" tabIndex={0} aria-label="Selected projects. Scroll sideways.">
+          {REEL.length > 0 && <div className="reel" tabIndex={0} aria-label="Selected projects. Scroll sideways.">
             {REEL.map((p, i) => {
               const names = p.technologies.slice(0, 3).map(techName).filter(Boolean);
               return (
@@ -103,7 +105,7 @@ export default async function Home() {
                 </Link>
               );
             })}
-          </div>
+          </div>}
           <div className="container"><Link href="/work" className="btn" data-home-allwork>Explore our work →</Link></div>
         </section>
 
@@ -181,7 +183,7 @@ export default async function Home() {
         <section id="people" className="scene home-sec" aria-labelledby="ppl-h">
           <div className="container">
             <SceneHead eyebrow="People" title="Meet the minds behind the experience." id="ppl-h" />
-            <TeamGallery showLink depth />
+            <TeamGallery showLink depth preview />
           </div>
         </section>
 

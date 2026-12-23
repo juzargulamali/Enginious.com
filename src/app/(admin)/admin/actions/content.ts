@@ -103,8 +103,8 @@ const LISTS_UNREADABLE = "The records that use these lists could not be read, so
 export type Authoritative = { privacy_status: string; company_figures: unknown[] };
 
 export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version: number; updatedAt: string; notes?: string[]; authoritative?: Authoritative }>> {
-  let staff;
-  try { staff = await assertStaff(); } catch (e) { return authFail(e); }
+  
+  try { await assertStaff(); } catch (e) { return authFail(e); }
   const sb = await supabaseUser();
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
   const item = await getItem(p.id);
