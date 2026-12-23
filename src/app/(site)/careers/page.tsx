@@ -23,7 +23,7 @@ export default async function Careers() {
         {c.roles.length === 0 ? (
           <div className="panel" style={{ padding: 28, maxWidth: 640 }}>
             <h2 style={{ fontSize: "1.3rem" }}>There are no open vacancies at the moment.</h2>
-            <p className="muted" style={{ marginTop: 8 }}>New roles are listed here as they open. You are welcome to <Link href="/contact" className="accent">get in touch</Link> to introduce yourself.</p>
+            <p className="muted" style={{ marginTop: 8 }}>New roles are listed here as they open, each with its own way to apply.</p>
           </div>
         ) : (
           <ul className="tech-grid" style={{ ["--min" as string]: "320px" }}>

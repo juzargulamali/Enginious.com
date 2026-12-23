@@ -310,12 +310,7 @@ export function EnquiryForm() {
             )}
             <div id="brief">{exp()}</div>
             <div className="ct-dest" data-enquiry-destination={region}>
-              <div className="field" style={{ margin: 0 }}>
-                <label htmlFor="dest">Send this enquiry to</label>
-                <select id="dest" className="select" value={region} onChange={(e) => { if (isRegion(e.target.value)) chooseRegion(e.target.value); }}>
-                  {Object.values(REGIONS).map((x) => <option key={x.key} value={x.key}>{x.cardTitle ?? CARD[x.key].title}: {x.cardSubtitle ?? CARD[x.key].sub}</option>)}
-                </select>
-              </div>
+              <p className="ct-dest-sum" data-destination-summary={region} role="status"><span className="eyebrow">This enquiry goes to</span> <b>{reg.cardTitle ?? CARD[region].title}</b>: {reg.cardSubtitle ?? CARD[region].sub}. To change the team, choose another office above.</p>
               {suggestRegion && (
                 <p className="muted ct-dest-s" data-region-suggestion={suggestRegion}>
                   {refProject!.title} was delivered by our {CARD[suggestRegion].title} team. Your enquiry goes to {CARD[region].title} unless you change it.{" "}
