@@ -66,7 +66,6 @@ export function TechCatalogue() {
   const bar = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDialogElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const countByCat = useMemo(() => { const n = new Map<string, number>(); for (const t of TECHNOLOGIES) n.set(t.category, (n.get(t.category) ?? 0) + 1); return n; }, [TECHNOLOGIES]);
 
   // A shared, filtered address (for example a tag link from a technology page) opens at the list, not at the showroom above it.
   useEffect(() => {
@@ -150,16 +149,15 @@ export function TechCatalogue() {
   const activeCount = (term ? 1 : 0) + (category !== "all" ? 1 : 0) + tags.length;
   const pickerCount = (category !== "all" ? 1 : 0) + tags.length;
   const total = results.length;
-  const all = TECHNOLOGIES.length;
 
   // The category and tag pickers: drawn on the page on wide screens and inside the sheet on phones (never both at once).
   const pickers = () => (
     <>
       <div role="group" aria-label="Filter the list by category" className="tc-row">
         <span className="eyebrow tc-row-label" aria-hidden="true">Category</span>
-        <button type="button" className="chip" data-tech-cat="all" aria-pressed={category === "all"} onClick={() => setCategory("all")}>All<span className="tc-n" aria-hidden="true">{all}</span></button>
+        <button type="button" className="chip" data-tech-cat="all" aria-pressed={category === "all"} onClick={() => setCategory("all")}>All</button>
         {CATS.map((c) => (
-          <button key={c.key} type="button" className="chip" data-tech-cat={c.key} aria-pressed={category === c.key} aria-label={`${c.label}, ${countByCat.get(c.key) ?? 0} technologies`} onClick={() => setCategory(c.key)}>{c.label}<span className="tc-n" aria-hidden="true">{countByCat.get(c.key) ?? 0}</span></button>
+          <button key={c.key} type="button" className="chip" data-tech-cat={c.key} aria-pressed={category === c.key} onClick={() => setCategory(c.key)}>{c.label}</button>
         ))}
       </div>
       {tagOptions.length > 0 && (
@@ -167,17 +165,17 @@ export function TechCatalogue() {
           <span className="eyebrow tc-row-label" aria-hidden="true">Tags{category !== "all" ? ` in ${catLabel(category) ?? "this category"}` : ""}</span>
           {firstTags.map((o) => (
             <button key={o.key} type="button" className="tc-tag" data-tech-tag={o.key} aria-pressed={tags.includes(o.key)} onClick={() => toggleTag(o.key)}>
-              {o.label}<span className="tc-n" aria-hidden="true">{o.count}</span>
+              {o.label}
             </button>
           ))}
           {moreTags && extraTags.map((o) => (
             <button key={o.key} type="button" className="tc-tag" data-tech-tag={o.key} aria-pressed={false} onClick={() => toggleTag(o.key)}>
-              {o.label}<span className="tc-n" aria-hidden="true">{o.count}</span>
+              {o.label}
             </button>
           ))}
           {extraTags.length > 0 && (
             <button type="button" className="tc-more" data-tech-more-tags aria-expanded={moreTags} onClick={() => setMoreTags((v) => !v)}>
-              {moreTags ? "Fewer tags" : `More tags (${extraTags.length})`}
+              {moreTags ? "Fewer tags" : "More tags"}
             </button>
           )}
         </div>
@@ -188,8 +186,8 @@ export function TechCatalogue() {
   return (
     <section id="browse" ref={section} className="section tc" style={{ paddingBottom: 0 }}>
       <p className="eyebrow">Browse</p>
-      <h2 style={{ marginTop: 10 }}>The technology catalogue</h2>
-      <p className="muted tc-intro">Every technology we build with. Search, filter by category or tag, open one for the detail, or add it to your project brief.</p>
+      <h2 style={{ marginTop: 10 }}>What should visitors be able to do?</h2>
+      <p className="muted tc-intro">Explore a product, play a game or step inside a story. Save ideas to your brief or tell us what you want visitors to experience.</p>
 
       <div className="tc-bar" ref={bar}>
         <div className="tc-search" role="search">
@@ -235,9 +233,8 @@ export function TechCatalogue() {
       )}
 
       <div className="tc-status">
-        <p role="status" id="tech-count" data-tech-count className="tc-count">
-          <b>{total}</b> {activeCount > 0 ? <>of {all} technologies {total === 1 ? "matches" : "match"}</> : total === 1 ? "technology" : "technologies"}
-        </p>
+        {/* Feedback only after the visitor has filtered or searched; never a total of the whole catalogue. */}
+        <p role="status" id="tech-count" data-tech-count className="tc-count">{activeCount > 0 ? <>Matching technologies: <b>{total}</b></> : null}</p>
         {activeCount > 0 && (
           <div className="tc-active" data-tech-active>
             <ul aria-label="Active filters">

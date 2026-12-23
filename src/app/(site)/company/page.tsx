@@ -145,7 +145,7 @@ export default async function CompanyPage() {
           </div>
         </section>
 
-        <section className="scene" aria-labelledby="how-h">
+        <section id="process" className="scene" aria-labelledby="how-h">
           <div className="container co-how">
             <SceneHead eyebrow="How Enginious works" title="Creative, content, software, hardware and delivery: connected." id="how-h">
               <p className="lede" style={{ marginTop: "1.1rem" }}>One team, one sequence: developed together, tested together, then installed and supported by the people who made it.</p>

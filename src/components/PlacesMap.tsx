@@ -1,5 +1,6 @@
 "use client";
 
+import { placeYear } from "@/lib/projectMeta";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { MAP } from "@/content/map";
@@ -35,17 +36,21 @@ function curve(a: [number, number], b: [number, number], bend: number): string {
 const DETAIL = MAP.detail as Record<"gulf" | "europe", { x: number; y: number; w: number; h: number }>;
 const detailOf = (view: ViewKey): "gulf" | "europe" | null => (view === "gulf" || view === "uae" ? "gulf" : view === "europe" ? "europe" : null);
 const TECH_FOLD = 8, PROJECT_FOLD = 2;
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** Where "Discuss a project here" goes. Only the verified static mapping is used (Europe group, UAE and Saudi countries); any other place goes to plain Contact. */
+const contactFor = (p: Place) => {
+  const r = p.group === "europe" ? "europe" : p.country === "UAE" ? "uae" : p.country === "Saudi Arabia" ? "ksa" : null;
+  return r ? `/contact?region=${r}` : "/contact";
+};
 
 /** The technologies used at a place: a first handful, then all of them on request. Remounted per place, so it always opens folded. */
 function PlaceTechs({ techs }: { techs: { slug: string; name: string }[] }) {
   const [all, setAll] = useState(false);
   const shown = all ? techs : techs.slice(0, TECH_FOLD);
   return (
-    <div className="pm-techs" data-map-techs data-total={techs.length}>
-      <p className="eyebrow">Technologies used here · {techs.length}</p>
+    <div className="pm-techs" data-map-techs>
+      <p className="eyebrow">Featured technologies</p>
       <ul id="pm-tech-list">{shown.map((t) => <li key={t.slug}><Link className="chip" href={`/technologies/${t.slug}`}>{t.name}</Link></li>)}</ul>
-      {techs.length > TECH_FOLD && <button type="button" className="pm-more" data-map-techs-more aria-expanded={all} aria-controls="pm-tech-list" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `View all ${techs.length} technologies`}</button>}
+      {techs.length > TECH_FOLD && <button type="button" className="pm-more" data-map-techs-more aria-expanded={all} aria-controls="pm-tech-list" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : "Show more technologies"}</button>}
     </div>
   );
 }
@@ -118,15 +123,6 @@ export function PlacesMap({ head }: { head?: ReactNode }) {
   const ty = 50 - (v.y + v.h / 2) * k;
   const place = places.find((p) => p.id === sel); // none: the panel shows a neutral overview
 
-  // Figures for what the map is showing. In the World view they are worldwide; in a regional view they count only the places inside
-  // that view and say so. A project that matches several pins (its city and its country) is counted once.
-  const totals = useMemo(() => {
-    const scope = view === "world" ? places : places.filter((p) => inView(pos[p.id], MAP.views[view]));
-    const slugs = new Set<string>();
-    for (const p of scope) for (const e of p.evidence) slugs.add(e.slug);
-    return { projects: slugs.size, withProjects: scope.filter((p) => p.evidence.length).length, delivery: scope.filter((p) => p.project).length, offices: scope.filter((p) => p.office).length };
-  }, [places, pos, view]);
-  const scopeLabel = view === "world" ? "Worldwide" : `In the ${VIEWS.find((x) => x.key === view)!.label} view`;
 
   // Every marker that is drawn inside the frame, in frame pixels; then where its label goes (or that it has none) and how large its
   // click target may be. Offices and the selected place come first; a label that has no free side is left out (content/mapLabels.ts).
@@ -230,12 +226,6 @@ export function PlacesMap({ head }: { head?: ReactNode }) {
     <div ref={root} className="pm" data-stage={stage} data-view={view} data-offices={layers.offices} data-projects={layers.projects} data-panel={open ? "open" : "closed"} data-trace-scope onKeyDown={onRootKeys}>
       <div className="pm-layout">
                   <div className="pm-head">{head}</div>
-          <p className="pm-totals" data-map-totals data-map-scope={view} role="status">
-            <span className="pm-scope">{scopeLabel}</span>
-            <span><b data-map-offices>{totals.offices}</b> {totals.offices === 1 ? "office" : "offices"}</span>
-            <span><b data-map-delivery>{totals.delivery}</b> delivery {totals.delivery === 1 ? "location" : "locations"}</span>
-            {totals.projects > 0 && <span><b data-map-projects>{totals.projects}</b> published {totals.projects === 1 ? "project" : "projects"} in <b data-map-with-projects>{totals.withProjects}</b> of them</span>}
-          </p>
           <div className="pm-bar">
             <div role="group" aria-label="Map view" className="pm-chips">
               {VIEWS.map((x) => <button key={x.key} type="button" className="chip" data-map-view={x.key} aria-pressed={view === x.key} onClick={() => show(x.key, layers)}>{x.label}</button>)}
@@ -268,12 +258,12 @@ export function PlacesMap({ head }: { head?: ReactNode }) {
                     type="button"
                     className="pm-mk"
                     data-place={p.id}
-                    data-kind={office ? "office" : p.evidence.length ? "published" : "delivery"}
+                    data-kind={office ? "office" : "delivery"}
                     data-precision={p.precision}
                     data-on={sel === p.id || undefined}
                     data-side={side ?? undefined}
                     aria-pressed={sel === p.id}
-                    aria-label={`${p.name}${office ? `, ${p.office!.label}` : ""}${p.project ? `, delivery location${p.evidence.length ? `, ${plural(p.evidence.length, "published project", "published projects")}` : ""}` : ""}${p.precision === "country" ? ", country level" : ""}`}
+                    aria-label={`${p.name}${office ? `, ${p.office!.label}` : ""}${p.project ? ", delivery location" : ""}${p.precision === "country" ? ", country marker" : ""}`}
                     style={{ left: `${at[0]}%`, top: `${at[1]}%`, ["--hit" as string]: `${hits[p.id] ?? 28}px` }}
                     onClick={(e) => pick(p.id, e.currentTarget)}
                   >
@@ -295,27 +285,30 @@ export function PlacesMap({ head }: { head?: ReactNode }) {
       {open && place && (
       <aside className="pm-panel" id="pm-rail" aria-label={`${place.name}, details`} key={place.id} data-map-panel={place.id} data-expanded={summaryOpen || undefined}>
         <button type="button" className="pm-close" data-map-close onClick={closePanel}><span aria-hidden="true">×</span> Close</button>
-        <p className="eyebrow">{place.country}{place.precision === "country" ? " · country level" : ""}</p>
+        <p className="eyebrow">{place.country}{place.precision === "country" ? " · country marker" : ""}</p>
         <h3 tabIndex={-1}>{place.name}</h3>
         <div className="pm-badges">
           {place.office && <span className="bdg bdg-o"><i className="key-o" aria-hidden="true" />{place.office.label}</span>}
-          {place.project && (evid.length > 0
-            ? <span className="bdg bdg-p" data-map-kind="published"><i className="key-p" aria-hidden="true" />{plural(evid.length, "published project", "published projects")}</span>
-            : <span className="bdg bdg-d" data-map-kind="delivery"><i className="key-d" aria-hidden="true" />Delivery location</span>)}
+          {place.project && <span className="bdg bdg-d" data-map-kind="delivery"><i className="key-d" aria-hidden="true" />Delivery location</span>}
         </div>
         {place.office?.note && <p className="muted pm-note">{place.office.note}</p>}
         {place.office && (
           <Link href={`/contact?region=${place.office.region}`} className="btn btn-primary">Start a project with this team →</Link>
         )}
-        {place.project && evid.length === 0 && !place.office && <Link href="/work" className="btn" data-map-allwork>Browse all our work →</Link>}
+        {place.project && evid.length === 0 && !place.office && (
+          <div className="pm-actions" data-map-nocase>
+            <Link href={contactFor(place)} className="btn btn-primary" data-map-discuss>Discuss a project in {place.name} →</Link>
+            <Link href="/work" className="btn" data-map-allwork>Explore our work →</Link>
+          </div>
+        )}
         {place.project && evid.length > 0 && (
           <div className="pm-related">
-            <p className="eyebrow">Delivered projects · {evid.length}</p>
+            <p className="eyebrow">Selected work in {place.name}</p>
             {lead && (
               <Link href={`/work/${lead.p.slug}`} className="pm-lead" data-map-project data-pic="" data-media="pending">
                 <Photo id={picOf(lead.p)} sizes="(max-width: 900px) 100vw, 420px" label={false} />
                 <span className="pm-lead-shade" aria-hidden="true" />
-                <span className="pm-lead-tx"><b>{lead.p.title}</b><span>{lead.level === "country" ? `${place.country} · country level · ` : ""}{lead.p.year}{lead.p.caseStudy ? " · Case study" : ""}</span></span>
+                <span className="pm-lead-tx"><b>{lead.p.title}</b><span>{lead.level === "country" ? `${place.country} · country level · ` : ""}{placeYear({ title: lead.p.title, year: lead.p.year })}{lead.p.caseStudy ? " · Case study" : ""}</span></span>
               </Link>
             )}
             {rest.length > 0 && (
@@ -327,14 +320,14 @@ export function PlacesMap({ head }: { head?: ReactNode }) {
                       <Link href={`/work/${p.slug}`} data-pic={pic ? "" : undefined}>
                         {pic && <i className="pm-thumb" data-media="pending" aria-hidden="true"><Photo id={pic} sizes="72px" label={false} /></i>}
                         <b>{p.title}</b>
-                        <span>{level === "country" ? `${place.country} · country level · ` : ""}{p.year}{p.caseStudy ? " · Case study" : ""}</span>
+                        <span>{level === "country" ? `${place.country} · country level · ` : ""}{placeYear({ title: p.title, year: p.year })}{p.caseStudy ? " · Case study" : ""}</span>
                       </Link>
                     </li>
                   );
                 })}
               </ul>
             )}
-            {rest.length > PROJECT_FOLD && <button type="button" className="pm-more" data-map-projects-more aria-expanded={allProjects} aria-controls="pm-project-list" onClick={() => setAllProjects((x) => !x)}>{allProjects ? "Show fewer" : `View all ${evid.length} projects`} <span aria-hidden="true">→</span></button>}
+            {rest.length > PROJECT_FOLD && <button type="button" className="pm-more" data-map-projects-more aria-expanded={allProjects} aria-controls="pm-project-list" onClick={() => setAllProjects((x) => !x)}>{allProjects ? "Show fewer" : "Show more projects"} <span aria-hidden="true">→</span></button>}
             {techs.length > 0 && <PlaceTechs techs={techs} />}
             {evid.some((e) => e.level === "country") && <p className="muted pm-note">Projects marked country level took place elsewhere in {place.country}, not in {place.name} itself.</p>}
           </div>
@@ -344,9 +337,8 @@ export function PlacesMap({ head }: { head?: ReactNode }) {
 
           <ul className="pm-legend" aria-label="Map key">
             <li><i className="key-o" aria-hidden="true" />Office</li>
-            <li><i className="key-p" aria-hidden="true" />Delivery location with published projects</li>
             <li><i className="key-d" aria-hidden="true" />Delivery location</li>
-            <li><i className="key-pc" aria-hidden="true" />Country level (no city given)</li>
+            {PROJECT_PLACES.some((p) => p.precision === "country") && <li><i className="key-pc" aria-hidden="true" />Country marker</li>}
             <li><i className="key-s" aria-hidden="true" />Selected</li>
           </ul>
 
@@ -357,7 +349,7 @@ export function PlacesMap({ head }: { head?: ReactNode }) {
             </div>
             <div className="pm-dir">
               <h4>Delivery locations</h4>
-              <ul className="pm-cols">{PROJECT_PLACES.map((p) => <li key={p.id}><button type="button" className="pm-li" data-place={p.id} aria-pressed={sel === p.id} onClick={(e) => pick(p.id, e.currentTarget)}><i className={p.precision === "country" ? "key-pc" : p.evidence.length ? "key-p" : "key-d"} aria-hidden="true" /><span className="pm-nm"><b>{p.name}</b><span>{p.precision === "country" ? "Country level" : p.country}</span></span>{p.evidence.length > 0 && <em className="pm-n" aria-label={plural(p.evidence.length, "published project", "published projects")}>{p.evidence.length}</em>}</button></li>)}</ul>
+              <ul className="pm-cols">{PROJECT_PLACES.map((p) => <li key={p.id}><button type="button" className="pm-li" data-place={p.id} aria-pressed={sel === p.id} onClick={(e) => pick(p.id, e.currentTarget)}><i className={p.precision === "country" ? "key-pc" : "key-d"} aria-hidden="true" /><span className="pm-nm"><b>{p.name}</b><span>{p.precision === "country" ? `${p.country} · country marker` : p.country}</span></span></button></li>)}</ul>
             </div>
           </div>
       </div>

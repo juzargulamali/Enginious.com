@@ -1,5 +1,6 @@
 "use client";
 
+import { placeYear } from "@/lib/projectMeta";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -148,14 +149,15 @@ export function WorkBrowser({ typeLabels = {} }: { /** Project type value -> lab
         )}
       </div>
       )}
-      <p className="muted wk-count" role="status" data-work-count>{list.length} project{list.length === 1 ? "" : "s"}{active.length > 0 && PROJECTS.length > 0 ? ` of ${PROJECTS.length}` : ""}</p>
+      {/* Feedback only after the visitor has actually filtered; never a total of everything. */}
+      {active.length > 0 && <p className="muted wk-count" role="status" data-work-count>Matching examples: {list.length}</p>}
       {list.length === 0 && (
         <div className="panel" style={{ padding: "clamp(20px, 3vw, 32px)", display: "grid", gap: 12, justifyItems: "start" }} data-empty data-work-empty>
-          <h2 style={{ fontSize: "1.3rem" }}>{PROJECTS.length === 0 ? "Projects are being added." : "No projects match these filters."}</h2>
-          {PROJECTS.length > 0 && <p className="muted">Nothing is listed yet for {active.map((a) => `${FILTER_LABEL[a.k].toLowerCase()} ${a.text}`).join(" + ")}. Remove a filter above, try a shorter search, or see everything.</p>}
+          <h2 style={{ fontSize: "1.3rem" }}>{PROJECTS.length === 0 ? "Tell us what you are planning." : "No examples match these filters."}</h2>
+          {PROJECTS.length > 0 && <p className="muted">Nothing matches {active.map((a) => `${FILTER_LABEL[a.k].toLowerCase()} ${a.text}`).join(" + ")}. Remove a filter above, try a shorter search, or clear the filters.</p>}
           {PROJECTS.length > 0 ? (
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <button type="button" className="btn" onClick={reset}>Show all {PROJECTS.length} projects</button>
+              <button type="button" className="btn" onClick={reset}>Clear filters</button>
               <Link href="/contact" className="btn">Ask us about a similar project →</Link>
             </div>
           ) : <Link href="/contact" className="btn">Tell us about your project →</Link>}
@@ -173,7 +175,7 @@ export function WorkBrowser({ typeLabels = {} }: { /** Project type value -> lab
                 {p.caseStudy && <span className="wcard-flag">Case study</span>}
               </div>
               <div className="wcard-body">
-                <p className="eyebrow">{[p.location, p.year > 0 ? p.year : ""].filter(Boolean).join(" · ")}</p>
+                <p className="eyebrow">{placeYear(p)}</p>
                 <h3><Link href={`/work/${p.slug}`} className="wcard-link">{p.title}</Link></h3>
                 {p.client && <p className="wcard-client">Client: {p.client}</p>}
                 <p className="wcard-sum">{p.summary}</p>

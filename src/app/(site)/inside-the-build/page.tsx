@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { placeYear } from "@/lib/projectMeta";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import "./build.css";
@@ -132,7 +133,7 @@ function Stage({ stage, index, total, c }: { stage: BuildStage; index: number; t
           <ul className="ib-cards ib-cards-wide" data-build-projects>
             {projects.map((p) => {
               const cover = [p.cover, ...(p.media ?? [])].find((id) => id && c.images[id]);
-              const meta = [p.location, p.year].filter(Boolean).join(" · ");
+              const meta = placeYear(p);
               return (
                 <li key={p.slug}>
                   <Link href={`/work/${p.slug}`} className="ib-card">

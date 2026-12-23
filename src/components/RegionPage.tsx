@@ -61,6 +61,8 @@ const DEFAULTS: Record<RegionKey, Defaults> = {
 };
 
 const DISPLAY: Record<RegionKey, string> = { uae: "Dubai", ksa: "Riyadh", europe: "Poznań, Poland" };
+/** "Dubai · Dubai, UAE" and "Riyadh · Riyadh, Saudi Arabia" read as one place: when the city line already starts with the office name, it is shown alone. */
+const officeLine = (name: string, city?: string | null) => { if (!city) return name; const first = city.split(",")[0].trim().toLowerCase(); return first === name.trim().toLowerCase() || city.toLowerCase().startsWith(name.trim().toLowerCase()) ? city : `${name} · ${city}`; };
 const cityOf = (location: string) => location.split(",")[0].replace(/^WTC$/, "Dubai").trim();
 
 export function RegionPage({ regionKey, content }: { regionKey: RegionKey; content: SiteContent }) {
@@ -101,7 +103,6 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
   const facts: { label: string; value: React.ReactNode }[] = r.facts.length ? r.facts : [
     { label: "Role", value: r.role },
     ...(r.city ? [{ label: "City", value: r.city }] : []),
-    ...(regionKey !== "europe" || derived.count > 0 ? [{ label: "Projects delivered here", value: String(derived.count) }] : europeLocations.length ? [{ label: "European project locations", value: String(europeLocations.length) }] : []),
     { label: "Contact", value: <a href={`mailto:${email}`}>{email}</a> },
   ];
 
@@ -173,17 +174,26 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
             </SceneHead>
             {(cities.length > 0 || europeLocations.length > 0) && (
               <div className="rg-where">
-                <p className="eyebrow">{regionKey === "europe" ? "Project locations in Europe" : "Where we have delivered here"}</p>
+                <p className="eyebrow">Selected locations</p>
                 <ul className="rg-chips">
                   {regionKey === "europe"
                     ? europeLocations.map((p) => <li key={p.id}><span className="chip" style={{ cursor: "default" }}>{p.name}, {p.country}</span></li>)
-                    : cities.map((c) => <li key={c}><span className="chip" style={{ cursor: "default" }}>{c} · {regionProjects.filter((p) => cityOf(p.location) === c).length}</span></li>)}
+                    : cities.map((c) => <li key={c}><span className="chip" style={{ cursor: "default" }}>{c}</span></li>)}
                 </ul>
-                {regionKey === "europe" && <p className="muted">Our team has delivered projects in each of these places. To talk about a project in Europe, contact our Poznań branch. <Link href="/#global" className="accent">See the map →</Link></p>}
+                {regionKey === "europe" && <p className="muted">To talk about a project in Europe, contact our Poznań branch. <Link href="/#global" className="accent">See the map →</Link></p>}
               </div>
             )}
           </div>
         </section>
+
+        {projects.length > 0 && (
+          <section className="scene" aria-labelledby="rg-proj-h">
+            <div className="container">
+              <SceneHead eyebrow="Selected work" title={regionKey === "ksa" ? "Delivered in the Kingdom." : regionKey === "uae" ? "Delivered across the UAE." : "Delivered with the Europe team."} id="rg-proj-h" />
+              <RegionProjects projects={projects} all={wanted ? `/work` : "/work"} />
+            </div>
+          </section>
+        )}
 
         {services.length > 0 && (
           <section className="scene" aria-labelledby="rg-serv-h">
@@ -191,15 +201,24 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
               <SceneHead eyebrow="What we do" title={regionKey === "uae" ? "Everything an experience needs, from Dubai." : `Capabilities available through ${name}.`} id="rg-serv-h">
                 {!labelled && regionKey !== "uae" && <p className="lede" style={{ marginTop: "1.1rem" }}>Delivery is coordinated with our Dubai headquarters, so you reach the whole Enginious team.</p>}
               </SceneHead>
-              <ul className="rg-serv">
-                {services.map(({ s, badge, kind }) => (
-                  <li key={s.slug} className="panel" data-kind={kind || undefined}>
-                    {badge && <span className="rg-badge">{badge}</span>}
-                    <h3><Link href={`/solutions#${s.slug}`}>{s.title}</Link></h3>
-                    <p className="muted">{s.summary}</p>
-                  </li>
-                ))}
-              </ul>
+              {(["local", "dubai", ""] as const).map((k) => {
+                const grp = services.filter((x) => x.kind === k);
+                if (!grp.length) return null;
+                const badge = grp[0].badge;
+                return (
+                  <div key={k || "all"} className="rg-group" data-service-group={k || "all"}>
+                    {badge && <p className="rg-badge">{badge}</p>}
+                    <ul className="rg-serv">
+                      {grp.map(({ s }) => (
+                        <li key={s.slug} className="panel" data-kind={k || undefined}>
+                          <h3><Link href={`/solutions#${s.slug}`}>{s.title}</Link></h3>
+                          <p className="muted">{s.summary}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
               {r.capabilities.length > 0 && <ul className="rg-chips" style={{ marginTop: 18 }}>{r.capabilities.map((c) => <li key={c}><span className="chip" style={{ cursor: "default" }}>{c}</span></li>)}</ul>}
             </div>
           </section>
@@ -229,16 +248,16 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
           </section>
         )}
 
-        {projects.length > 0 && (
-          <section className="scene" aria-labelledby="rg-proj-h">
+        {r.process.length === 0 && steps.length > 0 && (
+          <section className="scene" aria-labelledby="rg-proc-h" data-region-process="company">
             <div className="container">
-              <SceneHead eyebrow={featured.length ? "Featured work" : "Work in this region"} title={regionKey === "ksa" ? "Delivered in the Kingdom." : regionKey === "uae" ? "Delivered across the UAE." : "Delivered with the Europe team."} id="rg-proj-h" />
-              <RegionProjects projects={projects} all={wanted ? `/work` : "/work"} />
+              <SceneHead eyebrow="How a project runs" title="One delivery process, from idea to opening day." id="rg-proc-h">
+                <p className="lede" style={{ marginTop: "1.1rem" }}>Every office follows the same process. <Link href="/company#process" className="accent">See how a project runs →</Link></p>
+              </SceneHead>
             </div>
           </section>
         )}
-
-        {steps.length > 0 && (
+        {r.process.length > 0 && (
           <section className="scene" aria-labelledby="rg-proc-h">
             <div className="container">
               <SceneHead eyebrow="How a project runs" title={regionKey === "uae" ? "From first idea to the last day on site." : `The same delivery process, through ${name}.`} id="rg-proc-h" />
@@ -281,9 +300,9 @@ export function RegionPage({ regionKey, content }: { regionKey: RegionKey; conte
             <div className="rg-contact">
               <dl className="panel">
                 <Edge variant="top" duration={12} />
-                <div><dt>{name}{r.city ? ` · ${r.city}` : ""}</dt></div>
+                <div><dt>{officeLine(name, r.city)}</dt></div>
                 <div><dt className="muted">Email</dt><dd><a href={`mailto:${email}`}>{email}</a></dd></div>
-                <div><dt className="muted">Phone</dt><dd><a href={`tel:${phone.replace(/\s/g, "")}`}>{phone}</a></dd></div>
+                <div><dt className="muted">{r.phone === null && regionKey === "europe" ? "Phone (central number)" : "Phone"}</dt><dd><a href={`tel:${phone.replace(/\s/g, "")}`}>{phone}</a></dd></div>
                 {r.address && <div><dt className="muted">Address</dt><dd style={{ whiteSpace: "pre-line" }}>{r.address}</dd></div>}
                 {r.email === null && <p className="muted" style={{ fontSize: "0.86rem" }}>Enquiries for this office reach our general team, who connect you with the right people.</p>}
               </dl>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { placeYear } from "@/lib/projectMeta";
 import Link from "next/link";
 import "./home.css";
 import "@/components/neon/neon.css";
@@ -137,7 +138,7 @@ export default async function Home() {
               return (
                 <Link key={p.slug} href={`/work/${p.slug}`} className="pr" data-v={i % 3} data-pic={pic(p) ? "" : undefined} data-media={pic(p) ? "pending" : undefined} data-home-project>
                   {pic(p) ? <><Photo id={pic(p)} sizes="(max-width: 700px) 86vw, 520px" label={false} className="pr-photo" /><span className="pr-shade" aria-hidden="true" /></> : <TechForm slug={REEL_FORM[p.slug] ?? "mark"} size={260} className="art" />}
-                  <span className="meta">{p.location} · {p.year}</span>
+                  <span className="meta">{placeYear(p)}</span>
                   <h3>{p.title}</h3>
                   {p.client && <span className="client">{p.client}</span>}
                   <span className="tags">{names.map((n) => <span key={n}>{n}</span>)}</span>
@@ -154,7 +155,7 @@ export default async function Home() {
           <div className="container">
             <PlacesMap head={<>
               <SceneHead eyebrow="Global presence" title="Dubai headquarters. Two branches." id="glob-h" />
-              <p className="lede" style={{ marginTop: "1.1rem" }}>One headquarters in Dubai, a branch in Riyadh and a European branch in Poznań. Solid diamonds are offices; rings are places where we have delivered. Select one to see the work.</p>
+              <p className="lede" style={{ marginTop: "1.1rem" }}>Our teams are based in Dubai, Riyadh and Poznań. Explore where we’ve worked or choose an office to discuss your project.</p>
             </>} />
           </div>
         </section>
