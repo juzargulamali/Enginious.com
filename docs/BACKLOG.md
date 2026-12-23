@@ -247,5 +247,9 @@ Home + Living Canvas, technologies showroom + Tri-Helix page, Work index + WHX c
 - [ ] Accessibility audit with assistive technology; real-device performance review (see `docs/performance.md`).
 - [ ] Remaining technology pages and case studies as content arrives (add them in the CMS: no code needed).
 
+## PR #32 final QA erratum
+- [x] Header Saved ideas button accessible name; Phase 6 and runners fail on failures; preflight section 7 null-safe; evidence gaps; corrected full run (61 of 61).
+- [ ] Independent review of the erratum; then the owner's three separate decisions (code merge, database application, content approval).
+
 ## Later
 - [ ] Experience composer (3D) only after core launch.
