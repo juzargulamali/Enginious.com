@@ -17,7 +17,11 @@ out=$($P -f supabase/preflight/site_approvals_preflight.sql 2>&1); echo "$out" |
 echo "$out" | grep -q "ERROR" && ok "preflight is a clean read-only run" 0 || ok "preflight is a clean read-only run" 1
 echo "$out" | grep -q "^1. new objects installed.*|f|f|f|f|f|f" && ok "preflight before: no new object is installed" 1 || ok "preflight before: no new object is installed" 0
 echo "$out" | grep -q "^3. Site settings draft approvals.*|1|1|1|0" && ok "preflight before: reports 1 approved figure and 1 approved privacy notice in the draft" 1 || ok "preflight before: reports 1 approved figure and 1 approved privacy notice in the draft" 0
-$P -c "select public.cms_publish(id) from public.content_items where type='setting' and slug='site'" >/dev/null 2>&1; 
+# A legacy LIVE copy (what an earlier publish left behind) is written directly as the database owner, so the "live values unchanged" checks compare real data.
+# (An earlier version of this script called cms_publish without a staff session; that was refused, the live table stayed empty and the checks compared empty with empty.)
+live() { $P -c "insert into public.content_published(item_id,type,locale,slug,title,data,version) select id,type,locale,slug,title,draft,version from public.content_items where type='setting' and slug='site' on conflict (item_id) do update set data=excluded.data" >/dev/null; }
+live
+[ "$(q "select count(*) from public.content_published where type='setting' and slug='site'")" -ge 1 ] && ok "fixture: a live Site settings copy exists, so the live-copy checks below are not comparing empty with empty" 1 || ok "fixture: a live copy exists" 0
 $P -c "set session_replication_role = replica; update public.content_items set status='published' where false" >/dev/null 2>&1
 live_before=$(q "select count(*)||'/'||coalesce(sum(version),0) from public.content_published")
 tot_before=$(q "select (select count(*) from content_items)||'/'||(select count(*) from content_published)")

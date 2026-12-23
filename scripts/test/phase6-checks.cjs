@@ -16,6 +16,7 @@ const srv = require("http").createServer((q, r) => { if (q.url.startsWith("/adap
 (async () => {
   await new Promise((r) => srv.listen(54398, "127.0.0.1", r));
   const b = await chromium.launch();
+  note(`browser: Chromium ${b.version()} (headless, emulation); axe-core ${(require(OUT + "/axe/node_modules/axe-core/package.json")).version}; rules: color-contrast, image-alt, label, button-name, link-name, aria-valid-attr-value and the others named in the run; none disabled`);
   const html = await (await fetch(BASE + "/work")).text(); const slug = (html.match(/href="\/work\/([a-z0-9-]+)"/) || [])[1];
   const ROUTES = [["home", "/"], ["work", "/work"], ["case-study", "/work/" + slug], ["uae", "/uae"], ["contact", "/contact"], ["finder", "/experience-finder"], ["technologies", "/technologies"]];
   if (process.env.ONLY_ANALYTICS) ROUTES.length = 0; // focused run: skip the accessibility pass
@@ -147,4 +148,5 @@ const srv = require("http").createServer((q, r) => { if (q.url.startsWith("/adap
     ok(t.errs.length === 0, `provider that ${mode}s: no uncaught error or unhandled rejection reaches the page`, t.errs.join(" | ")); await t.c.close(); }
   note("third-party hosts: the fixture adapter on 127.0.0.1 is the only analytics endpoint; no real provider is configured anywhere");
   console.log(`\n${pass} passed, ${fail} failed`); lines.push(`${pass} passed, ${fail} failed`); fs.writeFileSync(`${OUT}/a11y-events.log`, lines.join("\n") + "\n"); await b.close(); srv.close();
-})();
+  process.exitCode = fail > 0 ? 1 : 0; // evidence is written and the browser and server are closed first; a failed assertion fails the run
+})().catch((e) => { console.error("phase6-checks crashed:", e); try { srv.close(); } catch { /* already closed */ } process.exit(2); });

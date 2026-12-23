@@ -1,5 +1,5 @@
 -- PR #32 site approvals: PREFLIGHT and POSTFLIGHT. READ ONLY: one read-only transaction of SELECTs. It changes nothing.
--- Run it BEFORE 20261223000000_site_approvals.sql and keep the output; run it again AFTER and compare (sections 1 and 3 change, 4 and 5 must not).
+-- Run it BEFORE 20261223000000_site_approvals.sql and keep the output; run it again AFTER and compare. After: section 1 turns true; section 3 shows the approvals withdrawn (the figure and privacy counts fall to 0); sections 2, 4 and 6 are unchanged except 6 now reports the grants; in section 5 `records` and `live_versions` are identical and `sum_of_versions` and `revisions` each rise by exactly the number of Site settings RECORDS that held an approval (section 3, records_to_change), one new draft version and one revision per record, not per approved figure.
 -- It prints counts and function names only: no figure label, value, privacy wording, email or enquiry content.
 begin transaction read only;
 
@@ -22,7 +22,11 @@ select '3. Site settings draft approvals (the migration withdraws every one that
   (select count(*) from public.content_items i, jsonb_array_elements(case when jsonb_typeof(i.draft -> 'company_figures') = 'array' then i.draft -> 'company_figures' else '[]'::jsonb end) f
      where i.type = 'setting' and i.slug = 'site' and f -> 'approved' = 'true'::jsonb) as draft_figures_marked_approved,
   (select count(*) from public.content_items where type = 'setting' and slug = 'site' and draft ->> 'privacy_status' = 'approved') as draft_privacy_marked_approved,
-  (select count(*) from public.content_items where type = 'setting' and slug = 'site' and draft ? '_approvals') as drafts_with_database_approvals;
+  (select count(*) from public.content_items where type = 'setting' and slug = 'site' and draft ? '_approvals') as drafts_with_database_approvals,
+  -- RECORDS that will get one new draft version each (a record with three approved figures and an approved notice still gets one): this is the number section 5 rises by
+  (select count(*) from public.content_items i where i.type = 'setting' and i.slug = 'site'
+     and (i.draft ->> 'privacy_status' = 'approved'
+          or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(i.draft -> 'company_figures') = 'array' then i.draft -> 'company_figures' else '[]'::jsonb end) f where f -> 'approved' = 'true'::jsonb))) as records_to_change;
 
 select '4. live (published) Site settings: the migration never changes these' as section,
   (select count(*) from public.content_published where type = 'setting' and slug = 'site') as live_site_rows,
@@ -31,7 +35,7 @@ select '4. live (published) Site settings: the migration never changes these' as
   (select count(*) from public.content_published where type = 'setting' and slug = 'site' and data ->> 'privacy_status' = 'approved') as live_privacy_marked_approved,
   (select coalesce(sum(version), 0) from public.content_published) as sum_of_live_versions;
 
-select '5. totals (records and live versions identical after; draft versions and revisions rise only by the rows counted in section 3)' as section,
+select '5. totals (records and live versions identical after; the sum of draft versions and the revision count each rise by records_to_change from section 3, one per changed record)' as section,
   (select count(*) from public.content_items) as records, (select count(*) from public.content_published) as live_versions,
   (select coalesce(sum(version), 0) from public.content_items) as sum_of_versions, (select count(*) from public.content_revisions) as revisions;
 
@@ -41,8 +45,16 @@ select '6. grants (after: authenticated true, anon false)' as section,
 where to_regprocedure('public.cms_approve_site_setting(uuid,integer,text,text)') is not null;
 
 select '7. POSTFLIGHT: approved flags in Site settings drafts with no administrator approval recorded (must be 0 after)' as section,
+  -- a missing, empty or malformed ledger counts as "no approval recorded": every test below is null-safe, so evidence that is absent is counted, never dropped
   (select count(*) from public.content_items i, jsonb_array_elements(case when jsonb_typeof(i.draft -> 'company_figures') = 'array' then i.draft -> 'company_figures' else '[]'::jsonb end) f
-     where i.type = 'setting' and i.slug = 'site' and f -> 'approved' = 'true'::jsonb and not coalesce((i.draft #> '{_approvals,figures}') ? (f ->> 'id'), false))
-  + (select count(*) from public.content_items i where i.type = 'setting' and i.slug = 'site' and i.draft ->> 'privacy_status' = 'approved' and not (i.draft #> '{_approvals}') ? 'privacy') as unbacked;
+     where i.type = 'setting' and i.slug = 'site' and f -> 'approved' = 'true'::jsonb
+       and not coalesce(jsonb_typeof(i.draft #> '{_approvals,figures}') = 'object' and (i.draft #> '{_approvals,figures}') ? coalesce(f ->> 'id', ''), false)) as unbacked_figures,
+  (select count(*) from public.content_items i where i.type = 'setting' and i.slug = 'site' and i.draft ->> 'privacy_status' = 'approved'
+       and not coalesce(jsonb_typeof(i.draft -> '_approvals') = 'object' and (i.draft -> '_approvals') ? 'privacy', false)) as unbacked_privacy,
+  (select count(*) from public.content_items i, jsonb_array_elements(case when jsonb_typeof(i.draft -> 'company_figures') = 'array' then i.draft -> 'company_figures' else '[]'::jsonb end) f
+     where i.type = 'setting' and i.slug = 'site' and f -> 'approved' = 'true'::jsonb
+       and not coalesce(jsonb_typeof(i.draft #> '{_approvals,figures}') = 'object' and (i.draft #> '{_approvals,figures}') ? coalesce(f ->> 'id', ''), false))
+  + (select count(*) from public.content_items i where i.type = 'setting' and i.slug = 'site' and i.draft ->> 'privacy_status' = 'approved'
+       and not coalesce(jsonb_typeof(i.draft -> '_approvals') = 'object' and (i.draft -> '_approvals') ? 'privacy', false)) as unbacked;
 
 rollback;
