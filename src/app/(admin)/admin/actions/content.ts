@@ -104,7 +104,7 @@ async function approvalsReady(sb: Sb): Promise<boolean> {
   const { data, error } = await sb.rpc("cms_site_approvals_ready");
   return !error && data === true;
 }
-export const APPROVALS_SETUP_MESSAGE = "Approvals are paused: the database update that records administrator approvals has not been applied here yet. Nothing was changed. Figures and wording can still be saved as drafts. Ask the person who looks after the database to apply the \"Site approvals\" update (see docs/cms-setup.md), then reload this page.";
+const APPROVALS_SETUP_MESSAGE = "Approvals are paused: the database update that records administrator approvals has not been applied here yet. Nothing was changed. Figures and wording can still be saved as drafts. Ask the person who looks after the database to apply the \"Site approvals\" update (see docs/cms-setup.md), then reload this page.";
 
 /** What the server decided for the approval fields of Site settings, returned after every save so the editor shows exactly that. Public-safe: no fingerprints, no evidence. */
 export type Authoritative = { privacy_status: string; company_figures: unknown[] };

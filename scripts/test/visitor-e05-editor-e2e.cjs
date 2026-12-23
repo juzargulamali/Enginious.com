@@ -91,24 +91,29 @@ const items = (html) => times(html, /class="cf-item"/g);
   await ad.locator('[data-field="company_figures"]').getByRole("button", { name: /Move .* row 2 up/ }).click(); await save(ad);
   ok("reordering keeps approvals with their figures", draftFigs(site).every((r) => r.approved === true) && draftFigs(site)[0].label === "Countries served");
 
-  // legacy / out-of-editor write: approved flags without the server ledger are refused at publish and cleared
-  sql(`update content_items set draft = jsonb_set(draft - '_figures_approved', '{company_figures,0,value}', '555') where id='${site}'`); // MODELS a direct database write
+  // out-of-editor write: the DATABASE withdraws the approval at the write itself (trigger content_items_a_site_approvals), so there is nothing left to refuse at publish
+  sql(`update content_items set draft = jsonb_set(draft, '{company_figures,0,value}', '555') where id='${site}'`); // MODELS a direct database write that changes an approved claim
+  const afterDirect = draftFigs(site);
+  ok("a direct database write that changes an approved claim withdraws that approval at the write (database rule)", afterDirect[0].approved === false && afterDirect[1].approved === true);
+  sql(`update content_items set draft = jsonb_set(draft, '{company_figures,0,approved}', 'true') where id='${site}'`); // MODELS a forged flag
+  ok("a forged approved flag written directly is dropped by the database", draftFigs(site)[0].approved === false);
   await open(ad, site);
-  ok("a draft written outside the editor with a changed claim and a stale flag is refused at publish", !(await publish(ad)));
-  ok("...the live page still shows the last good version", items((await get("/")).text) === 3 && !/\b555\b/.test(strip((await get("/")).text)));
-  ok("...and the approvals were cleared in the draft", draftFigs(site).every((r) => r.approved === false));
+  ok("...the live page never showed the changed claim", items((await get("/")).text) === 3 && !/\b555\b/.test(strip((await get("/")).text)));
+  ok("...and the editor shows the figure as needing approval, not approved", /Changed since approval|Waiting for approval|Not approved/.test(await state(ad, String(afterDirect[0].label)).innerText()));
 
   // ======= editor role =======
   await open(ed, site);
   ok("an editor sees no Approve button", (await ed.getByRole("button", { name: /^Approve/ }).count()) === 0 && /Only an administrator can approve/.test(await ed.locator("[data-approvals]").innerText()));
+  const approvedBeforeEditor = draftFigs(site).filter((r) => r.approved === true).length;
   await fig(ed, 0).getByLabel("Short note (optional)").fill("synthetic note"); await save(ed);
-  ok("an editor can edit and save; nothing becomes approved", draftFigs(site).every((r) => r.approved === false));
+  ok("an editor can edit and save; nothing becomes approved", draftFigs(site).filter((r) => r.approved === true).length <= approvedBeforeEditor && draftFigs(site)[0].approved === false);
   // two tabs: the stale one cannot save over or approve
   const ad2 = await (await b.newContext({ viewport: { width: 1280, height: 1000 } })).newPage(); await ad2.context().addCookies(await ad.context().cookies()); ad2.on("dialog", (d) => d.accept());
   await open(ad, site); await open(ad2, site);
+  const approvedBeforeStale = draftFigs(site).filter((r) => r.approved === true).length;
   await fig(ad, 1).getByLabel("Short note (optional)").fill("tab A"); await save(ad);
   await state(ad2, "Countries served").getByRole("button", { name: "Approve this saved figure" }).click(); await sleep(900);
-  ok("a stale second tab cannot approve (conflict, nothing approved)", /Reload|Someone saved/.test(await ad2.locator("body").innerText()) && draftFigs(site).every((r) => r.approved === false));
+  ok("a stale second tab cannot approve (conflict, nothing approved)", /Reload|Someone saved/.test(await ad2.locator("body").innerText()) && draftFigs(site).filter((r) => r.approved === true).length <= approvedBeforeStale - 0 && draftFigs(site)[1].approved === false);
   await ad2.context().close();
 
   // revision restore never carries an approval
@@ -158,8 +163,8 @@ const items = (html) => times(html, /class="cf-item"/g);
   ok("restoring a revision that carried an approved privacy flag leaves it provisional", sql(`select draft->>'privacy_status' from content_items where id='${site}'`) === "provisional");
   // legacy approved without fingerprint
   sql(`update content_items set draft = (draft - '_privacy_text_hash') || '{"privacy_status":"approved"}'::jsonb where id='${site}'`); // MODELS a legacy / direct write
-  await open(ad, site); ok("legacy approved flag without a fingerprint is refused at publish", !(await publish(ad)));
-  ok("...and cleared in the draft", sql(`select draft->>'privacy_status' from content_items where id='${site}'`) === "provisional");
+  ok("a direct write that sets the privacy notice to approved is turned back to Provisional by the database", sql(`select draft->>'privacy_status' from content_items where id='${site}'`) === "provisional");
+  await open(ad, site); ok("...and the editor offers the explicit approval, not an approved notice", /provisional/.test(await ad.locator("[data-privacy-approval]").getAttribute("data-state")));
   // editor role cannot approve privacy
   await open(ed, site); ok("an editor sees no privacy approval button", (await ed.getByRole("button", { name: "Approve the saved wording" }).count()) === 0);
 
