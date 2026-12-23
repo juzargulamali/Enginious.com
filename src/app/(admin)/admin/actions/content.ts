@@ -1,6 +1,7 @@
 "use server";
 
 
+import { applyFigureApproval } from "@/lib/company-figures";
 import { FIT_SPACES, finderDefaultDraft, resolveFinder } from "@/lib/finder";
 import { readSlugEvidence } from "@/lib/cms/slug-evidence";
 import { revalidatePath, updateTag } from "next/cache";
@@ -97,8 +98,9 @@ async function settingListErrors(sb: Sb, prev: Data | null | undefined, next: { 
 }
 const LISTS_UNREADABLE = "The records that use these lists could not be read, so nothing was changed. Try again in a moment.";
 
-export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version: number; updatedAt: string }>> {
-  try { await assertStaff(); } catch (e) { return authFail(e); }
+export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version: number; updatedAt: string; notes?: string[]; figures?: unknown[] }>> {
+  let staff;
+  try { staff = await assertStaff(); } catch (e) { return authFail(e); }
   const sb = await supabaseUser();
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
   const item = await getItem(p.id);
@@ -135,6 +137,14 @@ export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version:
   }
   if (Object.keys(errors).length) return fail("Some fields need attention before this can be saved.", "validation", errors);
 
+  // Company figures: the approval is decided here from the stored draft and the signed-in role, never taken from the browser.
+  let figureNotes: string[] = [];
+  if (def.type === "setting" && item.slug === "site" && Array.isArray(data.company_figures)) {
+    const r = applyFigureApproval(item.draft?.company_figures, data.company_figures as Data[], staff.role === "administrator");
+    data.company_figures = r.rows as unknown as Data[string];
+    figureNotes = r.notes;
+  }
+
   // A client's logo display settings: the measured visible areas are measured again here from the stored files, never taken from the browser.
   if (def.type === "client" && data.logo_display) {
     const again = await remeasureDisplay(sb, data.logo_display, typeof data.logo === "string" ? data.logo : undefined, typeof data.logo_dark === "string" ? data.logo_dark : undefined);
@@ -153,7 +163,7 @@ export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version:
     return fail(f.code === "conflict" ? `The slug "${slug}" is already used.` : f.error, f.code, f.code === "conflict" ? { slug: "Already in use. Choose another slug." } : undefined);
   }
   if (!rows || rows.length === 0) return fail("Someone else saved changes to this item after you opened it. Reload to see their version before saving yours.", "conflict");
-  return { ok: true, data: { version: rows[0].version as number, updatedAt: rows[0].updated_at as string } };
+  return { ok: true, data: { version: rows[0].version as number, updatedAt: rows[0].updated_at as string, ...(figureNotes.length ? { notes: figureNotes, figures: data.company_figures as unknown[] } : {}) } };
 }
 
 /** The records a set of link slugs / ids could stand for: every item holding one of the slugs, plus the items with the given ids. Null when a read fails. */

@@ -1,5 +1,6 @@
 // The content model. Pure data + small helpers (no server-only imports) so the admin editor and the server share it.
 import { parseLogoDisplay } from "@/lib/client-logo";
+import { validateFigures } from "../company-figures.ts";
 import { parseVideoUrl } from "../video.ts";
 import { DEMOS } from "../demos.ts";
 import { cleanRefIds, REF_IDS_KEY } from "./refs.ts";
@@ -414,6 +415,28 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "default_seo_description", label: "Default search description", type: "textarea", max: 170, group: "Default search and sharing" },
       { key: "default_seo_image", label: "Default sharing image", type: "media", mediaKind: "image", group: "Default search and sharing" },
       { key: "company_profile", label: "Company profile (PDF)", type: "media", mediaKind: "document", group: "Downloads", help: "Upload the approved PDF in Media, then pick it here. Shown as a download only when set." },
+      { key: "figures_show", label: "Show the company figures row on the homepage", type: "boolean", group: "Homepage company figures",
+        help: "These figures come from approved company records. They do not update when you publish projects or profiles. Off by default. The row appears only when at least two figures are visible, valid and approved." },
+      { key: "figures_heading", label: "Heading above the figures (optional)", type: "text", max: 60, group: "Homepage company figures" },
+      { key: "company_figures", label: "Company figures (2 to 4 shown)", type: "records", group: "Homepage company figures",
+        help: "Type each number yourself from a record the company has approved, for example Projects delivered, Team members, Countries served or Building since. Nothing is counted for you and there are no default values. The order here is the order on the page. Changing a figure clears its approval, and only an administrator can approve it again. Keep the source, approver and review date in the restricted evidence list below, never in these rows.",
+        fields: [
+          { key: "label", label: "Label", type: "text", required: true, max: 40, placeholder: "Team members" },
+          { key: "value", label: "Number or year", type: "number", min: 1, max: 9999999 },
+          { key: "kind", label: "This is", type: "select", options: [{ value: "number", label: "A number" }, { value: "year", label: "A year" }] },
+          { key: "suffix", label: "Suffix", type: "select", options: [{ value: "", label: "None" }, { value: "+", label: "Plus sign (+)" }], help: "Use + only when the approved figure is a minimum." },
+          { key: "unit", label: "Short note (optional)", type: "text", max: 40, placeholder: "across three offices" },
+          { key: "visible", label: "Visible on the homepage", type: "boolean" },
+          { key: "approved", label: "Approved for the website (administrators only)", type: "boolean" },
+        ] },
+      { key: "_figures_evidence", label: "Figures: restricted evidence (never public)", type: "records", internal: true, group: "Homepage company figures",
+        help: "Internal reminders for the team. Staff only; removed from everything the public can read. Use a short reference to the team's approval log (for example a log entry code), the as-of date and when to review the figure again. No names, documents or financial records.",
+        fields: [
+          { key: "label", label: "Figure label", type: "text", max: 40 },
+          { key: "source_ref", label: "Approval log reference", type: "text", max: 80 },
+          { key: "as_of", label: "As of", type: "date" },
+          { key: "review_by", label: "Review by", type: "date" },
+        ] },
       { key: "technology_categories", label: "Technology categories", type: "records", group: "Technology categories",
         help: "The categories on the Technologies page and the homepage showroom. Add, rename or reorder them. Leave Key empty for new rows (it is made from the name). Never change a Key after technologies use it; rename the Name instead. A category that no published technology uses is not shown to visitors (the public pages only offer categories that contain a published technology), so a new, empty category stays hidden until a technology in it is published. A category can be removed only when no published technology still uses it: Site settings cannot be published while one does, so move those technologies to another category and publish them first. A technology with an unknown category is never moved to another one; it is listed under All only. The Technologies list shows how many technologies each category has.",
         fields: [
@@ -661,6 +684,7 @@ export function cleanData(def: TypeDef, raw: unknown): { data: Data; errors: Fie
   const refIds = cleanRefIds(def, data, src[REF_IDS_KEY]);
   if (refIds) data[REF_IDS_KEY] = refIds;
   if (def.type === "setting") {
+    Object.assign(errors, validateFigures(data));
     for (const key of ["technology_tags", "technology_categories", "industries"] as const) {
       const seen = new Map<string, number>();
       ((data[key] as Data[] | undefined) ?? []).forEach((r, i) => {

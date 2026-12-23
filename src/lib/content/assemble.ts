@@ -1,4 +1,5 @@
 import { projectCountries } from "@/content/countries";
+import { publicFigures } from "@/lib/company-figures";
 import { industryOf, resolveIndustries } from "@/lib/cms/dictionary";
 import "server-only";
 import { seedItems } from "./seed";
@@ -187,6 +188,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     defaultSeo: { title: str(sd.default_seo_title), description: str(sd.default_seo_description), image: str(sd.default_seo_image) },
     companyProfile: str(sd.company_profile), showreelYoutubeId: str(sd.showreel_youtube_id), filmYoutubeId: str(sd.film_youtube_id), showreelMp4Url: httpsUrl(sd.showreel_mp4_url), showreelPoster: str(sd.showreel_poster),
     privacyStatus: sd.privacy_status === "approved" ? "approved" : "provisional",
+    companyFigures: publicFigures(sd) ?? undefined,
     // Only an explicit choice changes the default: AI search allowed, AI training disallowed.
     crawlers: { aiSearch: sd.crawl_ai_search !== "disallow", aiTraining: sd.crawl_ai_training === "allow" },
   };

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CompanyFigures } from "@/components/home/CompanyFigures";
 import { placeYear } from "@/lib/projectMeta";
 import Link from "next/link";
 import "./home.css";
@@ -64,6 +65,7 @@ export default async function Home() {
       <link rel="preconnect" href="https://www.youtube-nocookie.com" />
       <ShowreelHero cfg={showreel} />
       <NeonController />
+      <CompanyFigures figures={c.settings.companyFigures} />
 
       <div className="scenes">
         <Spine />

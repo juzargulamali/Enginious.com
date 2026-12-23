@@ -159,11 +159,14 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
     const r = await saveDraft({ id: item.id, expectedVersion: version, title: cur.title, slug: cur.slug, data: cur.data, sortOrder: cur.sortOrder, featured: cur.featured });
     if (r.ok) {
       setVersion(r.data.version);
-      setBaseline(JSON.stringify(cur));
+      // A company figure whose approval the server cleared must show as cleared here too, or the next save would approve it again by accident.
+      const next = r.data.figures ? { ...cur, data: { ...cur.data, company_figures: r.data.figures } } : cur;
+      if (r.data.figures) setState(next as typeof cur);
+      setBaseline(JSON.stringify(next));
       setErrors({});
       setSave({ s: "saved", text: `Saved ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` });
       if (!recovery) clearRecovery(item.id);
-      setBanner(null);
+      setBanner(r.data.notes?.length ? { kind: "error", text: "Saved, with a change to approvals.", list: r.data.notes } : null);
       router.refresh(); // the comparison with the live version and the where-used list follow the saved copy
       return true;
     }
