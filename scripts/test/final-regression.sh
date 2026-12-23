@@ -26,7 +26,9 @@ if has build; then fresh; run production-build bash scripts/test/start-app.sh; f
 if has e2e; then
   # the standard production build is reused; each suite gets a fresh database and an emptied content cache
   for s in ${E2E_SUITES:-admin-e2e public-e2e auth-e2e enquiry-e2e media-e2e pdf-e2e health-e2e correction-e2e regions-e2e cms-fixes-e2e site-fixes-e2e video-region-e2e showroom-visual-e2e showroom-lifecycle-e2e phase3-e2e phase4-e2e phase4-fix-e2e phase5-e2e reference-e2e admin-visual hosted-rehearsal logo-display-e2e brand-e2e redirect-outage visitor-e05-e2e visitor-e05-interaction-e2e visitor-e05-journey-e2e visitor-e05-editor-e2e team-carousel-e2e figures-journey-e2e home-featured-e2e herokit-e2e herokit-cosmetic-e2e herokit-map-mobile-e2e herokit-motion-e2e feature-visibility-e2e cms-workflow-e2e cms-activation-e2e selection-e2e enquiry-states-e2e}; do
-    run "$s" env REUSE_BUILD=1 bash scripts/test/e2e.sh "$s"
+    # visitor-e05-e2e asserts STARTER-mode home content: it gets its own fresh build, because pages revalidated at run time by earlier suites persist under .next
+    # and a reused build can serve them (seen once in the PR #32 combined run: 3 failures that did not reproduce on a fresh or reused build in isolation).
+    if [ "$s" = "visitor-e05-e2e" ]; then run "$s" bash scripts/test/e2e.sh "$s"; else run "$s" env REUSE_BUILD=1 bash scripts/test/e2e.sh "$s"; fi
   done
   # PR #32: the NEW application on the PREVIOUS database schema (setup state, nothing approved, restore refused)
   run approvals-old-schema-e2e env SKIP_MIGRATION=20261223000000 bash scripts/test/e2e.sh approvals-old-schema-e2e

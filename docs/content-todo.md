@@ -10,7 +10,7 @@ _Generated from `docs/handover/tasks.json` on 21 December 2026. Edit that file a
 
 One list for everyone. Each task says where to go in the CMS, what to enter, and how to know it is done. Priority: P1 is needed before launch, P2 should be done for launch, P3 can follow. Nothing on this list has been done on the live CMS by the developer. Marketing campaigns, lead management and growth reporting are handled in Enginious OS, not in the website CMS.
 
-### Owner (Juzar) (18 tasks)
+### Owner (Juzar) (19 tasks)
 
 | ID | Pri. | Page or record | Where in the CMS (path and field) | Source material | Steps | Done when | Proof | Depends on | Status | Assignee | Due |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -31,7 +31,8 @@ One list for everyone. Each task says where to go in the CMS, what to enter, and
 | OWN-E05-1 | P1 | Homepage company figures (values and approval) | Site settings > Homepage company figures | Approved company records | Provide two to four figures (label, number or year, optional + sign, short note). The team enters and saves them. An administrator then opens the Approvals panel at the bottom of the form and presses Approve on each saved figure, then publishes Site settings. Any later change to a figure clears its approval. Keep source, approver and review date in the restricted approval log and the staff-only evidence list. | The homepage shows the approved figures, or no row if fewer than two are approved. |  | Enhancement 05 merged | Open |  |  |
 | OWN-E05-2 | P1 | Privacy notice and retention wording | Site settings > Legal | Owner-approved wording | Supply the notice and retention wording (both are needed). Save, then an administrator presses Approve the saved wording in the Approvals panel and publishes. Editing either field later withdraws the approval. | /privacy shows approved wording, or stays Provisional. |  | Enhancement 05 merged | Open |  |  |
 | OWN-E05-3 | P2 | Fourth stored enquiry type for experience centres (decision) | Decision only | Contact form | Decide whether enquiries need a separate Experience centre value. It needs a database migration with a rollback. | Decision recorded. |  | None | Open |  |  |
-| OWN-E05-7 | P2 | Direct-database approval guard (release decision) | Decision only (see docs/enhancement-05-report.md, Approvals section) | Engineering proposal | Decide whether a database trigger is needed so that trusted staff writing the database directly cannot forge figure or privacy approvals. It is schema work and needs approval, verification and a rollback. Otherwise record that direct database writes are outside the guarantee. | Decision recorded. |  | None | Open |  |  |
+| OWN-E05-7 | P2 | Site approvals database update (release decision) | Decision only (see docs/cms-setup.md section 20) | Engineering: migration 20261223000000_site_approvals.sql, prepared and tested locally, not applied | Decide whether to apply the Site approvals database update. Order: read-only preflight, apply, postflight, then deploy the application. Effect: any figure or privacy approval sitting in a Site settings draft is withdrawn once and must be approved again by an administrator; the live site is unchanged until the next publish. | Decision recorded. |  | Owner review of PR #32 | Open |  |  |
+| OWN-E05-8 | P2 | Homepage company figures and privacy wording approval | Site settings > Homepage company figures (and Legal) | Owner | Enter the real figures and wording, save, then approve each saved figure (an administrator) and publish Site settings. Nothing is approved by saving. | The figures row shows live; the privacy page shows the approved wording. |  | Site approvals database update applied (or accepted as pending) | Open |  |  |
 
 ### Content and marketing (19 tasks)
 

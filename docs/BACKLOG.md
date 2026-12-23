@@ -21,7 +21,9 @@
 - [x] E05-05/06/09 homepage sequence and copy, offering assignment diagnostics, Company hero and leadership heading, client copy
 - [x] E05-10/11 Saved ideas, empty-brief copy, Contact intents, Insights hidden until public articles, editable privacy wording with approval gate
 - [x] PR #32 review: server-owned approvals for figures and privacy (R1 to R3), Home reel and proof from verified published data only (R4), lighter people preview, one showroom exhibit at a time, one office choice on Contact, Careers and Insights states, editor/isolation/journey/interaction e2e suites
-- [ ] **Release decision (owner):** close the direct-database approval boundary with a trigger (schema work, not authorised; proposal in `docs/enhancement-05-report.md`) or accept that trusted staff writing the database directly are outside the guarantee
+- [x] PR #32 combined corrections: (A) showroom depth stage restored (desktop up to 3 per side, tablet three exhibits, phone centred with neighbours); (B) people carousel reaches every eligible person; (C) company figures in ONE inline area with live vs draft state; Home Featured cap (six) tested and documented
+- [x] Approval safeguards prepared locally: atomic `cms_restore_revision`, database-owned approval policy, preflight, postflight, rollback, release tests (migration NOT applied to any hosted database)
+- [ ] **Owner decision, database:** approve applying `20261223000000_site_approvals.sql` to the hosted database (order and consequences in `docs/cms-setup.md` section 20); until then Site settings approvals and restore show a setup message on a database without it
 - [ ] **Owner:** approve company figures and privacy wording; decide on a fourth stored enquiry type (migration) for experience centres
 - [ ] **Team:** split the combined Solutions record and set Commercial offering on all three; remove typed counts from regional "At a glance" rows
 
