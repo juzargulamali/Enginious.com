@@ -16,7 +16,7 @@ $P -c "insert into public.content_items(type,slug,title,draft) values ('setting'
 out=$($P -f supabase/preflight/site_approvals_preflight.sql 2>&1); echo "$out" | head -24
 echo "$out" | grep -q "ERROR" && ok "preflight is a clean read-only run" 0 || ok "preflight is a clean read-only run" 1
 echo "$out" | grep -q "^1. new objects installed.*|f|f|f|f|f|f" && ok "preflight before: no new object is installed" 1 || ok "preflight before: no new object is installed" 0
-echo "$out" | grep -q "^3. Site settings draft approvals.*|1|1|1|0" && ok "preflight before: reports 1 approved figure and 1 approved privacy notice in the draft" 1 || ok "preflight before: reports 1 approved figure and 1 approved privacy notice in the draft" 0
+echo "$out" | grep -q "^3. Site settings drafts.*|1|1|1|0" && ok "preflight before: reports 1 approved figure and 1 approved privacy notice in the draft" 1 || ok "preflight before: reports 1 approved figure and 1 approved privacy notice in the draft" 0
 # A legacy LIVE copy (what an earlier publish left behind) is written directly as the database owner, so the "live values unchanged" checks compare real data.
 # (An earlier version of this script called cms_publish without a staff session; that was refused, the live table stayed empty and the checks compared empty with empty.)
 live() { $P -c "insert into public.content_published(item_id,type,locale,slug,title,data,version) select id,type,locale,slug,title,draft,version from public.content_items where type='setting' and slug='site' on conflict (item_id) do update set data=excluded.data" >/dev/null; }
@@ -55,6 +55,8 @@ begin; select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-0
 select public.cms_approve_site_setting((select id from public.content_items where type='setting' and slug='site'), (select version from public.content_items where type='setting' and slug='site'), 'figure', 'fg_aaaaaaaaaaaa'); commit;
 SQL
 [ "$(q "select count(*) from public.content_items where draft ? '_approvals'")" = "1" ] && ok "an administrator approval through the new function is recorded" 1 || ok "an administrator approval is recorded" 0
+s3=$($P -f supabase/preflight/site_approvals_preflight.sql 2>&1 | grep "^3\."); echo "$s3" | awk -F'|' '{print "  (section 3 after an approval: "$0")"}' | cut -c1-200
+echo "$s3" | awk -F'|' '{ exit !($5==1 && $6>=1) }' && ok "preflight after a new approval: drafts_with_database_approvals = 1 and the record counts as holding an approval (section 3 is no longer a forecast; it shows what a re-run of the backfill WOULD touch)" 1 || ok "preflight after a new approval" 0
 vb=$(q "select version from public.content_items where type='setting' and slug='site'")
 out=$($P -f supabase/rollback/site_approvals_rollback.sql 2>&1); echo "$out" | grep -q "STOPPED: Site settings hold approvals" && ok "rollback refuses (nothing changed) while such approvals exist" 1 || ok "rollback refuses while approvals exist" 0
 [ "$(q "select version from public.content_items where type='setting' and slug='site'")" = "$vb" ] && [ "$(q "select to_regprocedure('public.cms_approve_site_setting(uuid,integer,text,text)') is not null")" = "t" ] && ok "...and the schema is exactly as before the attempt" 1 || ok "refusal changed nothing" 0

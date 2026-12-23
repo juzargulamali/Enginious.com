@@ -29,6 +29,7 @@ if has db; then
   run approvals-db bash -c 'bash scripts/test/db-reset.sh >/dev/null 2>&1; node scripts/test/approvals-db.cjs'
   run site-approvals-release bash scripts/test/site-approvals-release.sh
   run preflight-diagnostics bash scripts/test/preflight-diagnostics.sh
+  run preflight-forecast bash scripts/test/preflight-forecast.sh
   run runner-selftest bash scripts/test/runner-selftest.sh "$O/selftest"
 fi
 if has build; then fresh && run production-build bash scripts/test/start-app.sh; fi

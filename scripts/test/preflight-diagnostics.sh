@@ -26,7 +26,7 @@ live() { $P -c "insert into public.content_published(item_id,type,locale,slug,ti
 live
 [ "$(q "select count(*) from public.content_published where type='setting' and slug='site'")" = 3 ] && ok "fixture: 3 live Site settings copies exist (not empty)" 1 || ok "fixture: live copies exist" 0
 echo "-- section 3 before:"; sec 3 | tee /tmp/pf3.before
-echo "$(sec 3)" | grep -q "|3|3|2|0|2$" && ok "before: 3 records, 3 approved figures, 2 approved privacy, 0 ledgers, records_to_change = 2 (one per record, not 4 approved items)" 1 || ok "before: section 3 counts" 0
+echo "$(sec 3)" | grep -q "|3|3|2|0|2|2$" && ok "before: 3 records, 3 approved figures, 2 approved privacy, 0 ledgers, records_with_approval_flag = 2, records_to_change = 2 (one per record, not 4 approved items)" 1 || ok "before: section 3 counts" 0
 live_sig=$(q "select count(*)||'/'||coalesce(sum(version),0)||'/'||md5(string_agg(data::text,'|' order by locale)) from public.content_published where type='setting' and slug='site'")
 vsum_b=$(q "select coalesce(sum(version),0) from public.content_items"); rev_b=$(q "select count(*) from public.content_revisions"); rec_b=$(q "select count(*) from public.content_items"); lv_b=$(q "select count(*) from public.content_published")
 echo "-- section 5 before:"; sec 5
