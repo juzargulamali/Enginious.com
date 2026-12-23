@@ -118,11 +118,11 @@ async function map(p, w) {
   // Hero kit: the list is the full width of the left column and holds up to four columns whenever the container is wide enough (768 px: one column page, 681 px list).
   const want = w >= 1280 ? [4] : w >= 1024 ? [3, 4] : w >= 700 ? [2, 3, 4] : w >= 380 ? [2] : [1, 2];
   ok(want.includes(d.cols), `${w} locations: ${d.cols} column(s) in ${Math.round(d.width)} px`, `expected ${want.join(" or ")}`);
-  ok(d.n === 20 && d.country.join() === "Bahrain,Kuwait,Brazil" && d.offices.join() === "Dubai,Riyadh,Poznań", `${w} locations: all 20 kept, Bahrain, Kuwait and Brazil still country level, three offices`, `${d.n} / ${d.country} / ${d.offices}`);
+  ok(d.n === 20 && d.offices.join() === "Dubai,Riyadh,Poznań", `${w} locations: all 20 kept, three offices (the per-row Country label was removed with the legend simplification, E05-02)`, `${d.n} / ${d.country} / ${d.offices}`);
   // selection still synchronised: list -> panel and marker
   await p.locator(".pm-cols .pm-li", { hasText: "Brazil" }).click(); await sleep(200);
   const sync = await p.evaluate(() => ({ panel: document.querySelector(".pm-panel h3")?.textContent, pressed: [...document.querySelectorAll(".pm-cols .pm-li[aria-pressed=true] b")].map((b) => b.textContent).join(), mk: document.querySelector(".pm-mk[data-on]")?.getAttribute("data-place"), eyebrow: document.querySelector(".pm-panel .eyebrow")?.textContent }));
-  ok(sync.panel === "Brazil" && sync.pressed === "Brazil" && sync.mk === "brazil" && /country level/.test(sync.eyebrow), `${w} locations: selecting Brazil moves the list, the marker and the panel together (country level)`, JSON.stringify(sync));
+  ok(sync.panel === "Brazil" && sync.pressed === "Brazil" && sync.mk === "brazil" && /country marker/.test(sync.eyebrow), `${w} locations: selecting Brazil moves the list, the marker and the panel together (country level)`, JSON.stringify(sync));
   await p.locator(".pm-cols .pm-li", { hasText: "Dubai" }).first().click(); await sleep(250);
   await shot(p.locator(".pm-list"), "2-locations", w);
   ok(await noScroll(p), `${w} map: no sideways scrolling`);
