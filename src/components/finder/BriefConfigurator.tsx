@@ -297,7 +297,7 @@ export function BriefConfigurator({ config, finderLive }: { config: FinderConfig
               <div className="field"><label htmlFor="pb-company">Company</label><input id="pb-company" className="input" autoComplete="organization" maxLength={160} value={f.company} onChange={upd("company")} {...inv("company")} />{fe("company")}</div>
               <div className="field" data-enquiry-destination={region}><label htmlFor="pb-dest">Send this brief to</label><select id="pb-dest" className="select" value={region} onChange={(e) => { if (isOffice(e.target.value)) { setPicked(e.target.value); writeOffice(e.target.value); } }}>{(Object.keys(OFFICE) as RegionKey[]).map((k) => <option key={k} value={k}>{regions[k].cardTitle && regions[k].cardSubtitle ? `${regions[k].cardTitle}: ${regions[k].cardSubtitle}` : OFFICE[k]}</option>)}</select></div>
             </div>
-            <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}><label>Leave this empty<input tabIndex={-1} autoComplete="off" value={f.website} onChange={upd("website")} /></label></div>
+            <div aria-hidden="true" inert style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}><label>Leave this empty<input tabIndex={-1} autoComplete="off" value={f.website} onChange={upd("website")} /></label></div>
             <p className="muted pb-small">We use these details only to respond to your enquiry. They are not kept in your browser: if you reload this page you will need to type them again. <Link href="/privacy" className="accent">Privacy notice</Link></p>
           </>
         )}

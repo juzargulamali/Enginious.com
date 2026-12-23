@@ -149,7 +149,7 @@ export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version:
   // Privacy wording: "approved" only stays while it matches the exact wording that was approved, and only an administrator can grant it.
   if (def.type === "setting" && item.slug === "site") {
     const r = applyPrivacyApproval(item.draft, data, staff.role === "administrator");
-    for (const k of Object.keys(data)) delete data[k];
+    for (const k of Object.keys(data)) if (!(k in r.data)) delete data[k]; // r.data may be the same object as data
     Object.assign(data, r.data);
     if (r.notes.length) figureNotes = [...figureNotes, ...r.notes];
   }

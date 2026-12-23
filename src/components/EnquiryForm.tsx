@@ -324,7 +324,7 @@ export function EnquiryForm() {
                 </p>
               )}
             </div>
-            <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}><label>Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
+            <div aria-hidden="true" inert style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}><label>Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
             <div aria-live="assertive">{state.s === "error" && <p className="err" role="alert">{state.message}</p>}</div>
             <button type="submit" className="btn btn-primary btn-lg" disabled={state.s === "sending"}>{state.s === "sending" ? "Sending…" : "Send enquiry →"}</button>
             <p className="muted" style={{ fontSize: "0.82rem" }}>We&apos;ll use these details to respond to your enquiry. <Link href="/privacy" className="accent">Privacy notice</Link></p>
