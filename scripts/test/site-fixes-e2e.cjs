@@ -116,7 +116,8 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   for (const n of NEW.slice(3)) await star(n);
   await apply();
   { const { r, hp, cx } = await homeShowroom();
-    ok("marking all eight shows eight (a window of seven at a time, no pile-up)", r.n === 8 && r.shown <= 7 && r.shown >= 5, `n ${r.n} shown ${r.shown}`);
+    // Enhancement 05 review: the showroom shows ONE active exhibit at a time, so all eight marked technologies exist in the list and exactly one is active.
+    ok("marking all eight gives eight exhibits with exactly one shown at a time", r.n === 8 && r.shown === 1, `n ${r.n} shown ${r.shown}`);
     let tight = 0; for (let i = 1; i < r.xs.length; i++) if (r.xs[i] - r.xs[i - 1] < 60) tight++;
     ok("visible exhibits are spaced apart (centres at least 60px apart)", tight === 0, r.xs.join(","));
     const seen = new Set(); for (let i = 0; i < 8; i++) { seen.add(await hp.evaluate(() => document.querySelector(".sr-count")?.textContent)); await hp.locator('button[aria-label="Next exhibit"]').click(); await sleep(250); }

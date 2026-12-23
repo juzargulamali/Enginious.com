@@ -156,7 +156,9 @@ const SHOW = "*{content-visibility:visible!important}";
   const order = await w.$$eval("main section[id], .scenes section[id]", (x) => [...new Set(x.map((e) => e.id))]);
   const pos = (id) => order.indexOf(id);
   ok("the homepage follows the Enhancement 05 journey: selected work, offers, engineering, showroom, map, clients", pos("projects") < pos("capabilities") && pos("capabilities") < pos("engineering") && pos("engineering") < pos("technology") && pos("technology") < pos("global") && pos("global") < pos("clients"), order.join(","));
-  ok("selected work shows project photographs where they exist", (await w.locator("[data-home-project][data-pic] img").count()) >= 2 && (await w.locator("[data-home-project]").count()) >= 4);
+  // With the CMS active the Featured selection is authoritative (Enhancement 05 review R4): the reel shows exactly the published Featured projects (max 6), not a default list.
+  const featN = Math.min(6, Number(sql("select count(*) from content_published where type='project' and featured")));
+  ok("selected work shows exactly the Featured projects, with photographs where they exist", (await w.locator("[data-home-project]").count()) === featN && (featN === 0 || (await w.locator("[data-home-project][data-pic] img").count()) >= 1), `featured=${featN} cards=${await w.locator("[data-home-project]").count()}`);
   await w.locator("#global").scrollIntoViewIfNeeded(); await sleep(2600);
   // E05-01/02: the map prints no total of published projects and no count pills; the old "counts each project once" check is replaced by this.
   ok("the map shows no project total and no count pills (E05-01/02)", (await w.locator("[data-map-projects], [data-map-totals], .pm-li .pm-n").count()) === 0);

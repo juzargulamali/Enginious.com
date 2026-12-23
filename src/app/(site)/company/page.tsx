@@ -67,7 +67,7 @@ export default async function CompanyPage() {
         <div className="container co-hero-grid">
           <div className="co-hero-copy">
             <p className="eyebrow">Company</p>
-            <h1 id="co-h">One team, from the first idea to <span className="accent">opening day and beyond.</span></h1>
+            <h1 id="co-h">One team, from the first idea to <span className="accent">the day it opens.</span></h1>
             <p className="lede">
               Enginious brings creative thinking, engineering, software, hardware and content together to deliver experiential technology for events, exhibitions, brand activations, experience centres and permanent installations.
             </p>

@@ -27,7 +27,7 @@ export default async function Insights() {
         {!lead ? (
           <div className="panel" style={{ padding: 28, maxWidth: 640 }}>
             <h2 style={{ fontSize: "1.3rem" }}>Start with our work.</h2>
-            <p className="muted" style={{ marginTop: 8 }}>Explore our <Link href="/work" className="accent">work</Link> or <Link href="/technologies" className="accent">technologies</Link>.</p>
+            <p className="muted" style={{ marginTop: 8 }}>Project stories and technology guides will be published here. In the meantime, the best way to see how we work is through our <Link href="/work" className="accent">projects</Link>, the <Link href="/technologies" className="accent">technologies</Link> behind them and our <Link href="/solutions" className="accent">solutions</Link>. Questions about a project? <Link href="/contact" className="accent">Talk to the team</Link>.</p>
           </div>
         ) : (
           <ul className="tech-grid" style={{ ["--min" as string]: "320px" }}>
