@@ -36,7 +36,7 @@ async function narrow(b, w, touch) {
   ok(n > 0 && n <= 2, `${tag}: Tab from "Change place" reaches the rail within 2 presses (${n})`);
 
   // opened from a list on a narrow screen: focus follows the rail (it is above the list), and the next Tab is inside it
-  await pick('.pm-dir .pm-li:has(.pm-n)', touch ? "tap" : "key");
+  await pick('.pm-dir .pm-li[data-place=\'dubai\']', touch ? "tap" : "key");
   let at = await where(p);
   ok(at.inPanel && at.tag === "H3", `${tag}: opening a place from the list moves focus to the rail heading`, JSON.stringify(at));
   ok((await tabsToPanel(p, 3)) > 0, `${tag}: the next Tab after the heading stays in the rail`);
@@ -121,11 +121,10 @@ async function narrow(b, w, touch) {
   await p.locator('.pm-offices .pm-li[data-place="dubai"]').click(); await sleep(250);
   await p.locator("[data-map-summary-toggle]").click(); await sleep(200);
   const proj = await p.evaluate(() => [...document.querySelectorAll(".pm-panel [data-map-project]")].filter((e) => e.offsetParent !== null).length);
-  const total = await p.evaluate(() => Number(document.querySelector(".pm-panel .pm-related .eyebrow")?.textContent.match(/(\d+)/)?.[1] ?? 0));
   const more = await p.locator("[data-map-projects-more]").count();
   if (more) { await p.locator("[data-map-projects-more]").click(); await sleep(200); }
   const all = await p.evaluate(() => [...document.querySelectorAll(".pm-panel [data-map-project]")].filter((e) => e.offsetParent !== null).length);
-  ok(total > 0 && all === total, `${tag}: all ${total} projects can be reached from the narrow rail (${proj} first, ${all} after View all)`);
+  ok(all >= 3 && (!more || all > proj), `${tag}: every project of the place can be reached from the narrow rail (${proj} first, ${all} after Show more projects; the heading no longer prints a count, E05-01)`);
   ok(await p.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth + 1), `${tag}: no sideways scroll`);
   await ctx.close();
 }

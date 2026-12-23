@@ -296,10 +296,10 @@ export function PlacesMap({ head }: { head?: ReactNode }) {
           <Link href={`/contact?region=${place.office.region}`} className="btn btn-primary">Start a project with this team →</Link>
         )}
         {place.project && evid.length === 0 && !place.office && (
-          <div className="pm-actions" data-map-nocase>
+          <>
             <Link href={contactFor(place)} className="btn btn-primary" data-map-discuss>Discuss a project in {place.name} →</Link>
             <Link href="/work" className="btn" data-map-allwork>Explore our work →</Link>
-          </div>
+          </>
         )}
         {place.project && evid.length > 0 && (
           <div className="pm-related">

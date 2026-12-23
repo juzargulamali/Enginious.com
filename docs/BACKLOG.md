@@ -15,6 +15,15 @@
 
 **Development status, 17 December 2026: CODE FREEZE. All six phases, the targeted correction pass (PR #19, `5654c13`) and the final pre-launch pass (PR #22, `320b704`: S11, S12, responsive and CMS layout corrections) are complete and merged. No known mandatory application coding remains from the approved scope. Only genuine defects, security issues, launch blockers found in hosted verification and separately approved enhancements may be built; nothing starts automatically.** Remaining work is the unticked items below: team content tasks (`docs/content-todo.md`), owner decisions and hosted verification, and the launch-day steps in `LAUNCH.md`.
 
+## Post-freeze Enhancement 05: visitor-facing copy, proof of scale, simpler buying journey (owner-authorised exception, 23 December 2026; DRAFT PR, not merged)
+- [x] E05-01/02/03/07/08 publication counts and CMS wording removed (map, regional pages, Work, Technologies, cards); search feedback only after a real filter
+- [x] E05-04 homepage company figures in Site settings (manual values, administrator approval, hidden by default, staff-only evidence)
+- [x] E05-05/06/09 homepage sequence and copy, offering assignment diagnostics, Company hero and leadership heading, client copy
+- [x] E05-10/11 Saved ideas, empty-brief copy, Contact intents, Insights hidden until public articles, editable privacy wording with approval gate
+- [ ] Follow-up: lighter people preview on the homepage; one-experience-at-a-time showroom teaser; single office selector with destination summary on Contact
+- [ ] **Owner:** approve company figures and privacy wording; decide on a fourth stored enquiry type (migration) for experience centres
+- [ ] **Team:** split the combined Solutions record and set Commercial offering on all three; remove typed counts from regional "At a glance" rows
+
 ## Post-freeze Enhancement 04: CMS publishing and team workflows (owner-authorised narrow exception, 21 December 2026; DRAFT PR, not merged)
 - [x] 01 to 05 first start of Clients with the selected clients, scopes, readiness, grouped error report, commit-time freshness (migration tested locally; applied to the hosted database, owner-reported 22 December 2026, not independently verified)
 - [x] 06 to 08 selection caps, named outcomes with Retry failed only, Save draft & next and back to results

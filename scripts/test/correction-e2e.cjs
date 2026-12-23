@@ -179,13 +179,13 @@ const reviewAndPublishPlain = async (p) => {
   await shot(w, "work-desktop");
   await w.getByRole("group", { name: "Filter by region" }).getByRole("button", { name: "UAE", exact: true }).click(); await sleep(300);
   await w.selectOption("select[data-work-filter='country']", "ae"); await sleep(300);
-  ok("active filters are listed with a count and can be cleared in one step", (await w.locator("[data-work-active] [data-work-remove]").count()) === 2 && /\d+ projects? of \d+/.test(await w.locator("[data-work-count]").innerText()) && /region=uae/.test(w.url()) && /country=ae/.test(w.url()));
+  ok("active filters are listed with a count and can be cleared in one step", (await w.locator("[data-work-active] [data-work-remove]").count()) === 2 && /^Matching examples: \d+$/.test(await w.locator("[data-work-count]").innerText()) && /region=uae/.test(w.url()) && /country=ae/.test(w.url()));
   await w.goBack(); await sleep(400);
   ok("Back steps through the filters", /region=uae/.test(w.url()) && !/country=/.test(w.url()) && (await w.locator("[data-work-active] [data-work-remove]").count()) === 1);
   await w.goForward(); await sleep(300); await w.locator("[data-work-clear]").click(); await sleep(300);
   ok("Clear all returns the full list", !/[?&](region|country)=/.test(w.url()) && (await cards()).length === all.length);
   await w.goto(BASE + "/work?q=zzzz-no-such-project", { waitUntil: "load" }); await sleep(600);
-  ok("an empty result explains itself and offers a way back", (await w.locator("[data-work-empty]").count()) === 1 && /Show all/.test(await w.locator("[data-work-empty]").innerText()));
+  ok("an empty result explains itself and offers a way back", (await w.locator("[data-work-empty]").count()) === 1 && /Clear filters/.test(await w.locator("[data-work-empty]").innerText()));
   ok("the introduction does not advertise filters", !/Filter by industry, place, technology, project type/.test((await get("/work")).text));
   await w.goto(BASE + "/work?region=uae", { waitUntil: "load" }); await sleep(500);
   await w.keyboard.press("Tab"); const focusable = await w.evaluate(() => { const f = document.querySelector(".wk-filters"); return !!f && [...f.querySelectorAll("button, select, input")].every((el) => el.tabIndex >= 0); });

@@ -39,7 +39,7 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
     await w.goto(BASE + "/technologies", { waitUntil: "load" }); await w.evaluate((o) => localStorage.setItem("enginious.brief.v1", JSON.stringify(o)), own);
     await w.goto(`${BASE}/work/${GHE}`, { waitUntil: "load" }); await w.locator("a[data-project-cta]").first().click(); await w.waitForURL(/\/contact/); await w.waitForSelector("[data-tech-total]"); await sleep(700);
   };
-  const badge = (w) => w.locator("[data-brief-badge]").innerText();
+  const badge = async (w) => ((await w.locator("[data-brief-badge]").count()) ? w.locator("[data-brief-badge]").innerText() : ""); // E05-10: an empty brief has no badge at all
   const total = (w) => w.locator("[data-tech-total]").getAttribute("data-tech-total");
   const w = await fresh();
   await startSimilar(w, ["tri-helix", "dna-xs"]);
@@ -95,7 +95,7 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   ok("the stored enquiry carries the 12 chosen technologies, the office and the reference project's stable id", row[0] === "ksa" && row[1] === "12" && row[2] === "/contact" && row[3] === gheId, row.join(" | "));
   const afterOk = await stores(w);
   ok("sent: the success screen stays, and project and pid are gone from the address", /Enquiry received/i.test(await w.locator("body").innerText()) && !/project=|pid=/.test(w.url()) && /region=ksa/.test(w.url()), w.url());
-  ok("sent: personal selection, reference project and left-out choices are cleared", afterOk.brief === 0 && afterOk.session.length === 0 && (await badge(w)).trim() === "0", JSON.stringify(afterOk) + " badge " + (await badge(w)));
+  ok("sent: personal selection, reference project and left-out choices are cleared", afterOk.brief === 0 && afterOk.session.length === 0 && (await badge(w)).trim() === "", JSON.stringify(afterOk) + " badge " + (await badge(w)));
   await shot(w, "contact-sent");
   await w.reload({ waitUntil: "load" }); await w.waitForSelector("[data-tech-total]"); await sleep(800);
   ok("refresh after sending: nothing comes back, the chosen office is kept", (await total(w)) === "0" && (await w.locator("[data-tech-suggested]").count()) === 0 && !/project=/.test(w.url()) && (await w.locator("[data-enquiry-destination]").getAttribute("data-enquiry-destination")) === "ksa", w.url());
@@ -108,8 +108,7 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   // ===== 3. Map: scope-accurate counters, labels that do not collide, every technology reachable, separate targets
   const m = await fresh();
   await m.goto(BASE + "/#global", { waitUntil: "load" }); await m.locator(".pm").scrollIntoViewIfNeeded(); await sleep(2500);
-  const totals = async () => m.locator("[data-map-totals]").evaluate((el) => ({ scope: el.getAttribute("data-map-scope"), offices: el.querySelector("[data-map-offices]")?.textContent, delivery: el.querySelector("[data-map-delivery]")?.textContent, text: el.innerText }));
-  const world = await totals();
+  
   const overlaps = () => m.evaluate(() => {
     const frame = document.querySelector(".pm-frame").getBoundingClientRect();
     const labs = [...document.querySelectorAll(".pm-mk[data-side] .lab")].filter((e) => getComputedStyle(e).visibility !== "hidden" && getComputedStyle(e).opacity !== "0").map((e) => ({ id: e.closest("[data-place]").getAttribute("data-place"), r: e.getBoundingClientRect() })).filter((x) => x.r.width > 0 && x.r.right > frame.left && x.r.left < frame.right && x.r.bottom > frame.top && x.r.top < frame.bottom);
@@ -120,8 +119,8 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   });
   const view = async (k) => { await m.locator(`[data-map-view='${k}']`).click(); await sleep(1500); };
   await view("gulf");
-  const gulf = await totals(), g = await overlaps();
-  ok("counters say what they count: Worldwide in the world view, the Gulf view's own numbers in the Gulf", world.scope === "world" && /worldwide/i.test(world.text) && gulf.scope === "gulf" && /gulf/i.test(gulf.text) && gulf.offices === "2" && Number(gulf.delivery) < Number(world.delivery), `${world.text} | ${gulf.text}`);
+  const g = await overlaps();
+  ok("no counters at all: the Gulf view prints no totals (E05-02)", (await m.locator("[data-map-totals]").count()) === 0 && !/\b\d+\s+(offices?|delivery locations?|published)/i.test(await m.locator(".pm").innerText()));
   ok("Gulf view: no two labels overlap and none leaves the map (Riyadh and Doha both shown)", g.hit.length === 0 && g.out.length === 0 && g.ids.includes("riyadh") && g.ids.includes("doha"), JSON.stringify(g));
   await shot(m, "map-gulf");
   await view("uae");
@@ -134,9 +133,9 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   await shot(m, "map-uae");
   await view("gulf");
   await m.locator(".pm-mk[data-place='riyadh']").focus(); await m.keyboard.press("Enter"); await sleep(900);
-  const techs = m.locator("[data-map-techs]"); const all = Number(await techs.getAttribute("data-total"));
-  const folded = await techs.locator("li").count();
+  const techs = m.locator("[data-map-techs]"); const folded = await techs.locator("li").count();
   await m.locator("[data-map-techs-more]").click(); await sleep(200);
+  const all = await techs.locator("li").count();
   const hrefs = await techs.locator("li a").evaluateAll((x) => x.map((a) => a.getAttribute("href")));
   ok("Riyadh (selected from the keyboard): every technology is reachable, not only the first eight", all >= 13 && folded === 8 && hrefs.length === all && new Set(hrefs).size === all && hrefs.every((h) => /^\/technologies\//.test(h)) && /show fewer/i.test(await m.locator("[data-map-techs-more]").innerText()), `${folded} of ${all}`);
   await shot(m, "map-riyadh-all-technologies");
@@ -144,7 +143,7 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   await m.locator(".pm-mk[data-place='riyadh']").click(); await sleep(600);
   ok("the list folds again when another place is chosen", (await m.locator("[data-map-techs] li").count()) === 8 && (await m.locator("[data-map-techs-more]").getAttribute("aria-expanded")) === "false");
   const kinds = await m.$$eval(".pm-mk", (x) => [...new Set(x.map((e) => e.getAttribute("data-kind")))].sort());
-  ok("offices, places with published projects and other delivery locations are three different markers with a legend", ["delivery", "office", "published"].every((k) => kinds.includes(k)) && (await m.locator(".pm-legend li").count()) >= 3, kinds.join(","));
+  ok("offices and delivery locations are two different markers with a simple legend (E05-02)", ["delivery", "office"].every((k) => kinds.includes(k)) && !kinds.includes("published") && (await m.locator(".pm-legend li").count()) >= 3, kinds.join(","));
   const mm = await fresh(390, 844, { isMobile: true, hasTouch: true });
   await mm.goto(BASE + "/#global", { waitUntil: "load" }); await mm.locator(".pm").scrollIntoViewIfNeeded(); await sleep(2000); await mm.locator("[data-map-view='gulf']").tap(); await sleep(1500);
   const mg = await mm.evaluate(() => { const f = document.querySelector(".pm-frame").getBoundingClientRect(); const l = [...document.querySelectorAll(".pm-mk[data-side] .lab")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.right > f.left && r.left < f.right && r.bottom > f.top && r.top < f.bottom); let hit = 0; for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (l[i].left < l[j].right - 1 && l[j].left < l[i].right - 1 && l[i].top < l[j].bottom - 1 && l[j].top < l[i].bottom - 1) hit++; return { n: l.length, hit, wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
@@ -158,7 +157,7 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   await c.waitForFunction(() => [...document.querySelectorAll("[data-tech-card] [data-tech-picture] img")].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 20000 }).catch(() => {}); await sleep(500);
   const pics = await c.$$eval("[data-tech-card] [data-tech-picture]", (x) => x.map((e) => { const img = e.querySelector("img"); const r = e.getBoundingClientRect(); return { style: e.getAttribute("data-style"), art: e.getAttribute("data-art"), state: e.getAttribute("data-media"), w: Math.round(r.width), h: Math.round(r.height), fit: img ? getComputedStyle(img).objectFit : "", nat: img ? img.naturalWidth : -1 }; }));
   const by = (s) => pics.filter((x) => x.style === s);
-  ok(`the catalogue shows all ${published} published technologies and says so`, pics.length === published && new RegExp(`^${published} technologies`, "i").test(await c.locator("[data-tech-count]").innerText()), `${pics.length} | ${await c.locator("[data-tech-count]").innerText()}`);
+  ok(`the catalogue shows all ${published} published technologies and prints no total (E05-01)`, pics.length === published && (await c.locator("[data-tech-count]").innerText()).trim() === "", `${pics.length} | ${await c.locator("[data-tech-count]").innerText()}`);
   ok("every card picture sits in the same stage, whatever the file's shape", new Set(pics.map((x) => `${x.w}x${x.h}`)).size === 1, [...new Set(pics.map((x) => `${x.w}x${x.h}`))].join(" "));
   ok("portrait photographs and transparent product pictures are shown whole (never cropped or stretched)", by("portrait").length >= 2 && by("product").length >= 2 && [...by("portrait"), ...by("product")].every((x) => x.fit === "contain"), `${by("portrait").length} portrait, ${by("product").length} product`);
   ok("every assigned picture loaded (no blank frames)", pics.filter((x) => x.nat === 0 || x.state === "pending").length === 0, pics.filter((x) => x.nat === 0 || x.state === "pending").length);
@@ -166,7 +165,7 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   ok("technologies without a picture get a drawing that fits them, not one repeated symbol", by("art").length >= 10 && arts.length >= 5 && by("art").filter((x) => x.art === "mark").length <= by("art").length / 3, `${by("art").length} drawings, ${arts.join(",")}`);
   await shot(c, "catalogue-mixed-pictures");
   await c.locator("[data-tech-cat]").nth(2).click(); await sleep(400);
-  ok("an active filter is visible, counted and can be reset in one step", /of \d+ technologies match/i.test(await c.locator("[data-tech-count]").innerText()) && (await c.locator("[data-tech-clear]").isVisible()) && /category=/.test(c.url()), await c.locator("[data-tech-count]").innerText());
+  ok("an active filter is visible, counted and can be reset in one step", /^Matching technologies: \d+$/.test((await c.locator("[data-tech-count]").innerText()).trim()) && (await c.locator("[data-tech-clear]").isVisible()) && /category=/.test(c.url()), await c.locator("[data-tech-count]").innerText());
   await c.locator("[data-tech-clear]").click(); await sleep(300);
   ok("Reset all returns the whole catalogue and a clean address", (await c.locator("[data-tech-card]").count()) === published && !/category=/.test(c.url()));
   await c.evaluate(() => window.scrollTo(0, document.body.scrollHeight * 0.6)); await sleep(500);

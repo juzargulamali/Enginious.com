@@ -327,7 +327,7 @@ const inside = (art, box, tol = 0.6) => art[0] >= box[0] - tol && art[1] >= box[
   await pub.keyboard.press("End"); const k2 = await pub.evaluate(() => document.activeElement.getAttribute("data-i"));
   await pub.keyboard.press("Home"); const k3 = await pub.evaluate(() => document.activeElement.getAttribute("data-i"));
   ok("keyboard selection still works (arrow, End, Home)", Number(k1) === Number(k0) + 1 && Number(k2) > Number(k1) && k3 === "0", [k0, k1, k2, k3].join(","));
-  ok("the selected client's project panel follows the selection", /Selected client/.test(await pub.locator(".cl-story").textContent()));
+  ok("the selected client's project panel follows the selection", /Selected collaboration/.test(await pub.locator(".cl-story").textContent()));
   // text size
   for (const pct of [150, 200]) {
     for (const vw of [320, 390, 1440]) {

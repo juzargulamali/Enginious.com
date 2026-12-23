@@ -57,7 +57,7 @@ async function header(b) {
       const mm = await p.evaluate(() => { const l = [...document.querySelectorAll("#mobile-menu a")], last = l[l.length - 1].getBoundingClientRect(); return { in: l.every((a) => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; }), reach: last.bottom <= innerHeight + 1 && last.top >= 0, scroll: document.querySelector("#mobile-menu").scrollWidth <= innerWidth + 1 }; });
       if (z !== 100 && [390, 1440].includes(w)) await p.screenshot({ path: path.join(OUT, `${LABEL}-6-header-menu-text${z}-${w}.png`) });
       await p.keyboard.press("Escape"); await sleep(120); const closed = (await p.locator("#mobile-menu").count()) === 0 && (await p.evaluate(() => document.activeElement?.classList.contains("menu-btn")));
-      ok(n === 10 && mm.in && mm.reach && mm.scroll && closed, `header ${tag}: the menu opens with all ${n} links inside the screen, the last one can be reached, Escape closes it and returns focus`, JSON.stringify(mm) + " closed " + closed);
+      ok(n === 9 /* Insights is hidden while there are no public articles (E05-11) */ && mm.in && mm.reach && mm.scroll && closed, `header ${tag}: the menu opens with all ${n} links inside the screen, the last one can be reached, Escape closes it and returns focus`, JSON.stringify(mm) + " closed " + closed);
     }
     await ctx.close();
   }
@@ -154,7 +154,7 @@ async function clients(p, w, phone) {
     for (const l of s.links) { const r = await p.request.get(BASE + l.href); if (r.status() !== 200 || !/·\s*\d{4}/.test(l.meta)) bad.push(`${name}: ${l.href} -> ${r.status()} "${l.meta}"`); }
     if (want.length === 0 && (!s.plain || (await p.locator(".cl-story ul").count()) > 0)) bad.push(`${name}: no name-only state`);
     if (want.length === 0) { const pl = await p.evaluate(() => { const st = document.querySelector(".cl-story"), a = st.querySelector(".cl-none a"), r = a?.getBoundingClientRect(), sr = st.getBoundingClientRect(); return { text: st.innerText, cta: a?.textContent ?? "", href: a?.getAttribute("href"), links: st.querySelectorAll("a").length, inside: !!r && r.left >= sr.left && r.right <= sr.right + 1 && r.height >= 40 }; });
-      if (pl.cta !== "Explore all projects →" || pl.href !== "/work" || pl.links !== 1 || !pl.inside) bad.push(`${name}: call to action = "${pl.cta}" -> ${pl.href}`);
+      if (pl.cta !== "Explore our work →" || pl.href !== "/work" || pl.links !== 1 || !pl.inside) bad.push(`${name}: call to action = "${pl.cta}" -> ${pl.href}`);
       if (/\b(no|not|yet|none|missing|coming|soon|unavailable|sorry|being added)\b/i.test(pl.text) || !pl.text.includes(name)) bad.push(`${name}: wording suggests something is missing: "${pl.text.replace(/\n/g, " / ")}"`); }
     if (name === "Aldar" || name === "Pure Storage") await shot(p.locator("#clients .container"), `3-clients-${name.toLowerCase().replace(/ /g, "-")}-${MODE}`, w);
   }

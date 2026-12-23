@@ -491,3 +491,9 @@ These are the results of `scripts/test/client-activation-rollback.sh` (13 checks
 
 ### 19.6 What was tested without touching a hosted database
 `scripts/test/cms-start-clients-db.cjs` (real Postgres, two concurrent sessions: two starters, an edit during a review, archive, reorder, a publish racing a start, a failure rolling back everything); `scripts/test/client-activation-rollback.sh` (preflight before and after, double apply, rollback before and after activation); `previous-schema-e2e` (new code on the old schema). All use synthetic local data and local stand-ins only.
+
+## Enhancement 05 controls (draft)
+- **Homepage company figures** (Site settings > Homepage company figures): switch, optional heading, two to four rows (label, number or year, optional plus sign, short note, visible, approved). Values are typed by hand; nothing is counted. Only an administrator can approve; any change to a figure clears its approval. The row is omitted unless at least two figures are visible, valid and approved. Source reference, as-of and review dates go in the staff-only evidence list (top-level internal field, stripped from the public projection); approver names and documents stay in the restricted approval log. No migration is needed.
+- **Privacy wording** (Site settings > Legal): optional notice and retention text. "Approved" is only kept while the text matches what was approved, and only an administrator can set it.
+- **Content health** now reports figures with fewer than two eligible rows, figures past their review date, a Solutions record that names two jobs, two records set to the same offering, and an offering filled only by an old address.
+
