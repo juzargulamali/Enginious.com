@@ -63,8 +63,9 @@ export const REGIONS: Record<RegionKey, Region> = {
 export const GENERAL_CONTACT = { email: "info@enginious.ae", phone: "+971 4 251 5127" };
 
 export const PROJECT_TYPES = [
-  { value: "event", label: "Event or exhibition" },
-  { value: "permanent", label: "Permanent installation" },
+  { value: "event", label: "Event, exhibition or activation" },
+  // The enquiry record stores three project types (event, permanent, other). Experience centres share the "permanent" value until a fourth value is approved; see docs/cms-setup.md.
+  { value: "permanent", label: "Experience centre or permanent installation" },
   { value: "other", label: "Something else" },
 ] as const;
 

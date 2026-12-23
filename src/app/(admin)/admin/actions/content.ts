@@ -2,6 +2,7 @@
 
 
 import { applyFigureApproval } from "@/lib/company-figures";
+import { applyPrivacyApproval } from "@/lib/privacy-text";
 import { FIT_SPACES, finderDefaultDraft, resolveFinder } from "@/lib/finder";
 import { readSlugEvidence } from "@/lib/cms/slug-evidence";
 import { revalidatePath, updateTag } from "next/cache";
@@ -143,6 +144,14 @@ export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version:
     const r = applyFigureApproval(item.draft?.company_figures, data.company_figures as Data[], staff.role === "administrator");
     data.company_figures = r.rows as unknown as Data[string];
     figureNotes = r.notes;
+  }
+
+  // Privacy wording: "approved" only stays while it matches the exact wording that was approved, and only an administrator can grant it.
+  if (def.type === "setting" && item.slug === "site") {
+    const r = applyPrivacyApproval(item.draft, data, staff.role === "administrator");
+    for (const k of Object.keys(data)) delete data[k];
+    Object.assign(data, r.data);
+    if (r.notes.length) figureNotes = [...figureNotes, ...r.notes];
   }
 
   // A client's logo display settings: the measured visible areas are measured again here from the stored files, never taken from the browser.

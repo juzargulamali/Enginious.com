@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Markdown } from "@/components/Markdown";
 import Link from "next/link";
 import { getContent } from "@/lib/content/load";
 import { buildMetadata } from "@/lib/seo/metadata";
@@ -20,6 +21,7 @@ export default async function Privacy() {
       <h1 style={{ marginTop: 12, fontSize: "clamp(2rem, 5vw, 3.4rem)" }}>Privacy notice</h1>
       {provisional && <p className="panel" role="note" style={{ marginTop: 20, padding: "14px 18px", borderColor: "var(--warn)" }}><b>Provisional.</b> This notice is a working draft describing how this website handles information today. It is awaiting review and approval and may change.</p>}
       <div className="stack md prose" style={{ marginTop: 28, ["--stack" as string]: "1.1rem" }}>
+        {c.settings.privacyNotice ? <Markdown source={c.settings.privacyNotice} /> : <>
         <h2>What you send us</h2>
         <p>When you send an enquiry, we collect the details you type into the form: your name, work email, company, project country, project type, date and budget range (if given), your message, the experiences you selected, and any files you attach.</p>
         <h2>How we use it</h2>
@@ -27,7 +29,8 @@ export default async function Privacy() {
         <h2>What this website does not do</h2>
         <p>The website does not use advertising trackers. Your project shortlist is kept only in your own browser until you send an enquiry. If analytics are added in future, they will load only after you agree.</p>
         <h2>How long we keep it</h2>
-        <p>The retention period is to be confirmed. Until it is, enquiries are kept only as long as needed to deal with them and may be deleted on request.</p>
+        {c.settings.privacyRetention ? <p style={{ whiteSpace: "pre-line" }}>{c.settings.privacyRetention}</p> : <p>The retention period is to be confirmed. Until it is, enquiries are kept only as long as needed to deal with them and may be deleted on request.</p>}
+        </>}
         <h2>Your requests</h2>
         <p>To ask what we hold about you, or to have it corrected or deleted, email <a href={`mailto:${email}`}>{email}</a> and quote your enquiry reference.</p>
         <p><Link href="/contact" className="accent">Back to contact →</Link></p>

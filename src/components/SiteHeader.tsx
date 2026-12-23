@@ -5,10 +5,13 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { NAV, REGION_NAV } from "@/content/site";
 import { BriefMenu } from "./BriefMenu";
+import { useContent } from "./ContentProvider";
 import { Logo } from "./Logo";
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const { features } = useContent();
+  const nav = NAV.filter((n) => n.href !== "/insights" || features.insights);
   const [openFor, setOpenFor] = useState<string | null>(null);
   // The menu is open only for the page it was opened on, so navigating closes it.
   const open = openFor === pathname;
@@ -39,7 +42,7 @@ export function SiteHeader() {
       <div className="container hdr-wrap"><div className="bar">
         <Logo />
         <nav className="nav-links" aria-label="Primary">
-          {NAV.map((n) => <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}>{n.label}</Link>)}
+          {nav.map((n) => <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}>{n.label}</Link>)}
         </nav>
         <nav className="nav-regions" aria-label="Regions">
           {REGION_NAV.map((n) => <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}>{n.label}</Link>)}
@@ -52,7 +55,7 @@ export function SiteHeader() {
       </div></div>
       {open && (
         <nav id="mobile-menu" className="mobile-menu" aria-label="Mobile">
-          {NAV.map((n) => <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}>{n.label}</Link>)}
+          {nav.map((n) => <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}>{n.label}</Link>)}
           <p className="eyebrow" style={{ margin: "1.2rem 0 0" }}>Regions</p>
           {REGION_NAV.map((n) => <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}>{n.label}</Link>)}
           <Link href="/contact" className="accent">Start a project →</Link>

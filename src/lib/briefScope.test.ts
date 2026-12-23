@@ -31,7 +31,7 @@ test("a reference project with every suggestion left out is not shown as empty",
   assert.equal(s.total, 0);
   assert.equal(badgeText(s.total, true), "Ref");
   assert.equal(scopeSentence(s, "Cityscape"), "Reference project Cityscape, no technologies selected");
-  assert.equal(badgeText(0, false), "0");
+  assert.equal(badgeText(0, false), "", "no decorative zero counter");
 });
 
 test("more than forty is reported, never cut", () => {

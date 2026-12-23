@@ -1,5 +1,6 @@
 "use client";
 
+import { projectTypeForOffer } from "@/lib/enquiry";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -48,7 +49,7 @@ export function EnquiryForm() {
   const brief = useBrief();
   const { regions: REGIONS, general: GENERAL_CONTACT, techBySlug, projects: PROJECTS, projectAliases, imageById, imageForSlot } = useContent();
   const [showAll, setShowAll] = useState(false);
-  const [projectType, setProjectType] = useState<string>("event");
+  const [projectType, setProjectType] = useState<string>(() => projectTypeForOffer(params.get("offer")) ?? "event");
   const [errors, setErrors] = useState<Errors>({});
   const [state, setState] = useState<State>({ s: "idle" });
   const [files, setFiles] = useState<File[]>([]);
@@ -194,7 +195,7 @@ export function EnquiryForm() {
       <p className="eyebrow">Selected experiences (optional)</p>
       {(selectedTech.length > 0 || refProject) && (
         <p className="ct-total" role="status" data-enquiry-total>
-          <b>{selectedTech.length === 0 ? "No technologies" : techCount(selectedTech.length)}</b> will be sent with this enquiry
+          {selectedTech.length === 0 ? "Start with your idea. You can add technologies later." : <><b>{techCount(selectedTech.length)}</b> will be sent with this enquiry</>}
           {refProject ? <> · {brief.items.length} personally selected · {chosenSuggestions.length} from {refProject.title}{selectedTech.length === 0 ? " · the reference project is still sent" : ""}</> : null}
         </p>
       )}
@@ -277,7 +278,7 @@ export function EnquiryForm() {
               </div>
             </fieldset>
             <div className="two-fields">
-              <div className="field"><label htmlFor="eventDate">Event date (optional)</label><input id="eventDate" name="eventDate" type="date" className="input" {...inv("eventDate")} />{fe("eventDate")}</div>
+              <div className="field"><label htmlFor="eventDate">Opening or event date (optional)</label><input id="eventDate" name="eventDate" type="date" className="input" {...inv("eventDate")} />{fe("eventDate")}</div>
               <div className="field"><label htmlFor="budget">Budget range (optional)</label><select id="budget" name="budget" className="select" defaultValue="" {...inv("budget")}><option value="">Select a range</option>{BUDGETS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</select>{fe("budget")}</div>
             </div>
             <div className="field"><label htmlFor="message">What are you planning? <span className="req">*</span></label><textarea id="message" name="message" className="textarea" style={{ minHeight: 120 }} required minLength={10} maxLength={5000} placeholder="Your goals, location, dates, and any experiences you have in mind." {...inv("message")} />{fe("message")}</div>

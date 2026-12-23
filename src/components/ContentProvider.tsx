@@ -32,7 +32,7 @@ export interface ClientContent {
   images: Record<string, ImageAsset>;
   slots: Record<string, string>;
   /** Phase 5: which optional experiences are public right now, so links to them appear only when the page exists. */
-  features: { finder: boolean; build: boolean };
+  features: { finder: boolean; build: boolean; /** At least one article is public: Insights then appears in the menus and footer. */ insights: boolean };
 }
 
 const Ctx = createContext<ClientContent | null>(null);

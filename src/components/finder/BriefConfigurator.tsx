@@ -161,7 +161,7 @@ export function BriefConfigurator({ config, finderLive }: { config: FinderConfig
 
   const selection = (editable: boolean) => (
     <div data-brief-selection data-tech-total={sc.selected.length}>
-      <p className="pb-total" role="status" data-enquiry-total><b>{sc.selected.length === 0 ? "No technologies" : techCount(sc.selected.length)}</b> will be sent with this brief{ref ? <> · {sc.own.length} personally selected · {sc.chosen.length} from {ref.title}</> : null}</p>
+      <p className="pb-total" role="status" data-enquiry-total>{sc.selected.length === 0 ? <>Start with your idea. You can add technologies later.</> : <><b>{techCount(sc.selected.length)}</b> will be sent with this brief</>}{ref ? <> · {sc.own.length} personally selected · {sc.chosen.length} from {ref.title}</> : null}</p>
       {ref && (
         <div className="pb-ref" data-ref-project={ref.slug}>
           {refCover && <span className="pb-ref-ph" aria-hidden="true"><Photo id={refCover} sizes="96px" label={false} /></span>}
@@ -191,7 +191,7 @@ export function BriefConfigurator({ config, finderLive }: { config: FinderConfig
           {editable && <p className="muted pb-small">Tap one to leave it out. The reference project itself is sent either way.</p>}
         </div>
       )}
-      {sc.selected.length === 0 && !ref && <p className="muted" data-brief-empty>No technologies selected. That is fine: describe what you have in mind and we will suggest what fits.</p>}
+      {sc.selected.length === 0 && !ref && <p className="muted" data-brief-empty>Describe what you have in mind and we will suggest what fits.</p>}
       {sc.over > 0 && <p className="err" role="alert" data-tech-limit>A brief can list up to {MAX_ENQUIRY_TECH} technologies and {sc.selected.length} are selected. Please leave out {sc.over}; you can describe the rest in your notes.</p>}
       {fe("technologies")}
     </div>
@@ -215,11 +215,11 @@ export function BriefConfigurator({ config, finderLive }: { config: FinderConfig
 
       {step !== "review" && (
         <details className="pb-summary" data-brief-summary>
-          <summary aria-label={`Brief so far: ${sc.selected.length === 0 ? "no technologies" : techCount(sc.selected.length)}${ref ? `, reference project ${ref.title}` : ""}, going to ${OFFICE[region]}, ${projectRows.length} project ${projectRows.length === 1 ? "answer" : "answers"}. Show or hide the details.`}>
-            <span data-brief-summary-count><b>{sc.selected.length}</b> {sc.selected.length === 1 ? "technology" : "technologies"}</span>
+          <summary aria-label={`Brief so far: ${sc.selected.length === 0 ? "no technologies yet" : techCount(sc.selected.length)}${ref ? `, reference project ${ref.title}` : ""}, going to ${OFFICE[region]}${projectRows.length > 0 ? `, ${projectRows.length} project ${projectRows.length === 1 ? "answer" : "answers"}` : ""}. Show or hide the details.`}>
+            {sc.selected.length > 0 && <span data-brief-summary-count><b>{sc.selected.length}</b> {sc.selected.length === 1 ? "technology" : "technologies"}</span>}
             {ref && <span data-brief-summary-ref>Ref: {ref.title}</span>}
             <span data-brief-summary-office>To: {OFFICE[region].split(":")[0]}</span>
-            <span data-brief-summary-answers>{projectRows.length} {projectRows.length === 1 ? "answer" : "answers"}</span>
+            {projectRows.length > 0 && <span data-brief-summary-answers>{projectRows.length} {projectRows.length === 1 ? "answer" : "answers"}</span>}
           </summary>
           <div className="pb-summary-b">
             <p><b>Technologies ({sc.selected.length})</b> {step !== "selection" && <button type="button" className="xf-link" onClick={() => go("selection")}>Edit</button>}</p>

@@ -21,6 +21,6 @@ export function toClientContent(c: SiteContent): ClientContent {
     general: { email: c.settings.contactEmail, phone: c.settings.contactPhone },
     images: c.images,
     slots: c.slots,
-    features: { finder: finderPublic(c).readiness.ready, build: c.build.live },
+    features: { finder: finderPublic(c).readiness.ready, build: c.build.live, insights: c.articles.length > 0 },
   };
 }

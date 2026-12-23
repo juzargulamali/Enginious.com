@@ -13,7 +13,7 @@ import { PrintButton } from "@/components/admin/PrintButton";
 
 export const metadata: Metadata = { title: "Enquiry" };
 
-const LABEL: Record<string, string> = { uae: "Dubai (Global HQ)", ksa: "Saudi Arabia", europe: "Europe (Poland)", event: "Event or exhibition", permanent: "Permanent installation", other: "Something else" };
+const LABEL: Record<string, string> = { uae: "Dubai (Global HQ)", ksa: "Saudi Arabia", europe: "Europe (Poland)", event: "Event, exhibition or activation", permanent: "Experience centre or permanent installation", other: "Something else" };
 
 export default async function EnquiryDetail({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaffPage();

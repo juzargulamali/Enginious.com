@@ -53,14 +53,14 @@ export function BriefMenu() {
     <div ref={root} className="bm">
       <button ref={btn} type="button" className="bm-btn" aria-expanded={open} aria-controls="bm-panel" onClick={() => setOpen((o) => !o)}>
         <span className="bm-ico" aria-hidden="true" />
-        <span className="bm-lbl">Project brief</span>
-        <span className="bm-n" data-brief-badge data-zero={empty || undefined} data-ref={(sc.total === 0 && !!refProject) || undefined} aria-label={sentence}>{badgeText(sc.total, !!refProject)}</span>
+        <span className="bm-lbl">Saved ideas</span>
+        {!empty && <span className="bm-n" data-brief-badge data-ref={(sc.total === 0 && !!refProject) || undefined} aria-label={sentence}>{badgeText(sc.total, !!refProject)}</span>}
       </button>
       {open && (
-        <div id="bm-panel" className="bm-panel" role="region" aria-label="Your project brief" data-brief-panel>
+        <div id="bm-panel" className="bm-panel" role="region" aria-label="Your saved ideas" data-brief-panel>
           <div className="bm-head">
-            <p className="bm-title">Your project brief</p>
-            <p className="bm-count" data-brief-count>{techCount(sc.total)}</p>
+            <p className="bm-title">Your saved ideas</p>
+            <p className="bm-count" data-brief-count>{sc.total === 0 ? "Nothing saved yet" : techCount(sc.total)}</p>
           </div>
           {refProject && (
             <ul className="bm-split" data-brief-breakdown aria-label="What this enquiry contains">
