@@ -1,6 +1,7 @@
 // Content Health: every check in one place, computed from one snapshot of the CMS. Pure (no I/O), so the dashboard, the repair
 // workflow and the unit tests all run the same code. Nothing here says "healthy" about data that could not be read: an unreadable
 // source produces an "Unable to verify" issue instead.
+import { assignOfferings } from "@/lib/offerings";
 import { figuresStatus } from "@/lib/company-figures";
 import { TYPE_DEFS, validateForPublish, type ContentType, type Data } from "./schema.ts";
 import { GROUP_LABEL, editorHref, isLive, recordRef, type HealthGroup, type HealthIssue, type HealthSnapshot, type Severity } from "./health-types.ts";
@@ -217,6 +218,16 @@ export function enrichmentIssues(snap: HealthSnapshot): HealthIssue[] {
       what: `${unknown.size} tag${unknown.size === 1 ? "" : "s"} still stored on technologies ${unknown.size === 1 ? "is" : "are"} no longer in the tag list: ${[...unknown.keys()].map((k) => `"${k}"`).join(", ")}.`,
       why: "The tag was deleted from the list while records still carried it. Visitors never see a tag that is not in the list.",
       fix: "Open Technology tags: add the tag back, or remove it from the records listed there.", href: "/admin/tags" });
+  }
+  // 1a. Commercial offerings: precise editor warnings (never shown to visitors, nothing is rewritten).
+  {
+    const live = snap.items.filter((i) => i.type === "solution" && isLive(i, snap)).map((i) => ({ slug: i.slug, title: i.title, kind: typeof i.live?.kind === "string" ? i.live.kind : undefined, item: i }));
+    const { diagnostics } = assignOfferings(live);
+    for (const d of diagnostics.filter((x) => x.code === "combined_title" || x.code === "duplicate_kind" || x.code === "legacy_only")) {
+      const rec = d.slug ? live.find((l) => l.slug === d.slug)?.item : undefined;
+      out.push({ id: `offering.${d.code}:${d.slug ?? d.kind}`, code: `offering.${d.code}`, group: "live", severity: "recommended", record: rec ? recordRef(rec) : null, scope: "live", visitorsAffected: false,
+        what: d.message, why: "The Solutions page has one section per job: events, experience centres and permanent installations. A record that covers two jobs fills only one of them.", fix: "Open Solutions, edit the record's title and Commercial offering as described, then publish. The team owns these edits.", href: "/admin/content/solution" });
+    }
   }
   // 1b. Homepage company figures: say why the row is missing, and remind the team when a figure is due for review (dates are internal, staff-only).
   if (site) {

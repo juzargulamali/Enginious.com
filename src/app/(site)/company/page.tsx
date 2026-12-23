@@ -33,16 +33,6 @@ const LIFE: [string, string, string][] = [
   ["Support", "Operation and maintenance.", "circular-dial"],
 ];
 
-const CAPS = [
-  ["touch-and-throw", "Experience strategy & creative development", "Concepts, storyboards and the idea behind the experience."],
-  ["kinetic-wall-ceiling", "Events, exhibitions & brand activations", "Technology and content for stands, roadshows and brand moments."],
-  ["immersive-room", "Experience centres & permanent installations", "Immersive spaces from centres to studios and offices."],
-  ["ar-vr", "Interactive software & applications", "Unity and Unreal applications, AR and VR experiences."],
-  ["holofan", "Digital content creation", "2D and 3D content for every display."],
-  ["robotic-arm", "Engineering & bespoke technology", "Mechatronics, product design and custom development."],
-  ["tri-helix", "Hardware / software integration", "Kinetic, interactive and immersive systems working as one."],
-  ["circular-dial", "Installation, operation & support", "On-site delivery, maintenance contracts and after-sales support."],
-];
 
 // One drawing per step, in order. Ten distinct drawings, so a process of up to ten steps never repeats one; a longer list starts again.
 const LIFE_FORMS = ["touch-and-throw", "holofan", "ar-vr", "robotic-arm", "tri-helix", "kinetic-wall-ceiling", "circular-dial", "ai-assistant", "interactive-wall", "sliding-screen"];
@@ -77,7 +67,7 @@ export default async function CompanyPage() {
         <div className="container co-hero-grid">
           <div className="co-hero-copy">
             <p className="eyebrow">Company</p>
-            <h1 id="co-h">One team, from first idea to <span className="accent">last day on site.</span></h1>
+            <h1 id="co-h">One team, from the first idea to <span className="accent">opening day and beyond.</span></h1>
             <p className="lede">
               Enginious brings creative thinking, engineering, software, hardware and content together to deliver experiential technology for events, exhibitions, brand activations, experience centres and permanent installations.
             </p>
@@ -171,19 +161,21 @@ export default async function CompanyPage() {
           </div>
         </section>
 
-        <section className="scene" aria-labelledby="cap-h2">
+        <section className="scene" aria-labelledby="cap-h2" data-company-part="capabilities">
           <div className="container">
-            <SceneHead eyebrow="Capabilities" title="What you can commission." id="cap-h2" />
-            <ul className="co-cap">
-              {CAPS.map(([f, t, b]) => (<li key={t}><TechForm slug={f} size={64} /><span><b>{t}</b>{b}</span></li>))}
-            </ul>
-            <div style={{ marginTop: 28 }}><Link href="/technologies" className="btn">Explore technologies →</Link></div>
+            <SceneHead eyebrow="Capabilities" title="What you can commission." id="cap-h2">
+              <p className="lede" style={{ marginTop: "1.1rem" }}>Events, experience centres and permanent installations, each with the software, hardware and content to match.</p>
+            </SceneHead>
+            <div style={{ marginTop: 28, display: "flex", gap: 12, flexWrap: "wrap" }}>
+              <Link href="/solutions" className="btn btn-primary">See our solutions →</Link>
+              <Link href="/technologies" className="btn">Explore technologies →</Link>
+            </div>
           </div>
         </section>
 
         <section className="scene" aria-labelledby="lead-h">
           <div className="container">
-            <SceneHead eyebrow="Leadership" title="Two perspectives. One direction." id="lead-h" />
+            <SceneHead eyebrow="Leadership" title={LEADS.some((p) => LEADERS[p.id]?.message && LEADERS[p.id]?.approved) ? "Two perspectives. One direction." : "Leadership"} id="lead-h" />
             <div className="co-lead">
               {LEADS.map((p) => {
                 const photo = LEADERS[p.id]?.photo;

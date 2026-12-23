@@ -191,7 +191,7 @@ export function ShowreelHero({ cfg }: { cfg: ShowreelConfig }) {
           We engineer experiences <span className="accent">people step into.</span>
         </h1>
         <p className="rh-sub">
-          Kinetic displays, interactive installations and immersive environments for events, exhibitions and permanent spaces. Headquartered in Dubai, with branches in Saudi Arabia and Poland serving Europe.
+          We design and build moving displays, interactive exhibits and immersive spaces. Our team brings the software, hardware and content together, then installs and supports the experience on site.
         </p>
         <div className="rh-cta">
           <Link href="/contact" className="btn btn-primary btn-lg">Start a project →</Link>
@@ -201,13 +201,6 @@ export function ShowreelHero({ cfg }: { cfg: ShowreelConfig }) {
         </div>
       </div>
 
-      <nav className="rs" aria-label="Where we are" data-neon>
-        <Link href="/uae" className="rs-n"><i aria-hidden="true" /><b>Dubai</b><span>Global Headquarters</span></Link>
-        <span className="rs-l" aria-hidden="true"><em /></span>
-        <Link href="/saudi-arabia" className="rs-n"><i aria-hidden="true" /><b>Riyadh</b><span>Saudi Arabia Branch</span></Link>
-        <span className="rs-l" aria-hidden="true"><em /></span>
-        <Link href="/europe" className="rs-n"><i aria-hidden="true" /><b>Poznań, Poland</b><span>European Branch</span></Link>
-      </nav>
 
       <div className="rh-ctrl">
         {auto && playing && sound !== null && (

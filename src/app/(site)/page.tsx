@@ -70,12 +70,49 @@ export default async function Home() {
       <div className="scenes">
         <Spine />
 
+        {/* ---- 4. project evidence ---- */}
+        <section id="projects" className="scene home-sec" aria-labelledby="proj-h" style={{ paddingInline: 0 }}>
+          <div className="container">
+            <SceneHead eyebrow="Selected work" title="Seen on the show floor." id="proj-h" />
+            <div className="proj-top proj-stats">
+              <div className="stats">
+                <div className="stat"><b>16</b><span>technology-led activations across nine booths in a single exhibition.</span><small>Global Health Exhibition · Riyadh · 2025</small></div>
+                <div className="stat"><b>5</b><span>countries activated in one roadshow: UAE, Qatar, Oman, Bahrain and Saudi Arabia.</span><small>FIFA Arab Cup Roadshow · 2025</small></div>
+              </div>
+            </div>
+          </div>
+          <div className="container">
+            <EvidenceFilm>
+              <div className="film-wrap" data-trace-scope>
+                <Edge variant="brackets" duration={12} />
+                <FilmFacade youtubeId={filmId} poster={`https://i.ytimg.com/vi/${filmId}/maxresdefault.jpg`} title="Watch more from Enginious" />
+              </div>
+            </EvidenceFilm>
+          </div>
+          <div className="reel" tabIndex={0} aria-label="Selected projects. Scroll sideways.">
+            {REEL.map((p, i) => {
+              const names = p.technologies.slice(0, 3).map(techName).filter(Boolean);
+              return (
+                <Link key={p.slug} href={`/work/${p.slug}`} className="pr" data-v={i % 3} data-pic={pic(p) ? "" : undefined} data-media={pic(p) ? "pending" : undefined} data-home-project>
+                  {pic(p) ? <><Photo id={pic(p)} sizes="(max-width: 700px) 86vw, 520px" label={false} className="pr-photo" /><span className="pr-shade" aria-hidden="true" /></> : <TechForm slug={REEL_FORM[p.slug] ?? "mark"} size={260} className="art" />}
+                  <span className="meta">{placeYear(p)}</span>
+                  <h3>{p.title}</h3>
+                  {p.client && <span className="client">{p.client}</span>}
+                  <span className="tags">{names.map((n) => <span key={n}>{n}</span>)}</span>
+                  <span className="pr-go" aria-hidden="true">{p.caseStudy ? "Read the case study" : "View the project"} →</span>
+                </Link>
+              );
+            })}
+          </div>
+          <div className="container"><Link href="/work" className="btn" data-home-allwork>Explore our work →</Link></div>
+        </section>
+
         {/* ---- 1. what we deliver ---- */}
         <section id="capabilities" className="scene home-sec home-band" aria-labelledby="cap-h">
           <div className="container">
-            <SceneHead eyebrow="What we deliver" title="Everything an experience needs." id="cap-h">
+            <SceneHead eyebrow="Start here" title="What are you planning?" id="cap-h">
               <p className="lede" style={{ marginTop: "1.1rem" }}>
-                From the first idea to the last day on site: one team for strategy, content, software, hardware and delivery.
+                Choose the route that fits your project. Each one opens the full offer, with examples and the next step.
               </p>
             </SceneHead>
             <div className="cap-grid" data-trace-scope>
@@ -115,43 +152,6 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* ---- 4. project evidence ---- */}
-        <section id="projects" className="scene home-sec" aria-labelledby="proj-h" style={{ paddingInline: 0 }}>
-          <div className="container">
-            <SceneHead eyebrow="Selected work" title="Seen on the show floor." id="proj-h" />
-            <div className="proj-top proj-stats">
-              <div className="stats">
-                <div className="stat"><b>16</b><span>technology-led activations across nine booths in a single exhibition.</span><small>Global Health Exhibition · Riyadh · 2025</small></div>
-                <div className="stat"><b>5</b><span>countries activated in one roadshow: UAE, Qatar, Oman, Bahrain and Saudi Arabia.</span><small>FIFA Arab Cup Roadshow · 2025</small></div>
-              </div>
-            </div>
-          </div>
-          <div className="container">
-            <EvidenceFilm>
-              <div className="film-wrap" data-trace-scope>
-                <Edge variant="brackets" duration={12} />
-                <FilmFacade youtubeId={filmId} poster={`https://i.ytimg.com/vi/${filmId}/maxresdefault.jpg`} title="Watch more from Enginious" />
-              </div>
-            </EvidenceFilm>
-          </div>
-          <div className="reel" tabIndex={0} aria-label="Selected projects. Scroll sideways.">
-            {REEL.map((p, i) => {
-              const names = p.technologies.slice(0, 3).map(techName).filter(Boolean);
-              return (
-                <Link key={p.slug} href={`/work/${p.slug}`} className="pr" data-v={i % 3} data-pic={pic(p) ? "" : undefined} data-media={pic(p) ? "pending" : undefined} data-home-project>
-                  {pic(p) ? <><Photo id={pic(p)} sizes="(max-width: 700px) 86vw, 520px" label={false} className="pr-photo" /><span className="pr-shade" aria-hidden="true" /></> : <TechForm slug={REEL_FORM[p.slug] ?? "mark"} size={260} className="art" />}
-                  <span className="meta">{placeYear(p)}</span>
-                  <h3>{p.title}</h3>
-                  {p.client && <span className="client">{p.client}</span>}
-                  <span className="tags">{names.map((n) => <span key={n}>{n}</span>)}</span>
-                  <span className="pr-go" aria-hidden="true">{p.caseStudy ? "Read the case study" : "View the project"} →</span>
-                </Link>
-              );
-            })}
-          </div>
-          <div className="container"><Link href="/work" className="btn" data-home-allwork>All {c.projects.length} projects →</Link></div>
-        </section>
-
         {/* ---- 5. global presence ---- */}
         <section id="global" className="scene home-sec" aria-labelledby="glob-h">
           <div className="container">
@@ -167,8 +167,7 @@ export default async function Home() {
         <section id="clients" className="scene home-sec home-band" aria-labelledby="cl-h">
           <div className="container">
             <SceneHead eyebrow="Clients" title="Connected through experience." id="cl-h">
-              {/* "Our work together" is said only when every name shown is a confirmed direct client with published work; otherwise the neutral line. */}
-              {c.clients.some((x) => x.projects.length > 0) && <p className="lede" style={{ marginTop: "1.1rem" }}>{c.clients.every((x) => x.projects.length > 0 && x.relationship === "direct") ? "Select a client to explore our work together." : "Select a name to see the published work connected with it."}</p>}
+              <p className="lede" style={{ marginTop: "1.1rem" }}>Explore selected collaborations.</p>
             </SceneHead>
             <ClientsField />
           </div>

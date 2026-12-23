@@ -1,4 +1,5 @@
 import { HeroArt } from "@/components/HeroArt";
+import { assignOfferings } from "@/lib/offerings";
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./solutions.css";
@@ -29,29 +30,35 @@ export async function generateMetadata(): Promise<Metadata> {
 type Kind = "event" | "centre" | "permanent";
 const OFFERINGS: { kind: Kind; anchor: string; short: string; x: number; y: number; title: string; summary: string; legacy: string[]; cta: string }[] = [
   { kind: "event", anchor: "events", short: "Events & exhibitions", x: 24, y: 38, title: "Events, exhibitions and brand activations", summary: "Technology and content for stands, roadshows and brand moments, built to draw a crowd and keep it.", legacy: ["events-exhibitions-and-activations"], cta: "Plan an event or activation" },
-  { kind: "centre", anchor: "experience-centres", short: "Experience centres", x: 57, y: 23, title: "Experience centres", summary: "Immersive, interactive spaces that explain a brand, product or place.", legacy: ["experience-centres", "experience-centres-and-permanent-installations"], cta: "Plan an experience centre" },
-  { kind: "permanent", anchor: "permanent-installations", short: "Permanent installations", x: 86, y: 19, title: "Permanent installations", summary: "Experiential spaces tailored to your needs, with maintenance and support that keeps them running.", legacy: ["permanent-installations"], cta: "Plan a permanent installation" },
+  { kind: "centre", anchor: "experience-centres", short: "Experience centres", x: 57, y: 23, title: "Experience centres", summary: "Plan a complete visitor journey through a showroom, museum or centre, from the first exhibit to the controls your staff use each day.", legacy: ["experience-centres", "experience-centres-and-permanent-installations"], cta: "Plan an experience centre" },
+  { kind: "permanent", anchor: "permanent-installations", short: "Permanent installations", x: 86, y: 19, title: "Permanent installations", summary: "Add a kinetic feature, interactive wall or exhibit to your venue, with installation and a support plan suited to the space.", legacy: ["permanent-installations"], cta: "Plan a permanent installation" },
 ];
+/** The offer a Solutions button carries to the Contact form. Only these three values exist; Contact checks them against its own allowlist. */
+const OFFER_PARAM: Record<string, Kind> = { events: "event", "experience-centres": "centre", "permanent-installations": "permanent" };
 const blank = (o: (typeof OFFERINGS)[number]): Solution => ({ slug: o.anchor, title: o.title, summary: o.summary, benefits: [], process: [], technologies: [], projects: [], media: [], order: 0, featured: false, kind: o.kind, audience: [], applications: [] });
 
 export default async function Solutions() {
   const c = await getContent();
-  const used = new Set<string>();
-  const offerings = OFFERINGS.map((o) => {
-    const rec = c.solutions.find((s) => s.kind === o.kind && !used.has(s.slug)) ?? c.solutions.find((s) => !s.kind && o.legacy.includes(s.slug) && !used.has(s.slug));
-    if (rec) used.add(rec.slug);
+  const assigned = assignOfferings(c.solutions);
+  const offerings = OFFERINGS.map((o, i) => {
+    const rec = assigned.slots[i].record;
     return { o, s: rec ? { ...rec, kind: o.kind } : blank(o), fromCms: !!rec };
   });
-  const supporting = c.solutions.filter((s) => !used.has(s.slug));
+  const supporting = assigned.supporting;
   const allFaqs = [...offerings.map((x) => x.s), ...supporting].flatMap((s) => faqsFor(c.faqs, "solutions", s.slug));
   const shownFaqs = allFaqs.filter((f, i) => allFaqs.findIndex((x) => x.slug === f.slug) === i);
 
+  // The same delivery method printed under two offers is shown once; the later offers link to the Company page that explains it.
+  const seenProcess = new Set<string>();
   const parts = (s: Solution, cta: string, anchor: string, lead = false) => {
     const techs = technologiesForSolution(s, c.technologies);
     const projects = projectsForSolution(s, c.projects, 3);
     const faqs = faqsFor(c.faqs, "solutions", s.slug);
     const media = s.media.filter((id) => c.images[id]).slice(0, 3).slice(lead ? 1 : 0); // an offering's first photograph is the large image beside its text
     const answer = c.shortAnswers.solution[s.slug];
+    const mine = s.process.length ? JSON.stringify(s.process) : "";
+    const repeat = !!mine && seenProcess.has(mine);
+    if (mine) seenProcess.add(mine);
     return (
       <>
         <p className="lede sol-sum">{s.summary}</p>
@@ -71,7 +78,10 @@ export default async function Solutions() {
             <p className="sol-chips">{techs.map((t) => <Link key={t.slug} href={`/technologies/${t.slug}`} className="chip">{t.name}</Link>)}</p>
           </div>
         )}
-        {s.process.length > 0 && (
+        {repeat && (
+          <p data-solution-part="process-link" className="muted">We deliver every offer through the same process. <Link href="/company#process" className="accent">See how a project runs →</Link></p>
+        )}
+        {s.process.length > 0 && !repeat && (
           <div data-solution-part="process">
             <h3>How we deliver it</h3>
             <ol className="sol-steps">{s.process.map((p, i) => <li key={p.title}><i aria-hidden="true">{String(i + 1).padStart(2, "0")}</i><b>{p.title}</b>{p.body && <span>{p.body}</span>}</li>)}</ol>
@@ -89,7 +99,7 @@ export default async function Solutions() {
             <div className="sol-faqs">{faqs.map((f) => <details key={f.slug}><summary>{f.question}</summary><div><Markdown source={f.answer} /></div></details>)}</div>
           </div>
         )}
-        <p className="sol-cta"><Link href="/contact" className="btn btn-primary" data-solution-cta={anchor}>{s.ctaLabel ?? cta} →</Link></p>
+        <p className="sol-cta"><Link href={OFFER_PARAM[anchor] ? `/contact?offer=${OFFER_PARAM[anchor]}` : "/contact"} className="btn btn-primary" data-solution-cta={anchor}>{s.ctaLabel ?? cta} →</Link></p>
       </>
     );
   };

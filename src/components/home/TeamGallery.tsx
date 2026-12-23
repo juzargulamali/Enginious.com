@@ -162,8 +162,7 @@ export function TeamGallery({ showLink = false, depth = false }: { showLink?: bo
             <button type="button" className="btn tg-prev" onClick={() => go(-1)} aria-label="Previous person">←</button>
             <button type="button" className="btn tg-next" onClick={() => go(1)} aria-label="Next person">→</button>
           </div>
-          <p className="stage-hint" aria-hidden="true">Move to explore · Click to discover</p>
-          <div className="tg-dots" aria-hidden="true">{people.map((p, i) => <button key={p.id} type="button" tabIndex={-1} aria-current={i === idx} onClick={() => setActive(i)} />)}</div>
+              <div className="tg-dots" aria-hidden="true">{people.map((p, i) => <button key={p.id} type="button" tabIndex={-1} aria-current={i === idx} onClick={() => setActive(i)} />)}</div>
         </div>
       )}
 

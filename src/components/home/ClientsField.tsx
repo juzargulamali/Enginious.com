@@ -1,5 +1,6 @@
 "use client";
 
+import { placeYear } from "@/lib/projectMeta";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { ClientNode, type LogoAsset } from "@/components/ClientLogo";
@@ -75,7 +76,7 @@ export function ClientsField() {
       {sel >= 0 && (
       <div className="cl-story" aria-live="polite" key={CLIENTS[sel].id} data-plain={related[sel].length === 0 || undefined}>
         <div>
-          <p className="eyebrow">Selected client</p>
+          <p className="eyebrow">Selected collaboration</p>
           <h3>{CLIENTS[sel].name}</h3>
           {CLIENTS[sel].relationship !== "unconfirmed" && CLIENTS[sel].attribution && <p className="muted">{CLIENTS[sel].attribution}</p>}
         </div>
@@ -85,14 +86,14 @@ export function ClientsField() {
               <li key={p!.slug}>
                 <Link href={`/work/${p!.slug}`}>
                   <b>{p!.title}</b>
-                  <span>{[p!.location, p!.year].filter(Boolean).join(" · ")}</span>
+                  <span>{placeYear({ title: p!.title, location: p!.location, year: p!.year })}</span>
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
           <div className="cl-none">
-            <Link href="/work" className="btn btn-primary">Explore all projects →</Link>
+            <Link href="/work" className="btn btn-primary">Explore our work →</Link>
           </div>
         )}
       </div>

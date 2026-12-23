@@ -222,7 +222,6 @@ export function ShowroomTeaser() {
           <button type="button" className="chip" aria-label="Next exhibit" onClick={() => step(1)}>→</button>
         </div>
       </div>
-      <p className="stage-hint" aria-hidden="true">Move to explore · Click to discover</p>
       <div className="sr-info" aria-live="polite">
         {EXHIBITS.map((slug, i) => {
           const t = TECHNOLOGIES.find((x) => x.slug === slug)!;
