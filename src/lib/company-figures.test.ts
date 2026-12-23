@@ -112,3 +112,28 @@ test("formatting", () => {
   assert.equal(formatFigure({ label: "x", value: 1200, kind: "number", suffix: "+" }), "1,200+");
   assert.equal(formatFigure({ label: "x", value: 2014, kind: "year", suffix: "" }), "2014");
 });
+
+import { figuresFlow } from "./company-figures";
+{
+  const row = (label: string, extra: Record<string, unknown> = {}) => ({ id: "fg_" + label.toLowerCase().replace(/\W/g, ""), label, value: 10, kind: "number", suffix: "", visible: true, ...extra });
+  test("figures flow: off, 1 of 2, approve next, ready to publish, published", () => {
+    const off = figuresFlow({ figures_show: false, company_figures: [row("Team")] }, null, null);
+    assert.equal(off.draft.state, "off"); assert.match(off.summary, /Live: figures hidden\. Draft: switched off/);
+    const one = { figures_show: true, company_figures: [row("Team", { approved: true }), row("Countries")] };
+    const f1 = figuresFlow(one, one, null);
+    assert.equal(f1.draft.state, "hidden"); assert.equal(f1.next, "approve"); assert.match(f1.summary, /Live: figures hidden\. Draft: 1 of 2 required figures ready\. Approve Countries to continue\./);
+    const two = { figures_show: true, company_figures: [row("Team", { approved: true }), row("Countries", { approved: true })] };
+    const f2 = figuresFlow(two, two, null); assert.equal(f2.next, "publish"); assert.equal(f2.needsPublish, true);
+    const f3 = figuresFlow(two, two, two); assert.equal(f3.next, "none"); assert.equal(f3.live.state, "shown"); assert.equal(f3.needsPublish, false);
+  });
+  test("figures flow: unsaved edit, changed since approval, invalid, hidden row, live row would drop below two", () => {
+    const live = { figures_show: true, company_figures: [row("Team", { approved: true }), row("Countries", { approved: true })] };
+    const edited = { figures_show: true, company_figures: [row("Team", { approved: true }), row("Countries", { value: 11 })] };
+    const f = figuresFlow(edited, edited, live); assert.equal(f.rows[1].state, "changed"); assert.equal(f.wouldHideLive, true); assert.equal(f.needsPublish, true);
+    const unsaved = figuresFlow({ ...edited, company_figures: [row("Team", { approved: true }), row("Countries", { value: 12, approved: true })] }, edited, live);
+    assert.equal(unsaved.rows[1].state, "unsaved"); assert.equal(unsaved.next, "save");
+    const bad = figuresFlow({ figures_show: true, company_figures: [row("Team", { approved: true }), row("Bad", { value: -3 })] }, null, null); assert.equal(bad.rows[1].state, "problem");
+    const hid = figuresFlow({ figures_show: true, company_figures: [row("Team", { approved: true }), row("Hid", { visible: false })] }, null, null); assert.equal(hid.rows[1].state, "hidden");
+    assert.equal(figuresFlow(edited, edited, live, { liveReadable: false }).live.state, "unavailable");
+  });
+}

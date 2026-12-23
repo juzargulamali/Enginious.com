@@ -166,3 +166,60 @@ export function figuresStatus(data: Row | undefined | null, year = new Date().ge
 }
 
 export function formatFigure(f: PublicFigure): string { return f.kind === "year" ? String(f.value) : `${f.value.toLocaleString("en-GB")}${f.suffix}`; }
+
+export type FigureRowState = "approved" | "awaiting" | "changed" | "hidden" | "problem" | "unsaved";
+export interface FiguresFlow {
+  /** What visitors see now, from the published copy ("unavailable" when it could not be read). */
+  live: { state: "shown" | "hidden" | "unavailable"; count: number };
+  /** What a publish of the SAVED draft would show. */
+  draft: { state: "off" | "hidden" | "ready"; count: number; eligible: number };
+  rows: { id: string; label: string; state: FigureRowState; detail: string }[];
+  /** One sentence: live state, draft state and the next action. */
+  summary: string;
+  next: "switch-on" | "add" | "save" | "approve" | "publish" | "none";
+  /** True when the draft would change what visitors see (so a publish is needed). */
+  needsPublish: boolean;
+  /** Publishing while the live row is shown and the draft would drop below two. */
+  wouldHideLive: boolean;
+}
+
+/** The whole figures journey in one place. `draft` is the working copy as shown in the form, `saved` the last saved draft, `live` the published copy. */
+export function figuresFlow(draft: Row, saved: Row | null | undefined, live: Row | null | undefined, opts: { liveReadable?: boolean; unsaved?: boolean; year?: number } = {}): FiguresFlow {
+  const year = opts.year ?? new Date().getUTCFullYear();
+  const base = saved ?? draft;
+  const liveReadable = opts.liveReadable !== false;
+  const liveFigs = liveReadable ? publicFigures(live ?? null, year) : null;
+  const liveInfo: FiguresFlow["live"] = !liveReadable ? { state: "unavailable", count: 0 } : liveFigs ? { state: "shown", count: liveFigs.items.length } : { state: "hidden", count: 0 };
+  const liveRows = new Map(rows(live?.company_figures).filter((r) => typeof r.id === "string").map((r) => [r.id as string, r]));
+  const savedRows = rows(base.company_figures);
+  const formRows = rows(draft.company_figures);
+  const unsavedIds = new Set<string>();
+  formRows.forEach((r, i) => { const s = savedRows.find((x) => x.id && x.id === r.id); if (!r.id || !s || figureFingerprint(s) !== figureFingerprint(r) || s.visible !== r.visible) unsavedIds.add(String(r.id ?? `new-${i}`)); });
+  const out: FiguresFlow["rows"] = formRows.map((r, i) => {
+    const id = String(r.id ?? `new-${i}`); const label = text(r.label, 40) || `Figure ${i + 1}`;
+    if (unsavedIds.has(id)) return { id, label, state: "unsaved", detail: "Not saved yet. Save the draft first." };
+    const problem = figureRowProblem(r, year);
+    if (r.visible !== true) return { id, label, state: "hidden", detail: "Switched off for the homepage (Visible is not ticked)." };
+    if (problem) return { id, label, state: "problem", detail: problem };
+    if (r.approved === true) return { id, label, state: "approved", detail: "Approved." };
+    const was = typeof r.id === "string" ? liveRows.get(r.id) : undefined;
+    return was && was.approved === true ? { id, label, state: "changed", detail: "Changed since it was approved. Approve the saved version again." } : { id, label, state: "awaiting", detail: "Waiting for administrator approval." };
+  });
+  const ready = out.filter((r) => r.state === "approved").length;
+  const eligible = publicFigures({ ...base, figures_show: true }, year)?.items.length ?? 0;
+  const on = base.figures_show === true;
+  const draftInfo: FiguresFlow["draft"] = !on ? { state: "off", count: 0, eligible } : eligible >= FIGURE_MIN_SHOWN ? { state: "ready", count: eligible, eligible } : { state: "hidden", count: 0, eligible };
+  const awaiting = out.find((r) => r.state === "awaiting" || r.state === "changed");
+  const liveText = liveInfo.state === "unavailable" ? "Live: could not be read." : liveInfo.state === "shown" ? `Live: ${liveInfo.count} figures shown.` : "Live: figures hidden.";
+  let next: FiguresFlow["next"] = "none"; let tail = "";
+  if (opts.unsaved || out.some((r) => r.state === "unsaved") || (draft.figures_show === true) !== on) { next = "save"; tail = "Save the draft to continue."; }
+  else if (!on) { next = out.length ? "switch-on" : "add"; tail = out.length ? "Switch the row on to continue." : "Switch the row on and add figures."; }
+  else if (draftInfo.state === "ready") {
+    const same = JSON.stringify(liveFigs?.items ?? null) === JSON.stringify(publicFigures({ ...base, figures_show: true }, year)?.items) && (liveFigs?.heading ?? "") === text(base.figures_heading, 60) && live?.figures_show === true;
+    next = same ? "none" : "publish"; tail = same ? "Nothing to publish for the figures." : "Publish Site settings to show them.";
+  } else if (awaiting) { next = "approve"; tail = `Approve ${awaiting.label} to continue.`; }
+  else { next = "add"; tail = "Make at least two figures visible, valid and approved."; }
+  const draftText = draftInfo.state === "off" ? "Draft: switched off." : draftInfo.state === "ready" ? `Draft: ${draftInfo.count} figures ready.` : `Draft: ${Math.min(ready, FIGURE_MIN_SHOWN)} of ${FIGURE_MIN_SHOWN} required figures ready.`;
+  const needsPublish = next === "publish" || (liveInfo.state === "shown" && draftInfo.state !== "ready") || (liveInfo.state === "hidden" && draftInfo.state === "ready");
+  return { live: liveInfo, draft: draftInfo, rows: out, summary: `${liveText} ${draftText} ${tail}`, next, needsPublish, wouldHideLive: liveInfo.state === "shown" && draftInfo.state !== "ready" && ready >= 0 };
+}

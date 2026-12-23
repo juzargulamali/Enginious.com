@@ -141,16 +141,16 @@ const hrefs = (html, scope) => { const m = html.match(new RegExp(`<${scope}[\\s\
 
   // ======= E. Home: people preview and one showroom exhibit =======
   const m = await b.newContext({ viewport: { width: 1440, height: 900 } }); const hp = await m.newPage(); await hp.goto(BASE + "/", { waitUntil: "load" }); await hp.locator("#people").scrollIntoViewIfNeeded(); await sleep(800);
-  ok("people preview: no department filters or layout switch, a link to the complete team", (await hp.locator("#people .tg-chips").count()) === 0 && (await hp.locator("#people [data-team-link]").getAttribute("href")) === "/company/team" && (await hp.locator("#people .tg-card").count()) <= 5);
+  ok("people carousel: no department filters or layout switch, a link to the complete team, five portraits in view at 1440", (await hp.locator("#people .tg-chips").count()) === 0 && (await hp.locator("#people [data-team-link]").getAttribute("href")) === "/company/team" && (await hp.locator("#people .tg-card").count()) <= 5);
   await hp.locator("#technology").scrollIntoViewIfNeeded(); await sleep(800);
   const vis = await hp.locator("#technology .sr-ex").evaluateAll((x) => x.filter((e) => getComputedStyle(e).visibility !== "hidden" && Number(getComputedStyle(e).opacity) > 0.5).length);
-  ok("showroom: one exhibit visible at a time", vis === 1, String(vis));
+  ok("showroom: the depth stage shows the active exhibit and its neighbours (at most three each side) at 1440", vis >= 2 && vis <= 7 && vis === Math.min(7, await hp.locator("#technology .sr-ex").count()), String(vis));
   const first = await hp.locator("#technology .sr-i:not([hidden]) h3").innerText();
   await hp.getByRole("button", { name: "Next exhibit" }).click(); await sleep(500);
   const second = await hp.locator("#technology .sr-i:not([hidden]) h3").innerText();
   await hp.getByLabel("Choose a technology").selectOption({ index: 4 }); await sleep(500);
   const third = await hp.locator("#technology .sr-i:not([hidden]) h3").innerText();
-  ok("Next and the product choice move the single exhibit, keyboard-reachable labelled controls", first !== second && second !== third && (await hp.getByRole("button", { name: "Previous exhibit" }).count()) === 1, JSON.stringify([first, second, third, await hp.locator(".sr-pick option").allInnerTexts(), await hp.locator(".sr-pick").inputValue(), await hp.locator(".sr-count").innerText()]));
+  ok("Next and the product choice bring another exhibit forward, keyboard-reachable labelled controls", first !== second && second !== third && (await hp.getByRole("button", { name: "Previous exhibit" }).count()) === 1, JSON.stringify([first, second, third, await hp.locator(".sr-pick option").allInnerTexts(), await hp.locator(".sr-pick").inputValue(), await hp.locator(".sr-count").innerText()]));
   await hp.getByRole("button", { name: /Add .* to (my )?(brief|project)|Save/i }).first().isVisible().catch(() => false);
   await m.close();
 

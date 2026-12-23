@@ -33,9 +33,25 @@ const DEFAULT_EXHIBITS = ["touch-and-throw", "holofan", "tri-helix", "robotic-ar
 type Pose = { x: number; y: number; s: number; o: number; z: number; hide?: boolean };
 /** Where each exhibit stands when `active` is in front. Stage width w in px; phones keep only the nearest neighbours visible. */
 function arrange(active: number, n: number, w: number): Pose[] {
-  const narrow = w < 700;
-  // One exhibit stands at a time (E05-05): the others wait out of sight and are reached with Previous, Next or the product choice.
-  return Array.from({ length: n }, (_, k) => (k === active ? { x: 0, y: 0, s: narrow ? 1.12 : 1.34, o: 1, z: 10 } : { x: 0, y: 0, s: 0.6, o: 0, z: 1, hide: true }));
+  // Component width, not the device: phone (< 700) one exhibit with both neighbours partly in view as a swipe cue; tablet (700 to 1099) three complete
+  // exhibits (centre plus one neighbour each side); desktop (1100 and up) the original stage with up to three each side, further back, higher, smaller and dimmer.
+  const phone = w < 700, tablet = !phone && w < 1100;
+  const right = Math.ceil((n - 1) / 2), left = n - 1 - right;
+  return Array.from({ length: n }, (_, k) => {
+    if (k === active) return { x: 0, y: 0, s: phone ? 1.12 : tablet ? 1.2 : 1.34, o: 1, z: 10 };
+    // the others form a cycle around the active one: the next ones stand on the right, the previous ones on the left
+    const d = (k - active + n) % n;
+    const side = d <= right ? 1 : -1;
+    const c = side > 0 ? right : left;
+    const j = side > 0 ? d - 1 : n - 1 - d; // 0 = nearest the centre
+    // Only the nearest neighbours stand in the back row; the rest wait out of sight and come forward as the selection moves, so a long list never piles up.
+    const cap = phone || tablet ? 1 : 3;
+    const shown = Math.min(c, cap);
+    const base = phone ? 0.4 : tablet ? 0.3 : 0.23, span = phone || tablet ? 0 : 0.25;
+    const hide = j >= cap;
+    const u = shown <= 1 ? base + span / 2 : base + span * (Math.min(j, shown - 1) / (shown - 1));
+    return { x: side * u * w, y: -(60 + Math.min(j, cap) * 12), s: (phone ? 0.6 : tablet ? 0.7 : 0.66) - Math.min(j, cap) * 0.05, o: hide ? 0 : 0.84 - j * 0.1, z: 6 - Math.min(j, cap), hide };
+  });
 }
 const vars = (p: Pose) => ({ ["--x" as string]: `${p.x.toFixed(1)}px`, ["--y" as string]: `${p.y}px`, ["--s" as string]: p.s, ["--o" as string]: p.o, zIndex: p.z, pointerEvents: p.hide ? ("none" as const) : undefined, visibility: p.hide ? ("hidden" as const) : undefined });
 
@@ -214,6 +230,7 @@ export function ShowroomTeaser() {
           <button type="button" className="chip" aria-label="Next exhibit" onClick={() => step(1)}>→</button>
         </div>
       </div>
+      <p className="stage-hint" aria-hidden="true">Move to explore · Click to discover</p>
       <div className="sr-info" aria-live="polite">
         {EXHIBITS.map((slug, i) => {
           const t = TECHNOLOGIES.find((x) => x.slug === slug)!;
