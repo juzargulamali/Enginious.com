@@ -97,3 +97,6 @@
 .rg-net a:hover b, .rg-net a:focus-visible b { color: var(--brand); }
 .rg-net li[data-on] small { color: var(--brand); }
 @media (max-width: 640px) { .rg-net ol { grid-template-columns: minmax(0, 1fr); gap: 4px; } .rg-net ol::before { left: 6px; right: auto; top: 7px; bottom: 30px; width: 1px; height: auto; background: rgb(var(--brand-rgb) / 0.35); } .rg-net li { padding: 0 0 8px 26px; } }
+
+.rg-group + .rg-group { margin-top: 28px; }
+.rg-group > .rg-badge { display: inline-block; margin: 0 0 12px; }

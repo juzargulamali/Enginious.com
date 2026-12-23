@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { CompanyFigures } from "@/components/home/CompanyFigures";
+import { placeYear } from "@/lib/projectMeta";
 import Link from "next/link";
 import "./home.css";
 import "@/components/neon/neon.css";
@@ -21,6 +23,7 @@ import { PlacesMap } from "@/components/PlacesMap";
 import { Photo } from "@/components/Photo";
 import { resolveShowreel, YOUTUBE } from "@/content/media";
 import { sampleTestimonials } from "@/content/testimonials";
+import { homeProjects, homeProof } from "@/lib/home-projects";
 import { JsonLd } from "@/components/JsonLd";
 import { getContent } from "@/lib/content/load";
 import { organizationLd, websiteLd } from "@/lib/seo/jsonld";
@@ -45,10 +48,11 @@ export default async function Home() {
   const poster = posterAsset ? `${posterAsset.src}-${posterAsset.widths[posterAsset.widths.length - 1]}.webp` : base.poster.startsWith("https://i.ytimg.com") ? `https://i.ytimg.com/vi/${reelId}/maxresdefault.jpg` : base.poster;
   const mp4 = c.settings.showreelMp4Url ?? base.mp4;
   const showreel = { ...base, youtubeId: reelId, poster, mp4, mode: mp4 || base.webm ? ("file" as const) : ("youtube" as const) };
-  // Selected projects: the CMS "featured" ones first, then the long-standing default picks, up to six.
-  const byFeatured = c.projects.filter((p) => p.featured);
-  const picks = [...byFeatured, ...REEL_SLUGS.map((s) => c.projects.find((p) => p.slug === s)).filter((p): p is NonNullable<typeof p> => !!p)];
-  const REEL = [...new Map(picks.map((p) => [p.slug, p])).values()].slice(0, 6);
+  // Selected projects. Once the CMS owns projects the editors' choice is authoritative: the projects marked Featured, in the CMS display order, up to six,
+  // and nothing else is added. Only genuine starter mode (no CMS project records yet) falls back to the built-in picks.
+  const REEL = homeProjects(c.projects, c.sources.project, REEL_SLUGS);
+  // Proof: only verified results entered on the selected projects themselves, with that project named. No verified result, no proof block, no heading gap.
+  const proof = homeProof(REEL).map((x) => ({ value: x.value, label: x.label, from: `${x.project.title} · ${placeYear(x.project)}` }));
   // Capability cards open the matching offering on the Solutions page; these three anchors always exist there.
   const capHref = { events: "/solutions#events", centres: "/solutions#experience-centres", permanent: "/solutions#permanent-installations" };
   const techName = (s: string) => c.technologies.find((t) => t.slug === s)?.name;
@@ -63,16 +67,53 @@ export default async function Home() {
       <link rel="preconnect" href="https://www.youtube-nocookie.com" />
       <ShowreelHero cfg={showreel} />
       <NeonController />
+      <CompanyFigures figures={c.settings.companyFigures} />
 
       <div className="scenes">
         <Spine />
 
+        {/* ---- 4. project evidence ---- */}
+        <section id="projects" className="scene home-sec" aria-labelledby="proj-h" style={{ paddingInline: 0 }}>
+          <div className="container">
+            <SceneHead eyebrow="Selected work" title="Seen on the show floor." id="proj-h" />
+            {proof.length > 0 && <div className="proj-top proj-stats" data-home-proof>
+              <div className="stats">
+                {proof.map((x) => <div className="stat" key={x.from + x.label}><b>{x.value}</b><span>{x.label}</span><small>{x.from}</small></div>)}
+              </div>
+            </div>}
+          </div>
+          <div className="container">
+            <EvidenceFilm>
+              <div className="film-wrap" data-trace-scope>
+                <Edge variant="brackets" duration={12} />
+                <FilmFacade youtubeId={filmId} poster={`https://i.ytimg.com/vi/${filmId}/maxresdefault.jpg`} title="Watch more from Enginious" />
+              </div>
+            </EvidenceFilm>
+          </div>
+          {REEL.length > 0 && <div className="reel" tabIndex={0} aria-label="Selected projects. Scroll sideways.">
+            {REEL.map((p, i) => {
+              const names = p.technologies.slice(0, 3).map(techName).filter(Boolean);
+              return (
+                <Link key={p.slug} href={`/work/${p.slug}`} className="pr" data-v={i % 3} data-pic={pic(p) ? "" : undefined} data-media={pic(p) ? "pending" : undefined} data-home-project>
+                  {pic(p) ? <><Photo id={pic(p)} sizes="(max-width: 700px) 86vw, 520px" label={false} className="pr-photo" /><span className="pr-shade" aria-hidden="true" /></> : <TechForm slug={REEL_FORM[p.slug] ?? "mark"} size={260} className="art" />}
+                  <span className="meta">{placeYear(p)}</span>
+                  <h3>{p.title}</h3>
+                  {p.client && <span className="client">{p.client}</span>}
+                  <span className="tags">{names.map((n) => <span key={n}>{n}</span>)}</span>
+                  <span className="pr-go" aria-hidden="true">{p.caseStudy ? "Read the case study" : "View the project"} →</span>
+                </Link>
+              );
+            })}
+          </div>}
+          <div className="container"><Link href="/work" className="btn" data-home-allwork>Explore our work →</Link></div>
+        </section>
+
         {/* ---- 1. what we deliver ---- */}
         <section id="capabilities" className="scene home-sec home-band" aria-labelledby="cap-h">
           <div className="container">
-            <SceneHead eyebrow="What we deliver" title="Everything an experience needs." id="cap-h">
+            <SceneHead eyebrow="Start here" title="What are you planning?" id="cap-h">
               <p className="lede" style={{ marginTop: "1.1rem" }}>
-                From the first idea to the last day on site: one team for strategy, content, software, hardware and delivery.
+                Choose the route that fits your project. Each one opens the full offer, with examples and the next step.
               </p>
             </SceneHead>
             <div className="cap-grid" data-trace-scope>
@@ -112,49 +153,12 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* ---- 4. project evidence ---- */}
-        <section id="projects" className="scene home-sec" aria-labelledby="proj-h" style={{ paddingInline: 0 }}>
-          <div className="container">
-            <SceneHead eyebrow="Selected work" title="Seen on the show floor." id="proj-h" />
-            <div className="proj-top proj-stats">
-              <div className="stats">
-                <div className="stat"><b>16</b><span>technology-led activations across nine booths in a single exhibition.</span><small>Global Health Exhibition · Riyadh · 2025</small></div>
-                <div className="stat"><b>5</b><span>countries activated in one roadshow: UAE, Qatar, Oman, Bahrain and Saudi Arabia.</span><small>FIFA Arab Cup Roadshow · 2025</small></div>
-              </div>
-            </div>
-          </div>
-          <div className="container">
-            <EvidenceFilm>
-              <div className="film-wrap" data-trace-scope>
-                <Edge variant="brackets" duration={12} />
-                <FilmFacade youtubeId={filmId} poster={`https://i.ytimg.com/vi/${filmId}/maxresdefault.jpg`} title="Watch more from Enginious" />
-              </div>
-            </EvidenceFilm>
-          </div>
-          <div className="reel" tabIndex={0} aria-label="Selected projects. Scroll sideways.">
-            {REEL.map((p, i) => {
-              const names = p.technologies.slice(0, 3).map(techName).filter(Boolean);
-              return (
-                <Link key={p.slug} href={`/work/${p.slug}`} className="pr" data-v={i % 3} data-pic={pic(p) ? "" : undefined} data-media={pic(p) ? "pending" : undefined} data-home-project>
-                  {pic(p) ? <><Photo id={pic(p)} sizes="(max-width: 700px) 86vw, 520px" label={false} className="pr-photo" /><span className="pr-shade" aria-hidden="true" /></> : <TechForm slug={REEL_FORM[p.slug] ?? "mark"} size={260} className="art" />}
-                  <span className="meta">{p.location} · {p.year}</span>
-                  <h3>{p.title}</h3>
-                  {p.client && <span className="client">{p.client}</span>}
-                  <span className="tags">{names.map((n) => <span key={n}>{n}</span>)}</span>
-                  <span className="pr-go" aria-hidden="true">{p.caseStudy ? "Read the case study" : "View the project"} →</span>
-                </Link>
-              );
-            })}
-          </div>
-          <div className="container"><Link href="/work" className="btn" data-home-allwork>All {c.projects.length} projects →</Link></div>
-        </section>
-
         {/* ---- 5. global presence ---- */}
         <section id="global" className="scene home-sec" aria-labelledby="glob-h">
           <div className="container">
             <PlacesMap head={<>
               <SceneHead eyebrow="Global presence" title="Dubai headquarters. Two branches." id="glob-h" />
-              <p className="lede" style={{ marginTop: "1.1rem" }}>One headquarters in Dubai, a branch in Riyadh and a European branch in Poznań. Solid diamonds are offices; rings are places where we have delivered. Select one to see the work.</p>
+              <p className="lede" style={{ marginTop: "1.1rem" }}>Our teams are based in Dubai, Riyadh and Poznań. Explore where we’ve worked or choose an office to discuss your project.</p>
             </>} />
           </div>
         </section>
@@ -164,8 +168,7 @@ export default async function Home() {
         <section id="clients" className="scene home-sec home-band" aria-labelledby="cl-h">
           <div className="container">
             <SceneHead eyebrow="Clients" title="Connected through experience." id="cl-h">
-              {/* "Our work together" is said only when every name shown is a confirmed direct client with published work; otherwise the neutral line. */}
-              {c.clients.some((x) => x.projects.length > 0) && <p className="lede" style={{ marginTop: "1.1rem" }}>{c.clients.every((x) => x.projects.length > 0 && x.relationship === "direct") ? "Select a client to explore our work together." : "Select a name to see the published work connected with it."}</p>}
+              <p className="lede" style={{ marginTop: "1.1rem" }}>Explore selected collaborations.</p>
             </SceneHead>
             <ClientsField />
           </div>
@@ -179,7 +182,7 @@ export default async function Home() {
         <section id="people" className="scene home-sec" aria-labelledby="ppl-h">
           <div className="container">
             <SceneHead eyebrow="People" title="Meet the minds behind the experience." id="ppl-h" />
-            <TeamGallery showLink depth />
+            <TeamGallery showLink depth preview />
           </div>
         </section>
 

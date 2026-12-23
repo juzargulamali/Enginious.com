@@ -197,7 +197,7 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
 
       <section className="panel pj-cta" aria-labelledby="pj-cta" data-project-section="cta">
         <h2 id="pj-cta" style={{ fontSize: "1.6rem" }}>Start a similar project</h2>
-        <p className="muted" style={{ margin: "10px 0 18px", maxWidth: "calc(60 * var(--ch-body))" }}>{techs.length ? `Tell us about your event or space. This project and ${techs.length === 1 ? "its technology" : "its technologies"} are added to your enquiry as a starting point, and you can change them on the next page.` : "Tell us about your event or space. This project is added to your enquiry as a reference, and you can remove it on the next page."}</p>
+        <p className="muted" style={{ margin: "10px 0 18px", maxWidth: "calc(60 * var(--ch-body))" }}>Tell us about your event or space. We’ll include this example. You can change the selection.</p>
         <Link href={`/contact?project=${p.slug}${p.id ? `&pid=${p.id}` : ""}`} className="btn btn-primary" data-project-cta>Start a similar project →</Link>
       </section>
     </div>
@@ -215,7 +215,7 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
       <header id="overview" className="pj-open" data-project-open={openImage ? "image" : "plain"}>
         {openImage && <div className="pj-open-bg" data-media="pending"><Photo id={openImage} priority sizes="100vw" /></div>}
         <div className="pj-open-text">
-          <p className="eyebrow">{p.caseStudy ? "Case study · Completed project" : "Completed project"}</p>
+          <p className="eyebrow">{p.caseStudy ? "Case study" : "Project"}</p>
           <h1 className="pj-title">{p.title}</h1>
           <p className="lede">{p.summary}</p>
         </div>

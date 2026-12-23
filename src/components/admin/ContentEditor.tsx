@@ -5,6 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { archiveItem, checkSlug, deleteItem, publishItem, restoreItem, restoreRevision, saveDraft, unpublishItem } from "@/app/(admin)/admin/actions/content";
 import { FieldInput } from "./fields/Fields";
+import { FiguresPanel } from "./FiguresPanel";
+import { approveSetting } from "@/app/(admin)/admin/actions/content";
+import { privacyPairComplete } from "@/lib/privacy-text";
 import { ShowroomPreview } from "./ShowroomPreview";
 import { SearchPreview } from "./SearchPreview";
 import { VideoCheck } from "./VideoCheck";
@@ -50,7 +53,24 @@ const showValue = (v: unknown) => { const t = v === undefined ? "(empty)" : type
 
 const stateOf = (i: EditorItem): State => ({ title: i.title, slug: i.slug, data: i.data, sortOrder: i.sortOrder, featured: i.featured });
 
-export function ContentEditor({ activationRequired, item, def, media, refs, revisions, role, builtInCategories, review, panels, liveProblems = [], seoFallbackKeys = [] }: { activationRequired?: boolean; item: EditorItem; def: EditorDef; media: MediaOption[]; refs: RefMap; revisions: EditorRevision[]; role: "administrator" | "editor"; builtInCategories?: TechCategoryDef[]; review?: ReviewContext; /** Server-rendered panels: draft versus live, and where this record is used. */ panels?: { compare?: React.ReactNode; usedBy?: React.ReactNode }; /** Review notes on the LIVE copy (problems visitors can meet now). */ liveProblems?: string[]; seoFallbackKeys?: string[] }) {
+type Auth = { privacy_status: string; company_figures: unknown[] };
+const FIGURE_CLAIM = (r: Record<string, unknown>) => JSON.stringify([r.label, r.value, r.kind, r.suffix, r.unit, r.visible]);
+/** Applies the server's approval decisions to the live editor state: ids and approved flags for the rows that were saved, nothing else. Rows edited since the save keep their edits and lose any approval. */
+function mergeAuthoritative<T extends { data: Record<string, unknown> }>(saved: T, live: T, auth: Auth): T {
+  const sRows = (Array.isArray(saved.data.company_figures) ? saved.data.company_figures : []) as Record<string, unknown>[];
+  const lRows = (Array.isArray(live.data.company_figures) ? live.data.company_figures : []) as Record<string, unknown>[];
+  const aRows = auth.company_figures as Record<string, unknown>[];
+  const same = sRows.length === lRows.length && lRows.length === aRows.length;
+  const rows = lRows.map((l, i) => {
+    if (!same) return { ...l, approved: false };
+    return FIGURE_CLAIM(l) === FIGURE_CLAIM(sRows[i]) ? aRows[i] : { ...l, id: aRows[i]?.id ?? l.id, approved: false };
+  });
+  const data = { ...live.data, privacy_status: auth.privacy_status } as Record<string, unknown>;
+  if (rows.length) data.company_figures = rows;
+  return { ...live, data };
+}
+
+export function ContentEditor({ activationRequired, item, def, media, refs, revisions, role, builtInCategories, review, panels, liveProblems = [], liveSite, approvalsReady = true, seoFallbackKeys = [] }: { activationRequired?: boolean; item: EditorItem; def: EditorDef; media: MediaOption[]; refs: RefMap; revisions: EditorRevision[]; role: "administrator" | "editor"; builtInCategories?: TechCategoryDef[]; review?: ReviewContext; /** Server-rendered panels: draft versus live, and where this record is used. */ panels?: { compare?: React.ReactNode; usedBy?: React.ReactNode }; /** Review notes on the LIVE copy (problems visitors can meet now). */ liveProblems?: string[]; /** Site settings only: the published copy. */ liveSite?: { readable: boolean; data: Record<string, unknown> | null }; /** Site settings: false when the database update that records approvals is not installed. */ approvalsReady?: boolean; seoFallbackKeys?: string[] }) {
   const router = useRouter();
   const [state, setState] = useState<State>(() => stateOf(item));
   const [baseline, setBaseline] = useState(() => JSON.stringify(stateOf(item)));
@@ -63,6 +83,7 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
   const [slugNote, setSlugNote] = useState("");
   const [pending, start] = useTransition();
   const stateRef = useRef(state);
+  const approvalChanged = useRef(false); // the last save changed an approval: publishing must wait for a review
   useEffect(() => { stateRef.current = state; });
 
   const dirty = useMemo(() => JSON.stringify(state) !== baseline, [state, baseline]);
@@ -159,11 +180,17 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
     const r = await saveDraft({ id: item.id, expectedVersion: version, title: cur.title, slug: cur.slug, data: cur.data, sortOrder: cur.sortOrder, featured: cur.featured });
     if (r.ok) {
       setVersion(r.data.version);
-      setBaseline(JSON.stringify(cur));
+      // The server decides every approval. Show exactly that, without overwriting anything typed while this save was in flight.
+      const auth = r.data.authoritative;
+      const merged = auth ? mergeAuthoritative(cur, stateRef.current, auth) : null;
+      const snap = auth ? { ...cur, data: { ...cur.data, privacy_status: auth.privacy_status, ...(auth.company_figures.length ? { company_figures: auth.company_figures } : {}) } } : cur;
+      if (merged) { stateRef.current = merged as typeof cur; setState(merged as typeof cur); }
+      setBaseline(JSON.stringify(snap));
       setErrors({});
       setSave({ s: "saved", text: `Saved ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` });
       if (!recovery) clearRecovery(item.id);
-      setBanner(null);
+      approvalChanged.current = !!r.data.notes?.length;
+      setBanner(r.data.notes?.length ? { kind: "error", text: "Saved, with a change to approvals. Nothing was published: review the figures summary and the privacy approval, then publish.", list: r.data.notes } : null);
       router.refresh(); // the comparison with the live version and the where-used list follow the saved copy
       return true;
     }
@@ -187,8 +214,19 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
     setSlugNote(r.ok ? (r.available ? "Available." : r.message ?? "Not available.") : "");
   };
 
+  const approveSettingAction = (kind: "privacy" | "figure", rowId?: string) => start(async () => {
+    const r = await approveSetting({ id: item.id, expectedVersion: version, kind, rowId });
+    if (r.ok) {
+      setVersion(r.data.version);
+      const next = mergeAuthoritative(stateRef.current, stateRef.current, r.data.authoritative);
+      stateRef.current = next as typeof stateRef.current; setState(next as typeof stateRef.current); setBaseline(JSON.stringify(next));
+      setBanner({ kind: "ok", text: kind === "figure" ? "Approved. Nothing is live yet: publish Site settings to show it." : "Approved. Publish to make it live." }); router.refresh();
+    } else setBanner({ kind: "error", text: r.error, reload: r.code === "conflict" });
+  });
   const publish = () => start(async () => {
+    approvalChanged.current = false;
     if (dirty && !(await doSave())) return;
+    if (approvalChanged.current) return; // an approval was withdrawn by this save: keep the warning, do not publish
     const r = await publishItem(item.id);
     if (r.ok) {
       setStatus("published"); setPublishedVersion(r.data.version); setVersion(r.data.version); setErrors({});
@@ -219,7 +257,7 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
   const restoreRev = (id: number) => {
     if (dirty && !window.confirm("Restoring replaces your unsaved edits with that version. Continue?")) return;
     if (!window.confirm("Restore this version as the current draft? The live page does not change until you publish.")) return;
-    start(async () => { const r = await restoreRevision(item.id, id); if (r.ok) { setBanner({ kind: "ok", text: "Restored as a new draft version." }); window.location.reload(); } else setBanner({ kind: "error", text: r.error }); });
+    start(async () => { const r = await restoreRevision(item.id, id, version); if (r.ok) { setBanner({ kind: "ok", text: "Restored as a new draft version." }); window.location.reload(); } else setBanner({ kind: "error", text: r.error }); });
   };
 
   const groups = useMemo(() => {
@@ -372,7 +410,20 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
           {groups.map((g) => { const open = !closed[g.name] || groupHasError(g); return (
             <fieldset className="adm-fieldset" key={g.name} id={gid(g.name)} data-group={g.name} data-open={open}>
               <legend><button type="button" className="ed-fold" aria-expanded={open} onClick={() => setFolded({ ...closed, [g.name]: open })}>{g.name} <span className="adm-muted">{g.fields.every((f) => f.internal) ? "internal, never public · " : ""}{g.fields.filter(filled).length} of {g.fields.length} filled</span></button></legend>
-              {open && g.fields.map((f) => (
+              {open && item.type === "setting" && item.slug === "site" && g.name === "Homepage company figures" && (() => {
+                const field = (k: string) => g.fields.find((f) => f.key === k)!;
+                const input = (k: string, onChange?: (v: unknown) => void) => <FieldInput field={field(k)} value={state.data[k]} onChange={onChange ?? ((v) => setData(k, v))} error={errors[k]} errors={errors} path={k} media={media} refs={refs} siblings={state.data} itemTitle={state.title} savedVersion={version} />;
+                // A new row starts visible: an unticked Visible box was the quiet reason a typed figure never reached the homepage.
+                const rowsChange = (v: unknown) => setData("company_figures", Array.isArray(v) ? v.map((r) => (r && typeof r === "object" && !(r as Record<string, unknown>).id && (r as Record<string, unknown>).visible === undefined ? { ...(r as Record<string, unknown>), visible: true } : r)) : v);
+                let savedData: Record<string, unknown> | null = null; try { savedData = (JSON.parse(baseline) as State).data; } catch { /* no saved copy to compare */ }
+                const figureKeys = new Set(["figures_show", "figures_heading", "company_figures", "_figures_evidence"]);
+                const live = liveSite?.data;
+                const otherChanges = liveSite?.readable && live && savedData ? def.fields.filter((f) => !f.hidden && !f.internal && !figureKeys.has(f.key) && JSON.stringify(savedData![f.key] ?? null) !== JSON.stringify(live[f.key] ?? null) && !(savedData![f.key] === undefined && live[f.key] === undefined)).map((f) => f.label) : [];
+                return <FiguresPanel ready={approvalsReady} data={state.data} saved={savedData} live={liveSite} dirty={dirty} pending={pending} role={role}
+                  switchField={input("figures_show")} headingField={input("figures_heading")} rowsField={<div data-figures-rows>{input("company_figures", rowsChange)}</div>} evidenceField={input("_figures_evidence")}
+                  onApprove={(rowId) => approveSettingAction("figure", rowId)} onPublish={publish} otherChanges={otherChanges.slice(0, 8)} />;
+              })()}
+              {open && !(item.type === "setting" && item.slug === "site" && g.name === "Homepage company figures") && g.fields.filter((f) => !f.hidden).map((f) => (
                 <div key={f.key} style={{ display: "grid", gap: 6 }}>
                   <FieldInput field={f} value={state.data[f.key]} onChange={(v) => setData(f.key, v)} error={errors[f.key]} errors={errors} path={f.key} media={media} refs={refs} siblings={state.data} itemTitle={state.title} relationship={typeof state.data.relationship === "string" ? state.data.relationship : undefined} savedVersion={version} />
                   {f.video && f.type === "url" && <VideoCheck url={str(f.key)} />}
@@ -386,6 +437,26 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
             <fieldset className="adm-fieldset" data-search-preview>
               <legend>Search and sharing preview</legend>
               <SearchPreview title={state.title} seoTitle={str("seo_title")} description={str("seo_description")} fallbackDescription={seoFallbackKeys.map(str).find(Boolean)} path={def.publicPath} siteName="Enginious" imageUrl={(() => { const idv = str("seo_image") ?? str("video_poster") ?? str("cover"); return idv ? media.find((m) => m.id === idv)?.thumb ?? undefined : undefined; })()} noindex={state.data.seo_noindex === true} />
+            </fieldset>
+          )}
+          {item.type === "setting" && item.slug === "site" && (
+            <fieldset className="adm-fieldset" data-approvals>
+              <legend>Approval of the privacy wording</legend>
+              <p className="adm-help">Saving never approves anything. An administrator approves the <b>saved</b> version here. Changing an approved figure or the privacy wording clears its approval.{dirty ? " You have unsaved changes: save first, then approve." : ""}</p>
+              {(() => {
+                const pStatus = state.data.privacy_status === "approved" ? "approved" : "provisional";
+                const canApprove = approvalsReady && role === "administrator" && !dirty && !pending;
+                return <>
+                  {!approvalsReady && <p className="adm-alert adm-alert-warn" role="status" data-approvals-setup>Setup unavailable: the database update that records administrator approvals has not been applied here, so the privacy wording cannot be approved yet.</p>}
+                  <ul data-approval-list-privacy style={{ listStyle: "none", padding: 0, display: "grid", gap: 8 }}>
+                    <li data-privacy-approval data-state={pStatus}>
+                      <b>Privacy wording</b>: {pStatus === "approved" ? "approved" : "provisional"}{pStatus !== "approved" && !privacyPairComplete(state.data) ? " (write both the notice and the retention wording, and save, before it can be approved)" : ""}.
+                      {pStatus !== "approved" && privacyPairComplete(state.data) && role === "administrator" && <> <button type="button" className="adm-btn adm-btn-sm" disabled={!canApprove} onClick={() => approveSettingAction("privacy")}>Approve the saved wording</button></>}
+                    </li>
+                  </ul>
+                  {role !== "administrator" && <p className="adm-help">Only an administrator can approve. You can still edit and save drafts.</p>}
+                </>;
+              })()}
             </fieldset>
           )}
           <div className="adm-savebar" role="region" aria-label="Save">

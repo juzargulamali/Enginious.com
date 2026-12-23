@@ -1,4 +1,5 @@
 import { VideoPlayer } from "@/components/video/VideoPlayer";
+import { placeYear } from "@/lib/projectMeta";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -161,7 +162,7 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
 
       <div className="detail-grid">
         <div className="stack" style={{ ["--stack" as string]: "1.25rem" }}>
-          <p className="eyebrow">{cat.label} · digital art</p>
+          <p className="eyebrow">{cat.label}</p>
           <h1 className="td-title">{t.name}</h1>
           <p className="lede">{lede}</p>
           {/* The editor's short answer: plain server-rendered text, so search engines and AI assistants can quote what this is without running the page. */}
@@ -281,7 +282,7 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
                 <li key={p.slug} className="tcard" data-vcard>
                   <div className="tcard-media td-proj-media"><CardMedia id={`tp-${p.slug}`} title={p.title} video={p.video} cover={p.cover} media={p.media} panel={{ eyebrow: p.sector, text: p.location || p.title }} /></div>
                   <div className="tcard-body">
-                    <p className="eyebrow">{[p.location, p.year].filter(Boolean).join(" · ")}</p>
+                    <p className="eyebrow">{placeYear(p)}</p>
                     <h3><Link href={`/work/${p.slug}`} className="tcard-link" aria-label={`${p.caseStudy ? "Read case study" : "View project"}: ${p.title}`}>{p.title}</Link></h3>
                     <p className="tcard-sum">{p.summary}</p>
                     <div className="tcard-foot"><span className="tcard-go" aria-hidden="true">{p.caseStudy ? "Read case study →" : "View project →"}</span></div>

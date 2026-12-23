@@ -1,6 +1,8 @@
 // Content Health: every check in one place, computed from one snapshot of the CMS. Pure (no I/O), so the dashboard, the repair
 // workflow and the unit tests all run the same code. Nothing here says "healthy" about data that could not be read: an unreadable
 // source produces an "Unable to verify" issue instead.
+import { assignOfferings } from "@/lib/offerings";
+import { figuresStatus } from "@/lib/company-figures";
 import { TYPE_DEFS, validateForPublish, type ContentType, type Data } from "./schema.ts";
 import { GROUP_LABEL, editorHref, isLive, recordRef, type HealthGroup, type HealthIssue, type HealthSnapshot, type Severity } from "./health-types.ts";
 import { REF_CLASS_LABEL, auditRefs, type RefFinding } from "./refs.ts";
@@ -216,6 +218,28 @@ export function enrichmentIssues(snap: HealthSnapshot): HealthIssue[] {
       what: `${unknown.size} tag${unknown.size === 1 ? "" : "s"} still stored on technologies ${unknown.size === 1 ? "is" : "are"} no longer in the tag list: ${[...unknown.keys()].map((k) => `"${k}"`).join(", ")}.`,
       why: "The tag was deleted from the list while records still carried it. Visitors never see a tag that is not in the list.",
       fix: "Open Technology tags: add the tag back, or remove it from the records listed there.", href: "/admin/tags" });
+  }
+  // 1a. Commercial offerings: precise editor warnings (never shown to visitors, nothing is rewritten).
+  {
+    const live = snap.items.filter((i) => i.type === "solution" && isLive(i, snap)).map((i) => ({ slug: i.slug, title: i.title, kind: typeof i.live?.kind === "string" ? i.live.kind : undefined, item: i }));
+    const { diagnostics } = assignOfferings(live);
+    for (const d of diagnostics.filter((x) => x.code === "combined_title" || x.code === "duplicate_kind" || x.code === "legacy_only")) {
+      const rec = d.slug ? live.find((l) => l.slug === d.slug)?.item : undefined;
+      out.push({ id: `offering.${d.code}:${d.slug ?? d.kind}`, code: `offering.${d.code}`, group: "live", severity: "recommended", record: rec ? recordRef(rec) : null, scope: "live", visitorsAffected: false,
+        what: d.message, why: "The Solutions page has one section per job: events, experience centres and permanent installations. A record that covers two jobs fills only one of them.", fix: "Open Solutions, edit the record's title and Commercial offering as described, then publish. The team owns these edits.", href: "/admin/content/solution" });
+    }
+  }
+  // 1b. Homepage company figures: say why the row is missing, and remind the team when a figure is due for review (dates are internal, staff-only).
+  if (site) {
+    const d = site.draft as Record<string, unknown>;
+    const st = figuresStatus(d);
+    if (d.figures_show === true && st.shown === 0) out.push({ id: "figures.too_few:site", code: "figures.too_few", group: "draft", severity: "recommended", record: recordRef(site), scope: "draft", visitorsAffected: false,
+      what: st.message, why: "The row is left out completely rather than showing one lonely figure. Nothing else on the homepage changes.", fix: "Open Site settings, Homepage company figures: make at least two figures visible, valid and approved by an administrator, then publish.", href: "/admin/content/setting" });
+    const today = new Date().toISOString().slice(0, 10);
+    const due = (Array.isArray(d._figures_evidence) ? (d._figures_evidence as Record<string, unknown>[]) : []).filter((e) => typeof e.review_by === "string" && e.review_by < today && typeof e.label === "string");
+    if (d.figures_show === true && due.length) out.push({ id: "figures.review_due:site", code: "figures.review_due", group: "draft", severity: "recommended", record: recordRef(site), scope: "draft", visitorsAffected: false,
+      what: `${due.length} company figure${due.length === 1 ? " is" : "s are"} past the review date: ${due.map((e) => `"${String(e.label)}"`).join(", ")}.`,
+      why: "The review date is an internal reminder. The homepage keeps showing the approved figure until someone changes or hides it.", fix: "Check the figure against the approved company record. If it is still right, update the review date; if not, change or hide it and ask an administrator to approve it again.", href: "/admin/content/setting" });
   }
   // 2. Approvals that are not on record for clients already on the public site (aggregated; never unpublishes anything).
   const liveClients = snap.items.filter((i) => i.type === "client" && isLive(i, snap));

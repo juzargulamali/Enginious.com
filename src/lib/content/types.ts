@@ -33,6 +33,11 @@ export interface SiteSettings {
   showreelMp4Url?: string;
   showreelPoster?: string;
   privacyStatus: "provisional" | "approved";
+  /** Owner-supplied wording (optional). Empty means the built-in notice is shown. */
+  privacyNotice?: string;
+  privacyRetention?: string;
+  /** Approved company figures for the homepage (lib/company-figures.ts). Absent unless at least two are visible and approved. */
+  companyFigures?: import("@/lib/company-figures").PublicFigures;
   /** robots.txt choices that apply only once indexing is enabled (lib/seo/robots.ts). Defaults: AI search allowed, AI training disallowed. */
   crawlers: { aiSearch: boolean; aiTraining: boolean };
 }

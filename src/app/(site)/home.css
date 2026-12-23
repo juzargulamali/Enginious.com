@@ -590,3 +590,16 @@ html[data-js] .pc2:not([data-reached]) .pc2-b, html[data-js] .pc2:not([data-reac
   .pm-panel:not([data-expanded]) > :not(.pm-close):not(h3):not(.eyebrow):not(.pm-badges):not(.btn) { display: none; }
   .pm-panel .pm-close { top: 8px; }
 }
+
+/* ---- Company figures (E05-04): plain text below the hero. One champagne focal value, white others, subdued qualifiers, no motion. ---- */
+.cf { padding-block: clamp(28px, 5vw, 56px); background: #050b12; }
+.cf-h { margin: 0 0 18px; color: var(--muted); }
+.cf-list { display: grid; grid-template-columns: repeat(var(--cf-cols, 3), minmax(0, 1fr)); gap: clamp(18px, 3vw, 40px); margin: 0; }
+.cf[data-n="2"] { --cf-cols: 2; } .cf[data-n="3"] { --cf-cols: 3; } .cf[data-n="4"] { --cf-cols: 4; }
+.cf-item { display: flex; flex-direction: column; min-width: 0; margin: 0; }
+.cf-v { order: 1; margin: 0; font-family: var(--font-display), sans-serif; font-weight: 700; font-size: clamp(2.2rem, 5vw, 3.8rem); line-height: 1; letter-spacing: -0.03em; color: #fff; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cf-item[data-focal] .cf-v { color: var(--champagne); }
+.cf-l { order: 2; margin-top: 10px; color: #fff; font-weight: 600; font-size: 1rem; }
+.cf-u { order: 3; margin: 4px 0 0; color: var(--muted); font-size: 0.88rem; }
+@media (max-width: 760px) { .cf[data-n="3"], .cf[data-n="4"], .cf[data-n="2"] { --cf-cols: 2; } .cf[data-n="3"] .cf-item:last-child { grid-column: 1 / -1; } }
+@media (max-width: 380px) { .cf-list { grid-template-columns: minmax(0, 1fr) !important; } }

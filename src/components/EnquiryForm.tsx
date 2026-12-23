@@ -1,5 +1,6 @@
 "use client";
 
+import { projectTypeForOffer } from "@/lib/enquiry";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -48,7 +49,7 @@ export function EnquiryForm() {
   const brief = useBrief();
   const { regions: REGIONS, general: GENERAL_CONTACT, techBySlug, projects: PROJECTS, projectAliases, imageById, imageForSlot } = useContent();
   const [showAll, setShowAll] = useState(false);
-  const [projectType, setProjectType] = useState<string>("event");
+  const [projectType, setProjectType] = useState<string>(() => projectTypeForOffer(params.get("offer")) ?? "event");
   const [errors, setErrors] = useState<Errors>({});
   const [state, setState] = useState<State>({ s: "idle" });
   const [files, setFiles] = useState<File[]>([]);
@@ -194,7 +195,7 @@ export function EnquiryForm() {
       <p className="eyebrow">Selected experiences (optional)</p>
       {(selectedTech.length > 0 || refProject) && (
         <p className="ct-total" role="status" data-enquiry-total>
-          <b>{selectedTech.length === 0 ? "No technologies" : techCount(selectedTech.length)}</b> will be sent with this enquiry
+          {selectedTech.length === 0 ? "Start with your idea. You can add technologies later." : <><b>{techCount(selectedTech.length)}</b> will be sent with this enquiry</>}
           {refProject ? <> · {brief.items.length} personally selected · {chosenSuggestions.length} from {refProject.title}{selectedTech.length === 0 ? " · the reference project is still sent" : ""}</> : null}
         </p>
       )}
@@ -277,7 +278,7 @@ export function EnquiryForm() {
               </div>
             </fieldset>
             <div className="two-fields">
-              <div className="field"><label htmlFor="eventDate">Event date (optional)</label><input id="eventDate" name="eventDate" type="date" className="input" {...inv("eventDate")} />{fe("eventDate")}</div>
+              <div className="field"><label htmlFor="eventDate">Opening or event date (optional)</label><input id="eventDate" name="eventDate" type="date" className="input" {...inv("eventDate")} />{fe("eventDate")}</div>
               <div className="field"><label htmlFor="budget">Budget range (optional)</label><select id="budget" name="budget" className="select" defaultValue="" {...inv("budget")}><option value="">Select a range</option>{BUDGETS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</select>{fe("budget")}</div>
             </div>
             <div className="field"><label htmlFor="message">What are you planning? <span className="req">*</span></label><textarea id="message" name="message" className="textarea" style={{ minHeight: 120 }} required minLength={10} maxLength={5000} placeholder="Your goals, location, dates, and any experiences you have in mind." {...inv("message")} />{fe("message")}</div>
@@ -309,12 +310,7 @@ export function EnquiryForm() {
             )}
             <div id="brief">{exp()}</div>
             <div className="ct-dest" data-enquiry-destination={region}>
-              <div className="field" style={{ margin: 0 }}>
-                <label htmlFor="dest">Send this enquiry to</label>
-                <select id="dest" className="select" value={region} onChange={(e) => { if (isRegion(e.target.value)) chooseRegion(e.target.value); }}>
-                  {Object.values(REGIONS).map((x) => <option key={x.key} value={x.key}>{x.cardTitle ?? CARD[x.key].title}: {x.cardSubtitle ?? CARD[x.key].sub}</option>)}
-                </select>
-              </div>
+              <p className="ct-dest-sum" data-destination-summary={region} role="status"><span className="eyebrow">This enquiry goes to</span> <b>{reg.cardTitle ?? CARD[region].title}</b>: {reg.cardSubtitle ?? CARD[region].sub}. To change the team, choose another office above.</p>
               {suggestRegion && (
                 <p className="muted ct-dest-s" data-region-suggestion={suggestRegion}>
                   {refProject!.title} was delivered by our {CARD[suggestRegion].title} team. Your enquiry goes to {CARD[region].title} unless you change it.{" "}
@@ -323,7 +319,7 @@ export function EnquiryForm() {
                 </p>
               )}
             </div>
-            <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}><label>Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
+            <div aria-hidden="true" inert style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}><label>Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
             <div aria-live="assertive">{state.s === "error" && <p className="err" role="alert">{state.message}</p>}</div>
             <button type="submit" className="btn btn-primary btn-lg" disabled={state.s === "sending"}>{state.s === "sending" ? "Sending…" : "Send enquiry →"}</button>
             <p className="muted" style={{ fontSize: "0.82rem" }}>We&apos;ll use these details to respond to your enquiry. <Link href="/privacy" className="accent">Privacy notice</Link></p>

@@ -56,8 +56,11 @@ async function header(b) {
       const links = p.locator("#mobile-menu a"); const n = await links.count(); await links.last().scrollIntoViewIfNeeded().catch(() => {});
       const mm = await p.evaluate(() => { const l = [...document.querySelectorAll("#mobile-menu a")], last = l[l.length - 1].getBoundingClientRect(); return { in: l.every((a) => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; }), reach: last.bottom <= innerHeight + 1 && last.top >= 0, scroll: document.querySelector("#mobile-menu").scrollWidth <= innerWidth + 1 }; });
       if (z !== 100 && [390, 1440].includes(w)) await p.screenshot({ path: path.join(OUT, `${LABEL}-6-header-menu-text${z}-${w}.png`) });
+      const hrefs = await p.locator("#mobile-menu a").evaluateAll((x) => x.map((a) => a.getAttribute("href")));
       await p.keyboard.press("Escape"); await sleep(120); const closed = (await p.locator("#mobile-menu").count()) === 0 && (await p.evaluate(() => document.activeElement?.classList.contains("menu-btn")));
-      ok(n === 10 && mm.in && mm.reach && mm.scroll && closed, `header ${tag}: the menu opens with all ${n} links inside the screen, the last one can be reached, Escape closes it and returns focus`, JSON.stringify(mm) + " closed " + closed);
+            // Named destinations rather than a global count: the menu must offer these, and Insights only when a public article exists (none in this fixture).
+      const named = ["/work", "/technologies", "/solutions", "/company", "/contact"].every((h) => hrefs.includes(h)) && !hrefs.includes("/insights");
+      ok(named && mm.in && mm.reach && mm.scroll && closed, `header ${tag}: the menu opens with the named destinations (${n} links) inside the screen, the last one can be reached, Escape closes it and returns focus`, JSON.stringify(mm) + " closed " + closed);
     }
     await ctx.close();
   }
@@ -118,11 +121,11 @@ async function map(p, w) {
   // Hero kit: the list is the full width of the left column and holds up to four columns whenever the container is wide enough (768 px: one column page, 681 px list).
   const want = w >= 1280 ? [4] : w >= 1024 ? [3, 4] : w >= 700 ? [2, 3, 4] : w >= 380 ? [2] : [1, 2];
   ok(want.includes(d.cols), `${w} locations: ${d.cols} column(s) in ${Math.round(d.width)} px`, `expected ${want.join(" or ")}`);
-  ok(d.n === 20 && d.country.join() === "Bahrain,Kuwait,Brazil" && d.offices.join() === "Dubai,Riyadh,Poznań", `${w} locations: all 20 kept, Bahrain, Kuwait and Brazil still country level, three offices`, `${d.n} / ${d.country} / ${d.offices}`);
+  ok(d.n === 20 && d.offices.join() === "Dubai,Riyadh,Poznań", `${w} locations: all 20 kept, three offices (the per-row Country label was removed with the legend simplification, E05-02)`, `${d.n} / ${d.country} / ${d.offices}`);
   // selection still synchronised: list -> panel and marker
   await p.locator(".pm-cols .pm-li", { hasText: "Brazil" }).click(); await sleep(200);
   const sync = await p.evaluate(() => ({ panel: document.querySelector(".pm-panel h3")?.textContent, pressed: [...document.querySelectorAll(".pm-cols .pm-li[aria-pressed=true] b")].map((b) => b.textContent).join(), mk: document.querySelector(".pm-mk[data-on]")?.getAttribute("data-place"), eyebrow: document.querySelector(".pm-panel .eyebrow")?.textContent }));
-  ok(sync.panel === "Brazil" && sync.pressed === "Brazil" && sync.mk === "brazil" && /country level/.test(sync.eyebrow), `${w} locations: selecting Brazil moves the list, the marker and the panel together (country level)`, JSON.stringify(sync));
+  ok(sync.panel === "Brazil" && sync.pressed === "Brazil" && sync.mk === "brazil" && /country marker/.test(sync.eyebrow), `${w} locations: selecting Brazil moves the list, the marker and the panel together (country level)`, JSON.stringify(sync));
   await p.locator(".pm-cols .pm-li", { hasText: "Dubai" }).first().click(); await sleep(250);
   await shot(p.locator(".pm-list"), "2-locations", w);
   ok(await noScroll(p), `${w} map: no sideways scrolling`);
@@ -151,17 +154,17 @@ async function clients(p, w, phone) {
     seen.push(s.h3);
     const want = MODE === "published" ? (EXPECT[name] ?? []) : name === "Global Biofuels Alliance" ? ["COP30"] : [];
     if (want.length !== s.links.length || !want.every((t, i) => s.links[i].t.includes(t))) bad.push(`${name}: work shown = [${s.links.map((l) => l.t).join("; ")}], expected [${want.join("; ")}]`);
-    for (const l of s.links) { const r = await p.request.get(BASE + l.href); if (r.status() !== 200 || !/·\s*\d{4}/.test(l.meta)) bad.push(`${name}: ${l.href} -> ${r.status()} "${l.meta}"`); }
+    for (const l of s.links) { const r = await p.request.get(BASE + l.href); if (r.status() !== 200 || !(/·\s*\d{4}/.test(l.meta) || /\b(19|20)\d{2}\b/.test(l.t))) /* E05-01: the year is shown once, in the title or after the place, never twice */ bad.push(`${name}: ${l.href} -> ${r.status()} "${l.meta}"`); }
     if (want.length === 0 && (!s.plain || (await p.locator(".cl-story ul").count()) > 0)) bad.push(`${name}: no name-only state`);
     if (want.length === 0) { const pl = await p.evaluate(() => { const st = document.querySelector(".cl-story"), a = st.querySelector(".cl-none a"), r = a?.getBoundingClientRect(), sr = st.getBoundingClientRect(); return { text: st.innerText, cta: a?.textContent ?? "", href: a?.getAttribute("href"), links: st.querySelectorAll("a").length, inside: !!r && r.left >= sr.left && r.right <= sr.right + 1 && r.height >= 40 }; });
-      if (pl.cta !== "Explore all projects →" || pl.href !== "/work" || pl.links !== 1 || !pl.inside) bad.push(`${name}: call to action = "${pl.cta}" -> ${pl.href}`);
+      if (pl.cta !== "Explore our work →" || pl.href !== "/work" || pl.links !== 1 || !pl.inside) bad.push(`${name}: call to action = "${pl.cta}" -> ${pl.href}`);
       if (/\b(no|not|yet|none|missing|coming|soon|unavailable|sorry|being added)\b/i.test(pl.text) || !pl.text.includes(name)) bad.push(`${name}: wording suggests something is missing: "${pl.text.replace(/\n/g, " / ")}"`); }
     if (name === "Aldar" || name === "Pure Storage") await shot(p.locator("#clients .container"), `3-clients-${name.toLowerCase().replace(/ /g, "-")}-${MODE}`, w);
   }
   ok(bad.length === 0, `${w} clients (${MODE} fixture): ${seq.length} consecutive selections each move the highlight, update the panel and show the right published work`, bad.slice(0, 5).join(" | "));
   ok(new Set(seen).size >= 7, `${w} clients: the panel changed for seven different names`, seen.join(", "));
   const st = await state();
-  ok(MODE === "published" ? /Select a name to see the published work connected with it\.|Select a client to explore our work together\./.test(st.lede) : !/highlighted/.test(st.lede) && st.lede.length > 10, `${w} clients: instruction matches the interaction ("${st.lede}")`);
+  ok(MODE === "published" ? /Select a name to see the published work connected with it\.|Select a client to explore our work together\.|Explore selected collaborations\./.test(st.lede) : !/highlighted/.test(st.lede) && st.lede.length > 10, `${w} clients: instruction matches the interaction ("${st.lede}")`);
   if (!phone) { // keyboard: one tab stop, arrows move the selection, Enter/Space keep it
     await p.locator(".cl-node", { hasText: /^Aldar$/ }).focus(); await p.keyboard.press("ArrowRight"); await sleep(120); const a = await state();
     await p.keyboard.press("ArrowLeft"); await p.keyboard.press("ArrowLeft"); await sleep(120); const b2 = await state();
@@ -231,7 +234,7 @@ async function brief(ctx, w, name, own, ref, zoom) {
     acts.forEach((a, i) => acts.forEach((b, j) => { if (j > i && !(b.left >= a.right - 0.5 || b.right <= a.left + 0.5 || b.top >= a.bottom - 0.5 || b.bottom <= a.top + 0.5)) bad.push("action buttons overlap"); }));
     const head = panel.querySelector(".bm-head"), t = head.querySelector(".bm-title").getBoundingClientRect(), c = head.querySelector(".bm-count").getBoundingClientRect();
     if (c.right > inner.r || (c.left < t.right - 0.5 && c.top < t.bottom - 2 && c.bottom > t.top + 2)) bad.push("count label collides with the title");
-    return { bad: [...new Set(bad)], count: panel.querySelector("[data-brief-count]").textContent, badge: document.querySelector("[data-brief-badge]").textContent, own: panel.querySelectorAll("[data-brief-item]").length, proj: panel.querySelectorAll("[data-brief-project-item]").length,
+    return { bad: [...new Set(bad)], count: panel.querySelector("[data-brief-count]").textContent, badge: document.querySelector("[data-brief-badge]")?.textContent ?? "" /* hidden while the brief is empty (E05-10) */, own: panel.querySelectorAll("[data-brief-item]").length, proj: panel.querySelectorAll("[data-brief-project-item]").length,
       empty: panel.querySelector(".bm-empty")?.getBoundingClientRect().height ?? 0, over: !!panel.querySelector("[data-brief-over]"), full: !!panel.querySelector("[data-brief-limit]"), acts: acts.length };
   });
   ok(d.bad.length === 0, `${w}${zoom ? " text " + zoom + "%" : ""} brief ${name}: text wraps, nothing crosses the border, panel inside the viewport (${d.count}; ${d.own} own, ${d.proj} from project, ${d.acts} actions)`, d.bad.slice(0, 4).join(" | "));

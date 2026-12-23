@@ -29,7 +29,7 @@ export default async function ContactPage() {
       <div className="container">
         <p className="eyebrow">Contact / Start a project</p>
         <h1 style={{ marginTop: 12 }}>Let&apos;s build something worth <span className="accent">experiencing.</span></h1>
-        <p className="lede" style={{ margin: "1.2rem 0 0" }}>Tell us your idea. We&apos;ll connect you with the right team.</p>
+        <p className="lede" style={{ margin: "1.2rem 0 0" }}>Tell us what you&apos;re planning, where it will happen and what visitors should be able to do. If you have a brief or drawings, you can attach them.</p>
         <p className="muted" style={{ margin: "0.8rem 0 0" }}>Planning something specific? <Link href="/project-brief" className="accent" data-brief-entry="contact">Build a step-by-step project brief</Link> instead: space, dates and technologies in one place.</p>
         {/* The fallback reserves the height of the form so the footer is not on screen and then pushed away when the form appears (layout shift). */}
         <Suspense fallback={<p className="muted" style={{ marginTop: 30, minHeight: "140vh" }}>Loading form…</p>}>

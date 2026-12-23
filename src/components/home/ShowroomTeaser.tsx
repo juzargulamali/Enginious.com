@@ -33,26 +33,27 @@ const DEFAULT_EXHIBITS = ["touch-and-throw", "holofan", "tri-helix", "robotic-ar
 type Pose = { x: number; y: number; s: number; o: number; z: number; hide?: boolean };
 /** Where each exhibit stands when `active` is in front. Stage width w in px; phones keep only the nearest neighbours visible. */
 function arrange(active: number, n: number, w: number): Pose[] {
-  const narrow = w < 700;
+  // Component width, not the device: phone (< 700) one exhibit with both neighbours partly in view as a swipe cue; tablet (700 to 1099) three complete
+  // exhibits (centre plus one neighbour each side); desktop (1100 and up) the original stage with up to three each side, further back, higher, smaller and dimmer.
+  const phone = w < 700, tablet = !phone && w < 1100;
   const right = Math.ceil((n - 1) / 2), left = n - 1 - right;
   return Array.from({ length: n }, (_, k) => {
-    if (k === active) return { x: 0, y: 0, s: narrow ? 1.12 : 1.34, o: 1, z: 10 };
+    if (k === active) return { x: 0, y: 0, s: phone ? 1.12 : tablet ? 1.2 : 1.34, o: 1, z: 10 };
     // the others form a cycle around the active one: the next ones stand on the right, the previous ones on the left
     const d = (k - active + n) % n;
     const side = d <= right ? 1 : -1;
     const c = side > 0 ? right : left;
     const j = side > 0 ? d - 1 : n - 1 - d; // 0 = nearest the centre
-    // Only the nearest neighbours stand in the back row (three each side, one on phones); the rest wait out of sight and come forward as the selection moves,
-    // so a long list never piles up. The visible ones are spread over the same width as before.
-    const cap = narrow ? 1 : 3;
+    // Only the nearest neighbours stand in the back row; the rest wait out of sight and come forward as the selection moves, so a long list never piles up.
+    const cap = phone || tablet ? 1 : 3;
     const shown = Math.min(c, cap);
-    const base = narrow ? 0.3 : 0.23, span = narrow ? 0 : 0.25;
+    const base = phone ? 0.4 : tablet ? 0.3 : 0.23, span = phone || tablet ? 0 : 0.25;
     const hide = j >= cap;
     const u = shown <= 1 ? base + span / 2 : base + span * (Math.min(j, shown - 1) / (shown - 1));
-    return { x: side * u * w, y: -(60 + Math.min(j, cap) * 12), s: (narrow ? 0.6 : 0.66) - Math.min(j, cap) * 0.05, o: hide ? 0 : 0.84 - j * 0.1, z: 6 - Math.min(j, cap), hide };
+    return { x: side * u * w, y: -(60 + Math.min(j, cap) * 12), s: (phone ? 0.6 : tablet ? 0.7 : 0.66) - Math.min(j, cap) * 0.05, o: hide ? 0 : 0.84 - j * 0.1, z: 6 - Math.min(j, cap), hide };
   });
 }
-const vars = (p: Pose) => ({ ["--x" as string]: `${p.x.toFixed(1)}px`, ["--y" as string]: `${p.y}px`, ["--s" as string]: p.s, ["--o" as string]: p.o, zIndex: p.z, pointerEvents: p.hide ? ("none" as const) : undefined });
+const vars = (p: Pose) => ({ ["--x" as string]: `${p.x.toFixed(1)}px`, ["--y" as string]: `${p.y}px`, ["--s" as string]: p.s, ["--o" as string]: p.o, zIndex: p.z, pointerEvents: p.hide ? ("none" as const) : undefined, visibility: p.hide ? ("hidden" as const) : undefined });
 
 const bigUrl = (a: ImageAsset) => `${a.src}-${a.widths[a.widths.length - 1]}.webp`;
 
@@ -122,6 +123,7 @@ export function ShowroomTeaser() {
       el.style.setProperty("--x", `${p.x.toFixed(1)}px`); el.style.setProperty("--y", `${p.y}px`); el.style.setProperty("--s", String(p.s)); el.style.setProperty("--o", String(p.o)); el.style.zIndex = String(p.z);
       el.tabIndex = k === i ? 0 : -1;
       el.style.pointerEvents = p.hide ? "none" : "";
+      el.style.visibility = p.hide ? "hidden" : "";
     });
   };
   const activate = (i: number) => {
@@ -133,6 +135,7 @@ export function ShowroomTeaser() {
     r.querySelectorAll<HTMLElement>(".sr-ex").forEach((el, k) => { el.dataset.on = String(k === i); el.setAttribute("aria-selected", String(k === i)); });
     r.querySelectorAll<HTMLElement>(".sr-i").forEach((el, k) => { el.hidden = k !== i; });
     const cnt = r.querySelector(".sr-count"); if (cnt) cnt.textContent = `${i + 1} / ${N}`;
+    const pick = r.querySelector<HTMLSelectElement>(".sr-pick"); if (pick) pick.value = String(i);
     layout(i);
     playAnim(i);
   };
@@ -219,10 +222,14 @@ export function ShowroomTeaser() {
         <div className="sr-nav">
           <button type="button" className="chip" aria-label="Previous exhibit" onClick={() => step(-1)}>←</button>
           <span className="sr-count" aria-hidden="true">{MID + 1} / {N}</span>
+          <label className="sr-pickl">
+            <select className="sr-pick chip" defaultValue={String(MID)} aria-label="Choose a technology" onChange={(e) => choose(Number(e.target.value))}>
+              {EXHIBITS.map((slug, i) => <option key={slug} value={i}>{TECHNOLOGIES.find((x) => x.slug === slug)?.name ?? slug}</option>)}
+            </select>
+          </label>
           <button type="button" className="chip" aria-label="Next exhibit" onClick={() => step(1)}>→</button>
         </div>
       </div>
-      <p className="stage-hint" aria-hidden="true">Move to explore · Click to discover</p>
       <div className="sr-info" aria-live="polite">
         {EXHIBITS.map((slug, i) => {
           const t = TECHNOLOGIES.find((x) => x.slug === slug)!;

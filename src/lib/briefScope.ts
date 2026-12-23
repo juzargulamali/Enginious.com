@@ -38,12 +38,12 @@ export const techCount = (n: number) => `${n} ${n === 1 ? "technology" : "techno
 
 /** The header badge: the number of technologies that will be sent; a reference project alone is "Ref", never an empty-looking 0. */
 export function badgeText(total: number, hasReference: boolean): string {
-  return total > 0 ? String(total) : hasReference ? "Ref" : "0";
+  return total > 0 ? String(total) : hasReference ? "Ref" : "";
 }
 
 /** One sentence for assistive technology and the brief heading: what the enquiry holds right now. */
 export function scopeSentence(s: Pick<EnquiryScope, "own" | "chosen" | "total">, referenceTitle?: string): string {
-  if (!referenceTitle) return s.total === 0 ? "No technologies selected" : `${techCount(s.total)} selected`;
+  if (!referenceTitle) return s.total === 0 ? "Nothing saved yet" : `${techCount(s.total)} selected`;
   if (s.total === 0) return `Reference project ${referenceTitle}, no technologies selected`;
   return `${techCount(s.total)}: ${s.own.length} personally selected, ${s.chosen.length} from ${referenceTitle}`;
 }

@@ -155,13 +155,13 @@ const SHOW = "*{content-visibility:visible!important}";
   await w.goto(BASE + "/", { waitUntil: "load" }); await w.addStyleTag({ content: SHOW }); await sleep(900);
   const order = await w.$$eval("main section[id], .scenes section[id]", (x) => [...new Set(x.map((e) => e.id))]);
   const pos = (id) => order.indexOf(id);
-  ok("the homepage follows the approved journey", pos("capabilities") < pos("engineering") && pos("engineering") < pos("technology") && pos("technology") < pos("projects") && pos("projects") < pos("global") && pos("global") < pos("clients"), order.join(","));
-  ok("selected work shows project photographs where they exist", (await w.locator("[data-home-project][data-pic] img").count()) >= 2 && (await w.locator("[data-home-project]").count()) >= 4);
+  ok("the homepage follows the Enhancement 05 journey: selected work, offers, engineering, showroom, map, clients", pos("projects") < pos("capabilities") && pos("capabilities") < pos("engineering") && pos("engineering") < pos("technology") && pos("technology") < pos("global") && pos("global") < pos("clients"), order.join(","));
+  // With the CMS active the Featured selection is authoritative (Enhancement 05 review R4): the reel shows exactly the published Featured projects (max 6), not a default list.
+  const featN = Math.min(6, Number(sql("select count(*) from content_published where type='project' and featured")));
+  ok("selected work shows exactly the Featured projects, with photographs where they exist", (await w.locator("[data-home-project]").count()) === featN && (featN === 0 || (await w.locator("[data-home-project][data-pic] img").count()) >= 1), `featured=${featN} cards=${await w.locator("[data-home-project]").count()}`);
   await w.locator("#global").scrollIntoViewIfNeeded(); await sleep(2600);
-  const liveProjects = Number(sql("select count(*) from content_published where type='project'"));
-  const shown = Number(await w.locator("[data-map-projects]").innerText());
-  const sum = await w.$$eval(".pm-li .pm-n", (x) => x.reduce((a, e) => a + Number(e.textContent), 0));
-  ok("the map total counts each published project once, even when it matches several places", shown > 0 && shown <= liveProjects && sum >= shown, `shown ${shown} live ${liveProjects} sum ${sum}`);
+  // E05-01/02: the map prints no total of published projects and no count pills; the old "counts each project once" check is replaced by this.
+  ok("the map shows no project total and no count pills (E05-01/02)", (await w.locator("[data-map-projects], [data-map-totals], .pm-li .pm-n").count()) === 0);
   await w.locator(".pm-li", { hasText: "Riyadh" }).last().click(); await sleep(500);
   ok("hero kit: the rail shows the lead photograph and two rows, the rest on request", (await w.locator("[data-map-project]").count()) === 3 && (await w.locator("[data-map-projects-more]").count()) === 1);
   await w.locator("[data-map-projects-more]").click(); await sleep(300); // the rail folds to a lead and two rows; the thumbnails check below reads the full list

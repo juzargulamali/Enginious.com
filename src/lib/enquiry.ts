@@ -2,6 +2,9 @@
 
 export const REGION_VALUES = ["uae", "ksa", "europe"] as const;
 export const PROJECT_TYPE_VALUES = ["event", "permanent", "other"] as const;
+/** The offer a Solutions button carries to Contact (?offer=). Strict allowlist onto the stored project types; anything else is ignored and never stored or echoed. */
+export const OFFER_TO_PROJECT_TYPE: Record<string, (typeof PROJECT_TYPE_VALUES)[number]> = { event: "event", centre: "permanent", permanent: "permanent" };
+export const projectTypeForOffer = (v: string | null): (typeof PROJECT_TYPE_VALUES)[number] | null => (v !== null && Object.prototype.hasOwnProperty.call(OFFER_TO_PROJECT_TYPE, v) ? OFFER_TO_PROJECT_TYPE[v] : null);
 export const BUDGET_VALUES = ["under-50k", "50-150k", "150-500k", "over-500k", "unsure"] as const;
 
 export interface EnquiryInput {

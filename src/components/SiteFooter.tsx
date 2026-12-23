@@ -32,7 +32,7 @@ export function SiteFooter({ content }: { content: SiteContent }) {
           <Link href="/work">Work</Link>
           <Link href="/technologies">Technologies</Link>
           <Link href="/solutions">Solutions</Link>
-          <Link href="/insights">Insights</Link>
+          {content.articles.length > 0 && <Link href="/insights">Insights</Link>}
           {content.build.live && <Link href="/inside-the-build" data-build-entry="footer">Inside the build</Link>}
           {finderOn && <Link href="/experience-finder" data-finder-entry="footer">Experience Finder</Link>}
         </div>

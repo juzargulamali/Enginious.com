@@ -21,10 +21,10 @@ const PREVIEW: Record<string, string> = { "syed-tibyan": "previewMale", "zainab-
  * arrow keys, buttons, department filters, deliberate hover and gentle edge steering via useStageSteer); the same people as a simple list on
  * request. Clicking a side card centres it; clicking the centred card opens its profile. Never rotates by itself.
  */
-export function TeamGallery({ showLink = false, depth = false }: { showLink?: boolean; depth?: boolean }) {
+export function TeamGallery({ showLink = false, depth = false, preview = false }: { showLink?: boolean; depth?: boolean; /** Homepage: the whole eligible roster in the carousel (no department filters or layout switch) and one link to the complete team. */ preview?: boolean }) {
   const { people: PEOPLE, leaders: LEADERS, imageById, imageForSlot } = useContent();
   const isPreview = (id: string) => !!PREVIEW[id] && !!imageForSlot(PREVIEW[id]);
-  const ORDER = useMemo(() => [...PEOPLE].sort((a, b) => (a.dept === "leadership" ? 0 : 1) - (b.dept === "leadership" ? 0 : 1)), [PEOPLE]);
+  const ORDER = useMemo(() => { const all = [...PEOPLE].sort((a, b) => (a.dept === "leadership" ? 0 : 1) - (b.dept === "leadership" ? 0 : 1)); return all; }, [PEOPLE]);
   const wrap = useRef<HTMLDivElement>(null);
   const lift = useRef<HTMLDivElement>(null);
   // Restrained depth transition on arrival: the gallery rises and settles. Never rotates the people by itself.
@@ -44,6 +44,8 @@ export function TeamGallery({ showLink = false, depth = false }: { showLink?: bo
   const person = people[idx];
   const leader = person ? LEADERS[person.id] : undefined;
   const drag = useRef<{ x: number; moved: boolean } | null>(null);
+  // How many portraits stand on each side of the selected one, by the width of the stage: 2 (five in view) on a desktop, 1 (three) on a tablet or phone.
+  const [reach, setReach] = useState(2);
   const stage = useRef<HTMLDivElement>(null);
   const profile = useRef<HTMLDivElement>(null);
   const pressed = useRef<number | null>(null);
@@ -74,6 +76,12 @@ export function TeamGallery({ showLink = false, depth = false }: { showLink?: bo
     paused: () => !!profile.current?.contains(document.activeElement),
   });
 
+  useEffect(() => {
+    const el = stage.current; if (!el) return;
+    const ro = new ResizeObserver(() => setReach(el.clientWidth >= 1100 ? 2 : 1));
+    ro.observe(el); return () => ro.disconnect();
+  }, [mode, people.length]);
+
   const openProfile = () => {
     const el = profile.current;
     if (!el) return;
@@ -95,7 +103,7 @@ export function TeamGallery({ showLink = false, depth = false }: { showLink?: bo
 
   return (
     <div className="tg tg-wide" ref={wrap}>
-      <div className="tg-top">
+      {!preview && <div className="tg-top">
         <div role="group" aria-label="Filter people by department" className="tg-chips">
           {DEPTS.map((d) => <button key={d.key} type="button" className="chip" aria-pressed={dept === d.key} onClick={() => { setDept(d.key); setActive(0); }}>{d.label}</button>)}
         </div>
@@ -103,7 +111,7 @@ export function TeamGallery({ showLink = false, depth = false }: { showLink?: bo
           <button type="button" className="chip" aria-pressed={mode === "gallery"} onClick={() => setMode("gallery")}>Gallery</button>
           <button type="button" className="chip" aria-pressed={mode === "list"} onClick={() => setMode("list")}>List</button>
         </div>
-      </div>
+      </div>}
 
       {mode === "list" ? (
         <ul className="tl">
@@ -135,7 +143,7 @@ export function TeamGallery({ showLink = false, depth = false }: { showLink?: bo
               if (off > n / 2) off -= n;
               else if (off < -n / 2) off += n; // ring: neighbours on both sides, so the selected card is always centred
               const abs = Math.abs(off);
-              if (abs > 3) return null; // cards further out are not rendered at all, so they cannot widen the page
+              if (abs > reach) return null; // cards further out are not rendered at all, so they cannot widen the page
               return (
                 <button
                   key={p.id}
@@ -159,10 +167,9 @@ export function TeamGallery({ showLink = false, depth = false }: { showLink?: bo
                 </button>
               );
             })}
-            <button type="button" className="btn tg-prev" onClick={() => go(-1)} aria-label="Previous person">←</button>
-            <button type="button" className="btn tg-next" onClick={() => go(1)} aria-label="Next person">→</button>
+            {people.length > 1 && <><button type="button" className="btn tg-prev" onClick={() => go(-1)} aria-label="Previous person">←</button>
+            <button type="button" className="btn tg-next" onClick={() => go(1)} aria-label="Next person">→</button></>}
           </div>
-          <p className="stage-hint" aria-hidden="true">Move to explore · Click to discover</p>
           <div className="tg-dots" aria-hidden="true">{people.map((p, i) => <button key={p.id} type="button" tabIndex={-1} aria-current={i === idx} onClick={() => setActive(i)} />)}</div>
         </div>
       )}
@@ -181,7 +188,7 @@ export function TeamGallery({ showLink = false, depth = false }: { showLink?: bo
             <p style={{ marginTop: 10 }}>{leader.message}</p>
           </div>
         )}
-        {showLink && <div style={{ gridColumn: "1 / -1" }}><Link href="/company/team" className="btn btn-primary">Team &amp; leadership →</Link></div>}
+        {showLink && <div style={{ gridColumn: "1 / -1" }}><Link href="/company/team" className="btn btn-primary" data-team-link>{preview ? "Meet the whole team →" : "Team & leadership →"}</Link></div>}
       </div>
     </div>
   );

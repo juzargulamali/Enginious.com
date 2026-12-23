@@ -57,3 +57,6 @@
 .sr-stage { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 
 @media (max-width: 760px) { .sr-stage { height: 490px; } .sr-ex { bottom: 27%; } .sr-lbl, .sr-ex[data-on="true"] .sr-lbl { font-size: 0.72rem; left: -30%; right: -30%; } .sr-spot { width: 130%; } .sr-halo { width: 70%; } .sr-info { grid-template-columns: minmax(0, 1fr); } }
+
+.sr-pick { max-width: min(46vw, 240px); font: inherit; color: inherit; background: transparent; padding: 8px 12px; }
+.sr-pick option { color: #111; }

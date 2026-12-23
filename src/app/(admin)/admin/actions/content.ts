@@ -1,6 +1,8 @@
 "use server";
 
 
+import { followRenames, saveFigures } from "@/lib/company-figures";
+import { savePrivacy } from "@/lib/privacy-text";
 import { FIT_SPACES, finderDefaultDraft, resolveFinder } from "@/lib/finder";
 import { readSlugEvidence } from "@/lib/cms/slug-evidence";
 import { revalidatePath, updateTag } from "next/cache";
@@ -97,7 +99,18 @@ async function settingListErrors(sb: Sb, prev: Data | null | undefined, next: { 
 }
 const LISTS_UNREADABLE = "The records that use these lists could not be read, so nothing was changed. Try again in a moment.";
 
-export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version: number; updatedAt: string }>> {
+/** True when the database update that records administrator approvals (migration 20261223000000_site_approvals.sql) is installed. */
+async function approvalsReady(sb: Sb): Promise<boolean> {
+  const { data, error } = await sb.rpc("cms_site_approvals_ready");
+  return !error && data === true;
+}
+const APPROVALS_SETUP_MESSAGE = "Approvals are paused: the database update that records administrator approvals has not been applied here yet. Nothing was changed. Figures and wording can still be saved as drafts. Ask the person who looks after the database to apply the \"Site approvals\" update (see docs/cms-setup.md), then reload this page.";
+
+/** What the server decided for the approval fields of Site settings, returned after every save so the editor shows exactly that. Public-safe: no fingerprints, no evidence. */
+export type Authoritative = { privacy_status: string; company_figures: unknown[] };
+
+export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version: number; updatedAt: string; notes?: string[]; authoritative?: Authoritative }>> {
+  
   try { await assertStaff(); } catch (e) { return authFail(e); }
   const sb = await supabaseUser();
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
@@ -135,6 +148,23 @@ export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version:
   }
   if (Object.keys(errors).length) return fail("Some fields need attention before this can be saved.", "validation", errors);
 
+  // Company figures and privacy wording: approval is decided here from the stored draft, never from the browser. A save can keep an approval
+  // (only while the claim is exactly the approved one) or clear it; it never grants one. Approving is a separate administrator action.
+  let figureNotes: string[] = [];
+  let authoritative: Authoritative | undefined;
+  if (def.type === "setting" && item.slug === "site") {
+    const prevD = (item.draft ?? null) as Data | null;
+    const ready = await approvalsReady(sb);
+    const f = saveFigures(prevD, Array.isArray(data.company_figures) ? (data.company_figures as Data[]) : [], ready);
+    if (f.rows.length) data.company_figures = f.rows as unknown as Data[string]; else delete data.company_figures;
+    if (Array.isArray(data._figures_evidence)) data._figures_evidence = followRenames(prevD, f.rows, data._figures_evidence) as unknown as Data[string];
+    const r = savePrivacy(prevD, data, ready);
+    for (const k of Object.keys(data)) if (!(k in r.data)) delete data[k];
+    Object.assign(data, r.data);
+    figureNotes = [...f.notes, ...r.notes];
+    authoritative = { privacy_status: (data.privacy_status as string) ?? "provisional", company_figures: (data.company_figures as unknown[]) ?? [] };
+  }
+
   // A client's logo display settings: the measured visible areas are measured again here from the stored files, never taken from the browser.
   if (def.type === "client" && data.logo_display) {
     const again = await remeasureDisplay(sb, data.logo_display, typeof data.logo === "string" ? data.logo : undefined, typeof data.logo_dark === "string" ? data.logo_dark : undefined);
@@ -153,7 +183,17 @@ export async function saveDraft(p: SavePayload): Promise<ActionResult<{ version:
     return fail(f.code === "conflict" ? `The slug "${slug}" is already used.` : f.error, f.code, f.code === "conflict" ? { slug: "Already in use. Choose another slug." } : undefined);
   }
   if (!rows || rows.length === 0) return fail("Someone else saved changes to this item after you opened it. Reload to see their version before saving yours.", "conflict");
-  return { ok: true, data: { version: rows[0].version as number, updatedAt: rows[0].updated_at as string } };
+  if (authoritative) {
+    // What the database actually stored is the authority (its trigger decides approvals), not the prediction above.
+    const { data: back } = await sb.from("content_items").select("draft").eq("id", p.id).maybeSingle();
+    const stored = (back?.draft ?? null) as Data | null;
+    if (stored) {
+      const before = JSON.stringify(authoritative);
+      authoritative = { privacy_status: (stored.privacy_status as string) ?? "provisional", company_figures: (stored.company_figures as unknown[]) ?? [] };
+      if (JSON.stringify(authoritative) !== before) figureNotes.push("An approval was withdrawn by the database because the saved claim is not exactly what an administrator approved.");
+    }
+  }
+  return { ok: true, data: { version: rows[0].version as number, updatedAt: rows[0].updated_at as string, ...(figureNotes.length ? { notes: figureNotes } : {}), ...(authoritative ? { authoritative } : {}) } };
 }
 
 /** The records a set of link slugs / ids could stand for: every item holding one of the slugs, plus the items with the given ids. Null when a read fails. */
@@ -216,6 +256,13 @@ export async function publishItem(id: string): Promise<ActionResult<{ version: n
     if (blocked.length) errors.technology_categories = blocked.map((x) => `The category "${x.c.label}" is still used by ${x.names.length} published technolog${x.names.length === 1 ? "y" : "ies"} (${x.names.slice(0, 6).join(", ")}${x.names.length > 6 ? ", ..." : ""}). Move ${x.names.length === 1 ? "it" : "them"} to another category first, or keep this category.`).join(" ");
   }
   if (def.type === "setting" && item.slug === "site") {
+    // Approvals are checked by the database in the final locked publication step (cms_publish_guard: nothing goes live as approved unless an administrator
+    // approved this exact saved version). Where that update is not installed the application cannot vouch for an approval, so it refuses rather than guess.
+    const d = (item.draft ?? {}) as Data;
+    const marked = (Array.isArray(d.company_figures) ? (d.company_figures as Data[]) : []).some((r) => r?.approved === true) || d.privacy_status === "approved";
+    if (marked && !(await approvalsReady(sb))) return fail(`Not published. ${APPROVALS_SETUP_MESSAGE}`, "unavailable");
+  }
+  if (def.type === "setting" && item.slug === "site") {
     // Publishing may not take a tag or an industry away from records that carry it (compared with what is public now).
     const pub = await sb.from("content_published").select("data").eq("type", "setting").eq("slug", "site").maybeSingle();
     const listErrors = pub.error ? null : await settingListErrors(sb, (pub.data as { data?: Data } | null)?.data ?? null, checked.value.data, { newKeys: false });
@@ -271,14 +318,28 @@ export const unpublishItem = async (id: string) => simple("cms_unpublish", id);
 export const archiveItem = async (id: string) => simple("cms_archive", id);
 export const restoreItem = async (id: string) => simple("cms_restore", id);
 
-export async function restoreRevision(id: string, revisionId: number): Promise<ActionResult> {
+export async function restoreRevision(id: string, revisionId: number, expectedVersion?: number): Promise<ActionResult> {
   try { await assertStaff(); } catch (e) { return authFail(e); }
   const sb = await supabaseUser();
   if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
-  const { error } = await sb.rpc("cms_restore_revision", { p_id: id, p_revision_id: revisionId });
-  if (error) { const f = friendlyDbError(error); return fail(f.error, f.code); }
+  const item = await getItem(id);
+  if (!item) return fail("That item no longer exists.", "not_found");
+  const siteSettings = item.type === "setting" && item.slug === "site";
+  // ONE database call: the restore and, for Site settings, the discarding of figure and privacy approvals happen in the same transaction (no second step).
+  const { error } = await sb.rpc("cms_restore_revision", { p_id: id, p_revision_id: revisionId, ...(typeof expectedVersion === "number" ? { p_expected_version: expectedVersion } : {}) });
+  if (error) {
+    // Database without the update: Site settings are never restored by the old two-step path (it can leave approvals behind); other types have no approvals.
+    if (isMissingFunction(error)) {
+      if (siteSettings) return fail(`Restoring Site settings is paused. ${APPROVALS_SETUP_MESSAGE}`, "unavailable");
+      const old = await sb.rpc("cms_restore_revision", { p_id: id, p_revision_id: revisionId });
+      if (old.error) { const f = friendlyDbError(old.error); return fail(f.error, f.code); }
+      return { ok: true };
+    }
+    const f = friendlyDbError(error); return fail(f.error, f.code);
+  }
   return { ok: true };
 }
+const isMissingFunction = (e: { code?: string; message?: string }) => e.code === "PGRST202" || e.code === "42883" || /could not find the function|does not exist/i.test(e.message ?? "");
 
 export async function deleteItem(id: string): Promise<ActionResult> {
   try { await assertAdministrator(); } catch (e) { return authFail(e); }
@@ -565,4 +626,22 @@ export async function saveSuitability(input: { field: string; rows: { id: string
   }
   revalidatePath("/admin/finder");
   return { ok: true, data: { results: results.map((r) => ({ ...r, kind: bulkKind(r) })) } };
+}
+
+
+/** Explicit administrator approval of ONE saved company figure or of the saved privacy wording, on the exact saved version the administrator saw. Never part of a save. */
+export async function approveSetting(input: { id: string; expectedVersion: number; kind: "privacy" | "figure"; rowId?: string }): Promise<ActionResult<{ version: number; authoritative: Authoritative }>> {
+  let staff;
+  try { staff = await assertStaff(); } catch (e) { return authFail(e); }
+  if (staff.role !== "administrator") return fail("Only an administrator can approve this.", "forbidden");
+  const sb = await supabaseUser();
+  if (!sb) return fail("The CMS is not connected to its database.", "unavailable");
+  const { data, error } = await sb.rpc("cms_approve_site_setting", { p_id: input.id, p_expected_version: input.expectedVersion, p_kind: input.kind, p_row_id: input.rowId ?? null });
+  if (error) {
+    if (isMissingFunction(error)) return fail(APPROVALS_SETUP_MESSAGE, "unavailable");
+    const f = friendlyDbError(error); return fail(f.error, f.code);
+  }
+  const r = (data ?? {}) as { version?: number; privacy_status?: string; company_figures?: unknown[] };
+  if (typeof r.version !== "number") return fail("The approval could not be confirmed. Reload and check before publishing.", "unavailable");
+  return { ok: true, data: { version: r.version, authoritative: { privacy_status: r.privacy_status ?? "provisional", company_figures: r.company_figures ?? [] } } };
 }

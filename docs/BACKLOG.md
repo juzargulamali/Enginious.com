@@ -15,6 +15,18 @@
 
 **Development status, 17 December 2026: CODE FREEZE. All six phases, the targeted correction pass (PR #19, `5654c13`) and the final pre-launch pass (PR #22, `320b704`: S11, S12, responsive and CMS layout corrections) are complete and merged. No known mandatory application coding remains from the approved scope. Only genuine defects, security issues, launch blockers found in hosted verification and separately approved enhancements may be built; nothing starts automatically.** Remaining work is the unticked items below: team content tasks (`docs/content-todo.md`), owner decisions and hosted verification, and the launch-day steps in `LAUNCH.md`.
 
+## Post-freeze Enhancement 05: visitor-facing copy, proof of scale, simpler buying journey (owner-authorised exception, 23 December 2026; DRAFT PR, not merged)
+- [x] E05-01/02/03/07/08 publication counts and CMS wording removed (map, regional pages, Work, Technologies, cards); search feedback only after a real filter
+- [x] E05-04 homepage company figures in Site settings (manual values, administrator approval, hidden by default, staff-only evidence)
+- [x] E05-05/06/09 homepage sequence and copy, offering assignment diagnostics, Company hero and leadership heading, client copy
+- [x] E05-10/11 Saved ideas, empty-brief copy, Contact intents, Insights hidden until public articles, editable privacy wording with approval gate
+- [x] PR #32 review: server-owned approvals for figures and privacy (R1 to R3), Home reel and proof from verified published data only (R4), lighter people preview, one showroom exhibit at a time, one office choice on Contact, Careers and Insights states, editor/isolation/journey/interaction e2e suites
+- [x] PR #32 combined corrections: (A) showroom depth stage restored (desktop up to 3 per side, tablet three exhibits, phone centred with neighbours); (B) people carousel reaches every eligible person; (C) company figures in ONE inline area with live vs draft state; Home Featured cap (six) tested and documented
+- [x] Approval safeguards prepared locally: atomic `cms_restore_revision`, database-owned approval policy, preflight, postflight, rollback, release tests (migration NOT applied to any hosted database)
+- [ ] **Owner decision, database:** approve applying `20261223000000_site_approvals.sql` to the hosted database (order and consequences in `docs/cms-setup.md` section 20); until then Site settings approvals and restore show a setup message on a database without it
+- [ ] **Owner:** approve company figures and privacy wording; decide on a fourth stored enquiry type (migration) for experience centres
+- [ ] **Team:** split the combined Solutions record and set Commercial offering on all three; remove typed counts from regional "At a glance" rows
+
 ## Post-freeze Enhancement 04: CMS publishing and team workflows (owner-authorised narrow exception, 21 December 2026; DRAFT PR, not merged)
 - [x] 01 to 05 first start of Clients with the selected clients, scopes, readiness, grouped error report, commit-time freshness (migration tested locally; applied to the hosted database, owner-reported 22 December 2026, not independently verified)
 - [x] 06 to 08 selection caps, named outcomes with Retry failed only, Save draft & next and back to results
@@ -234,6 +246,10 @@ Home + Living Canvas, technologies showroom + Tri-Helix page, Work index + WHX c
 - [ ] Per-locale content and language switching (`docs/i18n-plan.md`): only when Arabic content is ready.
 - [ ] Accessibility audit with assistive technology; real-device performance review (see `docs/performance.md`).
 - [ ] Remaining technology pages and case studies as content arrives (add them in the CMS: no code needed).
+
+## PR #32 final QA erratum
+- [x] Header Saved ideas button accessible name; Phase 6 and runners fail on failures; preflight section 7 null-safe; evidence gaps; corrected full run (61 of 61).
+- [ ] Independent review of the erratum; then the owner's three separate decisions (code merge, database application, content approval).
 
 ## Later
 - [ ] Experience composer (3D) only after core launch.

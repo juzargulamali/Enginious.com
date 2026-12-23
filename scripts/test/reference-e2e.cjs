@@ -77,11 +77,11 @@ const GHE = "global-health-exhibition";
   ok("Select all selects every suggestion: 13 technologies in total, more than the old limit of 12", /12 of 12 selected/.test(await count(w)) && (await total(w)) === "13");
 
   // ===== 3. Destination: shown, suggested, never overridden
-  ok("a Riyadh reference project does not move the enquiry: Dubai stays selected and is shown in the form", (await w.locator("[data-enquiry-destination]").getAttribute("data-enquiry-destination")) === "uae" && (await w.locator("#dest").inputValue()) === "uae" && !/region=/.test(w.url()));
+  ok("a Riyadh reference project does not move the enquiry: Dubai stays selected and is shown in the form", (await w.locator("[data-enquiry-destination]").getAttribute("data-enquiry-destination")) === "uae" && (await w.locator("[data-destination-summary]").getAttribute("data-destination-summary")) === "uae" && !/region=/.test(w.url()));
   ok("the project's own office is offered as a choice", (await w.locator("[data-region-suggestion='ksa']").count()) === 1 && /Riyadh/.test(await w.locator("[data-region-suggestion]").innerText()));
   await w.locator("[data-region-suggestion]").scrollIntoViewIfNeeded(); if (SHOTS) await w.screenshot({ path: `${SHOTS}/r-destination.png` });
   await w.locator("[data-region-suggestion] button").first().click(); await sleep(400);
-  ok("accepting the suggestion selects Riyadh everywhere (address, cards, form) and the suggestion goes away", /region=ksa/.test(w.url()) && (await w.locator("#dest").inputValue()) === "ksa" && (await w.locator("input[name='region'][value='ksa']").isChecked()) && (await w.locator("[data-region-suggestion]").count()) === 0 && /project=/.test(w.url()));
+  ok("accepting the suggestion selects Riyadh everywhere (address, cards, form) and the suggestion goes away", /region=ksa/.test(w.url()) && (await w.locator("[data-destination-summary]").getAttribute("data-destination-summary")) === "ksa" && (await w.locator("input[name='region'][value='ksa']").isChecked()) && (await w.locator("[data-region-suggestion]").count()) === 0 && /project=/.test(w.url()));
   ok("choosing an office keeps the reference project and the technology selection", (await w.locator(`[data-ref-project='${GHE}']`).count()) === 1 && (await total(w)) === "13");
 
   // ===== 4. The stored enquiry is the visitor's final choice (local API, local mail stand-in)
@@ -123,13 +123,13 @@ const GHE = "global-health-exhibition";
   await w4.goto(BASE + "/contact", { waitUntil: "load" }); await sleep(600);
   await w4.locator("label.ct-reg", { has: w4.locator("input[value='europe']") }).click(); await sleep(400);
   await w4.goto(BASE + href, { waitUntil: "load" }); await sleep(1000);
-  ok("an office chosen earlier in the visit is kept for a later reference enquiry, with no suggestion to change it", /region=europe/.test(w4.url()) && (await w4.locator("#dest").inputValue()) === "europe" && (await w4.locator("[data-region-suggestion]").count()) === 0);
-  await w4.selectOption("#dest", "uae"); await sleep(400);
+  ok("an office chosen earlier in the visit is kept for a later reference enquiry, with no suggestion to change it", /region=europe/.test(w4.url()) && (await w4.locator("[data-destination-summary]").getAttribute("data-destination-summary")) === "europe" && (await w4.locator("[data-region-suggestion]").count()) === 0);
+  await w4.locator("input[name='region'][value='uae']").check({ force: true }); await sleep(400);
   ok("the visitor can change the office from the form itself", /region=uae/.test(w4.url()) && (await w4.locator("input[name='region'][value='uae']").isChecked()));
   merge("project", GHE, { countries: ["sa", "ae", "qa"], location: "Riyadh, Dubai and Doha" }); await open(gheId); await publish();
   const w5 = await fresh();
   await w5.goto(BASE + href, { waitUntil: "load" }); await sleep(1000);
-  ok("a project delivered in several countries suggests no office", (await w5.locator(`[data-ref-project='${GHE}']`).count()) === 1 && (await w5.locator("[data-region-suggestion]").count()) === 0 && (await w5.locator("#dest").inputValue()) === "uae");
+  ok("a project delivered in several countries suggests no office", (await w5.locator(`[data-ref-project='${GHE}']`).count()) === 1 && (await w5.locator("[data-region-suggestion]").count()) === 0 && (await w5.locator("[data-destination-summary]").getAttribute("data-destination-summary")) === "uae");
   const m = await fresh({ width: 390, height: 844 }, true);
   await m.goto(BASE + href, { waitUntil: "load" }); await sleep(1000);
   ok("phone: the long list is compact, counted and fits the screen", (await sug(m)).length === 6 && /13 of 13 selected/.test(await count(m)) && (await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)));

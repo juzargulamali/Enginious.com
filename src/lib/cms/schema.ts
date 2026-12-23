@@ -1,5 +1,6 @@
 // The content model. Pure data + small helpers (no server-only imports) so the admin editor and the server share it.
 import { parseLogoDisplay } from "@/lib/client-logo";
+import { validateFigures } from "../company-figures.ts";
 import { parseVideoUrl } from "../video.ts";
 import { DEMOS } from "../demos.ts";
 import { cleanRefIds, REF_IDS_KEY } from "./refs.ts";
@@ -44,6 +45,8 @@ export interface Field {
   fields?: Field[]; // for records
   /** Shown only to staff, never public (key must start with "_"). */
   internal?: boolean;
+  /** Server-owned bookkeeping the editor never shows as an input (a stable id, an approval flag). The server decides its value on every save. */
+  hidden?: boolean;
   group?: string;
 }
 
@@ -295,7 +298,7 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "video_poster", label: "Video poster image (optional)", type: "media", mediaKind: "image", group: "Page", help: "Optional. Empty uses the hero photograph." },
       { key: "story_title", label: "Regional story: heading", type: "text", max: 120, group: "Page", help: "Optional. Empty uses the built-in heading." },
       { key: "story", label: "Regional story: text", type: "markdown", group: "Page", help: "What makes this office distinct. Confirmed facts only. Empty uses the built-in text." },
-      { key: "facts", label: "At a glance", type: "records", group: "Page", help: "Short confirmed facts shown as a strip (for example Role, City, Languages). Leave empty to show only automatic facts (office role, contact, number of listed projects).",
+      { key: "facts", label: "At a glance", type: "records", group: "Page", help: "Short confirmed facts shown as a strip (for example Role, City, Languages). Leave empty to show only automatic facts (office role, city and contact). The site never counts projects for this strip. If you type a number here yourself, make sure it is confirmed and still true.",
         fields: [{ key: "label", label: "Label", type: "text", max: 40 }, { key: "value", label: "Value", type: "text", max: 120 }] },
       { key: "services_local", label: "Services delivered locally from this office", type: "refs", refType: "solution", group: "Services and work", help: "Pick from the existing Solutions. Shown with a 'Delivered from this office' label. Leave both lists empty until it is confirmed what is local." },
       { key: "services_dubai", label: "Services supported by the Dubai team", type: "refs", refType: "solution", group: "Services and work", help: "Shown with a 'Supported by the Dubai team' label." },
@@ -414,6 +417,29 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "default_seo_description", label: "Default search description", type: "textarea", max: 170, group: "Default search and sharing" },
       { key: "default_seo_image", label: "Default sharing image", type: "media", mediaKind: "image", group: "Default search and sharing" },
       { key: "company_profile", label: "Company profile (PDF)", type: "media", mediaKind: "document", group: "Downloads", help: "Upload the approved PDF in Media, then pick it here. Shown as a download only when set." },
+      { key: "figures_show", label: "Show the company figures row on the homepage", type: "boolean", group: "Homepage company figures",
+        help: "These figures come from approved company records. They do not update when you publish projects or profiles. Off by default. The row appears only when at least two figures are visible, valid and approved." },
+      { key: "figures_heading", label: "Heading above the figures (optional)", type: "text", max: 60, group: "Homepage company figures" },
+      { key: "company_figures", label: "Company figures (2 to 4 shown)", type: "records", group: "Homepage company figures",
+        help: "Type each number yourself from a record the company has approved, for example Projects delivered, Team members, Countries served or Building since. Nothing is counted for you and there are no default values. The order here is the order on the page. Changing a figure clears its approval. Approving is a separate step: save the figure, then an administrator presses Approve this saved figure beside it in the summary above, and finally publishes Site settings. Keep the source, approver and review date in the restricted evidence list below, never in these rows.",
+        fields: [
+          { key: "label", label: "Label", type: "text", required: true, max: 40, placeholder: "Team members" },
+          { key: "value", label: "Number or year", type: "number", min: 1, max: 9999999 },
+          { key: "kind", label: "This is", type: "select", options: [{ value: "number", label: "A number" }, { value: "year", label: "A year" }] },
+          { key: "suffix", label: "Suffix", type: "select", options: [{ value: "", label: "None" }, { value: "+", label: "Plus sign (+)" }], help: "Use + only when the approved figure is a minimum." },
+          { key: "unit", label: "Short note (optional)", type: "text", max: 40, placeholder: "across three offices" },
+          { key: "visible", label: "Visible on the homepage", type: "boolean" },
+          { key: "id", label: "Figure id", type: "text", max: 24, hidden: true },
+          { key: "approved", label: "Approved for the website", type: "boolean", hidden: true },
+        ] },
+      { key: "_figures_evidence", label: "Figures: restricted evidence (never public)", type: "records", internal: true, group: "Homepage company figures",
+        help: "Internal reminders for the team. Staff only; removed from everything the public can read. Use a short reference to the team's approval log (for example a log entry code), the as-of date and when to review the figure again. No names, documents or financial records.",
+        fields: [
+          { key: "label", label: "Figure label", type: "text", max: 40 },
+          { key: "source_ref", label: "Approval log reference", type: "text", max: 80 },
+          { key: "as_of", label: "As of", type: "date" },
+          { key: "review_by", label: "Review by", type: "date" },
+        ] },
       { key: "technology_categories", label: "Technology categories", type: "records", group: "Technology categories",
         help: "The categories on the Technologies page and the homepage showroom. Add, rename or reorder them. Leave Key empty for new rows (it is made from the name). Never change a Key after technologies use it; rename the Name instead. A category that no published technology uses is not shown to visitors (the public pages only offer categories that contain a published technology), so a new, empty category stays hidden until a technology in it is published. A category can be removed only when no published technology still uses it: Site settings cannot be published while one does, so move those technologies to another category and publish them first. A technology with an unknown category is never moved to another one; it is listed under All only. The Technologies list shows how many technologies each category has.",
         fields: [
@@ -461,7 +487,11 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "redirect_hosts", label: "Allowed redirect hosts", type: "strings", group: "Redirects", help: "External hosts a redirect may point at, for example enginious.ae. Empty = internal redirects only." },
       { key: "crawl_ai_search", label: "AI search and answer engines", type: "select", options: [{ value: "allow", label: "Allow (recommended)" }, { value: "disallow", label: "Disallow" }], group: "Search and AI crawlers", help: "ChatGPT search, Claude, Perplexity and similar assistants that read a page to answer a question and link back to it. Allow permits their crawlers to read the public pages, so the pages may be used and linked in those answers; it does not guarantee that they are. Empty means Allow. This has no effect until the site is opened to search engines at launch; until then every crawler is refused. Google Search and Bing (which Microsoft Copilot uses) follow the launch switch, not this setting." },
       { key: "crawl_ai_training", label: "AI model training crawlers", type: "select", options: [{ value: "disallow", label: "Disallow (recommended)" }, { value: "allow", label: "Allow" }], group: "Search and AI crawlers", help: "Crawlers that collect text to train AI models (for example GPTBot, ClaudeBot, Google-Extended, CCBot). Disallow asks them not to use this site for training; it does not change the AI search setting above or ordinary search, with one exception: Google-Extended also covers the use of pages in answers in the Gemini app. Empty means Disallow. This is a request in robots.txt, which well-behaved crawlers follow; it is not a technical block. No effect until launch." },
-      { key: "privacy_status", label: "Privacy notice status", type: "select", options: [{ value: "provisional", label: "Provisional (shown as such)" }, { value: "approved", label: "Approved by the owner" }], group: "Legal" },
+      { key: "privacy_notice_text", label: "Privacy notice wording (optional draft)", type: "markdown", max: 8000, group: "Legal",
+        help: "Optional. This replaces the built-in sections \"What you send us\", \"How we use it\" and \"What this website does not do\". The sections \"How long we keep it\" and \"Your requests\" are always shown. Your wording is shown to visitors only when BOTH this and the retention wording are written and an administrator has approved the saved pair; until then visitors see the built-in notice marked Provisional. Plain text or simple formatting only; no HTML. This field does not write policy: the owner supplies and approves the words." },
+      { key: "privacy_retention_text", label: "How long we keep enquiries (wording)", type: "textarea", max: 1000, group: "Legal",
+        help: "Optional. The retention wording must come from the owner. Until it is approved, the notice stays marked Provisional and keeps its retention warning." },
+      { key: "privacy_status", label: "Privacy notice status", help: "Set by the server. Only an administrator can approve, through the Approve button for the saved wording; any later change to the wording clears it.", hidden: true, type: "select", options: [{ value: "provisional", label: "Provisional (shown as such)" }, { value: "approved", label: "Approved by the owner" }], group: "Legal" },
     ],
   },
   page_seo: {
@@ -661,6 +691,7 @@ export function cleanData(def: TypeDef, raw: unknown): { data: Data; errors: Fie
   const refIds = cleanRefIds(def, data, src[REF_IDS_KEY]);
   if (refIds) data[REF_IDS_KEY] = refIds;
   if (def.type === "setting") {
+    Object.assign(errors, validateFigures(data));
     for (const key of ["technology_tags", "technology_categories", "industries"] as const) {
       const seen = new Map<string, number>();
       ((data[key] as Data[] | undefined) ?? []).forEach((r, i) => {

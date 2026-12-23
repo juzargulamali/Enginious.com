@@ -87,7 +87,7 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   const v = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1 }); const w = await v.newPage(); w.on("pageerror", (e) => errors.push(`${w.url()} ${e.message}`));
   await w.goto(BASE + "/technologies", { waitUntil: "load" }); await sleep(800);
   const total = await w.locator("[data-tech-card]").count();
-  ok("the catalogue lists every published technology with a result count", total >= 10 && new RegExp(`^${total} `).test((await w.locator("[data-tech-count]").innerText()).trim()));
+  ok("the catalogue lists every published technology and prints no total until a filter is used (E05-01)", total >= 10 && (await w.locator("[data-tech-count]").innerText()).trim() === "");
   ok("only tags that are published AND used are offered as filters", (await w.locator("[data-tech-tag='sports']").count()) === 1 && (await w.locator("[data-tech-tag='touchless']").count()) === 0);
   await w.locator("[data-tech-tag='sports']").first().click(); await sleep(400);
   ok("a tag filter narrows the list and is written to the address", (await w.locator("[data-tech-card]").count()) === 2 && /tags=sports/.test(w.url()) && (await w.locator("[data-tech-active]").count()) === 1);
@@ -201,7 +201,7 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   await w.fill("[data-work-search]", "zzzz-nothing"); await sleep(600);
   ok("Work search has an empty state", (await w.locator("[data-work-empty]").count()) === 1);
   await w.fill("[data-work-search]", "World Health"); await sleep(600);
-  ok("Work search finds a project by title", (await w.locator(`[data-work-card='${proj}']`).count()) === 1 && /^1 project/.test((await w.locator("[data-work-count]").innerText()).trim()));
+  ok("Work search finds a project by title", (await w.locator(`[data-work-card='${proj}']`).count()) === 1 && /^Matching examples: 1$/.test((await w.locator("[data-work-count]").innerText()).trim()));
   await shot(w, "public-work-filtered", true);
 
   // ===== 9. Solutions, FAQs and regional pages

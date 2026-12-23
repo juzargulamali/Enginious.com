@@ -9,7 +9,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = "") => { if (cond) { pass++; console.log("  PASS " + name); } else { fail++; console.log("  FAIL " + name + (extra ? "  -> " + extra : "")); } };
 const get = async (path, opts = {}) => { const r = await fetch(BASE + path, { redirect: "manual", ...opts }); return { status: r.status, text: await r.text(), headers: r.headers }; };
-const count = (html) => { const m = /(\d+) projects?<\/p>/.exec(html.replace(/<!--.*?-->/g, "")); return m ? Number(m[1]) : -1; };
+const count = (html) => (html.match(/data-work-card=/g) || []).length; // cards on the page (E05-01: the page no longer prints a total)
 const title = (html) => (/<title>([^<]*)<\/title>/.exec(html) || [])[1] || "";
 
 async function login(ctx, email) {
@@ -34,7 +34,7 @@ const publish = async (p) => { await p.getByRole("button", { name: /Save and (pu
   // ---- 1. before the CMS has any content: the built-in starter content is served
   let r = await get("/work");
   ok("starter content: /work lists projects before any import", /World Health Expo/.test(r.text));
-  r = await get("/insights"); ok("insights shows an honest empty state", /No articles have been published yet/.test(r.text));
+  r = await get("/insights"); ok("insights has a neutral state with Work and Technologies links (E05-11), no CMS wording", !/No articles have been published yet/.test(r.text) && /Start with our work/.test(r.text));
   r = await get("/careers"); ok("careers shows an honest empty state", /no open vacancies/.test(r.text));
   r = await get("/privacy"); ok("privacy notice is marked provisional", /Provisional/.test(r.text));
   r = await get("/robots.txt"); ok("robots.txt disallows everything (indexing off)", /Disallow: \//.test(r.text) && !/Allow: \//.test(r.text));

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { clearRef, refHref } from "@/lib/briefRef";
 import { badgeText, scopeSentence, techCount } from "@/lib/briefScope";
 import { useContent } from "./ContentProvider";
@@ -22,6 +22,7 @@ export function BriefMenu() {
   const sc = useEnquiryScope(refProject);
   const [open, setOpen] = useState(false);
   const [allProject, setAllProject] = useState(false);
+  const descId = useId();
   const root = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const ref = refProject ? { slug: refProject.slug, id: refProject.id } : null;
@@ -51,16 +52,19 @@ export function BriefMenu() {
 
   return (
     <div ref={root} className="bm">
-      <button ref={btn} type="button" className="bm-btn" aria-expanded={open} aria-controls="bm-panel" onClick={() => setOpen((o) => !o)}>
+      {/* The name is stable ("Saved ideas") whether or not the visible text is shown (some header layouts hide it and keep the icon and count); the count or
+          reference is a description, announced once. The badge is visible text only, so the count is not read twice. */}
+      <button ref={btn} type="button" className="bm-btn" aria-label="Saved ideas" aria-describedby={empty ? undefined : descId} aria-expanded={open} aria-controls={open ? "bm-panel" : undefined} onClick={() => setOpen((o) => !o)}>
         <span className="bm-ico" aria-hidden="true" />
-        <span className="bm-lbl">Project brief</span>
-        <span className="bm-n" data-brief-badge data-zero={empty || undefined} data-ref={(sc.total === 0 && !!refProject) || undefined} aria-label={sentence}>{badgeText(sc.total, !!refProject)}</span>
+        <span className="bm-lbl" aria-hidden="true">Saved ideas</span>
+        {!empty && <span className="bm-n" data-brief-badge data-ref={(sc.total === 0 && !!refProject) || undefined} aria-hidden="true">{badgeText(sc.total, !!refProject)}</span>}
       </button>
+      {!empty && <span id={descId} className="sr-only">{sentence}</span>}
       {open && (
-        <div id="bm-panel" className="bm-panel" role="region" aria-label="Your project brief" data-brief-panel>
+        <div id="bm-panel" className="bm-panel" role="region" aria-label="Your saved ideas" data-brief-panel>
           <div className="bm-head">
-            <p className="bm-title">Your project brief</p>
-            <p className="bm-count" data-brief-count>{techCount(sc.total)}</p>
+            <p className="bm-title">Your saved ideas</p>
+            <p className="bm-count" data-brief-count>{sc.total === 0 ? "Nothing saved yet" : techCount(sc.total)}</p>
           </div>
           {refProject && (
             <ul className="bm-split" data-brief-breakdown aria-label="What this enquiry contains">
