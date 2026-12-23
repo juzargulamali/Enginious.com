@@ -17,7 +17,7 @@ const nItems = (html) => (block(html).match(/cf-item/g) || []).length;
   await adoptAll(ad, BASE, ["setting", "project"]); ad.on("dialog", (d) => d.accept().catch(() => {})); ed.on("dialog", (d) => d.accept().catch(() => {}));
   const site = sql("select id from content_items where type='setting' and slug='site'");
   const summary = async (p) => (await p.locator("[data-figures-summary]").innerText()).replace(/\s+/g, " ").trim();
-  const shot = async (p, name) => { await p.locator("[data-figures-panel]").scrollIntoViewIfNeeded(); await sleep(250); await p.screenshot({ path: `${SHOTS}/${name}.png` }); };
+  const shot = async (p, name) => { await p.locator("[data-figures-panel]").scrollIntoViewIfNeeded(); await sleep(250); await p.screenshot({ path: `${SHOTS}/${name}.png` }); await p.locator("[data-figures-panel]").screenshot({ path: `${SHOTS}/${name}-panel.png` }); };
   const approveBtn = (p, label) => state(p, label).getByRole("button", { name: "Approve this saved figure" });
   const publishBtn = (p) => p.locator("[data-publish-site-settings]");
   const doPublish = async (p) => { await publishBtn(p).click(); await p.waitForFunction(() => /Published\. The public page/.test(document.body.innerText), null, { timeout: 30000 }); await sleep(800); };

@@ -170,7 +170,7 @@ export function figuresFlow(draft: Row, saved: Row | null | undefined, live: Row
     if (problem) return { id, label, state: "problem", detail: problem };
     if (r.approved === true) return { id, label, state: "approved", detail: "Approved." };
     const was = typeof r.id === "string" ? liveRows.get(r.id) : undefined;
-    return was && was.approved === true ? { id, label, state: "changed", detail: "Changed since it was approved. Approve the saved version again." } : { id, label, state: "awaiting", detail: "Waiting for administrator approval." };
+    return was && was.approved === true ? { id, label, state: "changed", detail: "Saved after it was approved. Approve the saved version again." } : { id, label, state: "awaiting", detail: "Saved, not yet approved." };
   });
   const ready = out.filter((r) => r.state === "approved").length;
   const eligible = publicFigures({ ...base, figures_show: true }, year)?.items.length ?? 0;

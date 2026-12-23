@@ -190,7 +190,7 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
       setSave({ s: "saved", text: `Saved ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` });
       if (!recovery) clearRecovery(item.id);
       approvalChanged.current = !!r.data.notes?.length;
-      setBanner(r.data.notes?.length ? { kind: "error", text: "Saved, with a change to approvals. Nothing was published: review the Approvals panel, then publish.", list: r.data.notes } : null);
+      setBanner(r.data.notes?.length ? { kind: "error", text: "Saved, with a change to approvals. Nothing was published: review the figures summary and the privacy approval, then publish.", list: r.data.notes } : null);
       router.refresh(); // the comparison with the live version and the where-used list follow the saved copy
       return true;
     }

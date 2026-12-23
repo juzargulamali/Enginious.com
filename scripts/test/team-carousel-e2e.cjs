@@ -26,6 +26,14 @@ const drop = async (ad, slugs) => { for (const s of slugs) await unpublishItemUI
   await sleep(800);
   const active = (p) => p.locator("#people .tg-profile h3").innerText();
   const cards = (p) => p.locator("#people .tg-card").evaluateAll((x) => x.map((e) => e.getAttribute("aria-label")));
+  if (process.env.REC_TEAM) { // optional recordings for the review pack: walk through all nine people with the arrows, then open the last profile
+    for (const [w, h, touch] of [[1440, 900, false], [390, 800, true]]) {
+      const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, recordVideo: { dir: process.env.REC_TEAM, size: { width: w, height: h } } }); const p = await c.newPage();
+      await p.goto(BASE + "/", { waitUntil: "load" }); await p.locator("#people").scrollIntoViewIfNeeded(); await sleep(1200);
+      for (let i = 0; i < 9; i++) { await p.locator("#people .tg-next, #people button[aria-label*='Next']").first().click(); await sleep(900); }
+      await sleep(800); await c.close();
+    }
+  }
   for (const [w, per] of [[1440, 5], [1280, 5], [1024, 3], [768, 3], [390, 3]]) {
     const c = await b.newContext({ viewport: { width: w, height: 900 } }); const p = await c.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(String(e)));
     await p.goto(BASE + "/", { waitUntil: "load" }); await p.locator("#people").scrollIntoViewIfNeeded(); await sleep(900);
