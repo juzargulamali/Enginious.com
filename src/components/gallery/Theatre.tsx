@@ -4,7 +4,7 @@
 // inert, Escape closes, and the browser returns focus to the opener. We add: arrows and swipe (never while a player or zoom owns the gesture),
 // a filmstrip that keeps the active thumbnail in view, one player at a time (switching unmounts the old one), and Play only from a gesture.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { GalleryItem } from "@/lib/gallery";
+import { tileFit, type GalleryItem } from "@/lib/gallery";
 import { parseVideoUrl } from "@/lib/video";
 import { GImg, Still, PlayDisc, type Assets } from "./media";
 
@@ -126,7 +126,7 @@ export default function Theatre({ items, assets, index, title, onIndex: onIndexP
       {total > 1 && (
         <div className="xg-th-strip" ref={strip} role="group" aria-label="All media">
           {items.map((it, i) => (
-            <button key={it.ref} type="button" className="xg-th-thumb" style={{ ["--tr" as string]: Math.min(2.2, Math.max(0.5, it.stillRatio)) }} aria-current={i === index ? "true" : undefined} aria-label={`${it.kind === "film" ? "Film" : "Photograph"} ${i + 1}: ${it.caption || it.title || "no caption"}`} onClick={() => onIndex(i)} data-role={it.role}>
+            <button key={it.ref} type="button" className="xg-th-thumb" style={{ ["--tr" as string]: Math.min(2.2, Math.max(0.5, it.stillRatio)) }} data-fit={tileFit(it)} aria-current={i === index ? "true" : undefined} aria-label={`${it.kind === "film" ? "Film" : "Photograph"} ${i + 1}: ${it.caption || it.title || "no caption"}`} onClick={() => onIndex(i)} data-role={it.role}>
               <Still item={it} assets={assets} sizes="160px" />{it.kind === "film" && <i className="xg-th-mini" aria-hidden="true" />}
               {it.role === "main" && <i className="xg-diamond xg-th-flag" aria-hidden="true" />}
             </button>

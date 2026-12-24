@@ -3,7 +3,7 @@
 // only a note with level "block" stops publishing (publishItem applies the same rule on the server).
 import type { ContentType, Data, Field, TypeDef } from "./schema.ts";
 import { TYPE_DEFS } from "./schema.ts";
-import { sectorKey, sectorOptions, titleYearConflict, coverFor } from "../listing.ts";
+import { sectorKey, sectorOptions, titleYearConflict, coverFor, listingMedia } from "../listing.ts";
 import { industryOf, type IndustryDef } from "./dictionary.ts";
 import { countriesFromLocation, countryName } from "../../content/countries.ts";
 import { coverIdOf, parseVideoUrl } from "../video.ts";
@@ -47,7 +47,7 @@ function refNotes(fields: Field[], data: Data, ctx: ReviewContext, out: ReviewNo
 /** What a project's card and page can show, in the three ways the dashboard reports separately. */
 export function projectMediaState(data: Data, hasImage: (id: string) => boolean = () => true) {
   const video = s(data.video_url);
-  const cover = coverFor({ poster: coverIdOf(data), media: strs(data.media), parsed: video ? parseVideoUrl(video) : null }, hasImage);
+  const cover = coverFor({ poster: coverIdOf(data), media: listingMedia(data), parsed: video ? parseVideoUrl(video) : null }, hasImage);
   return { photos: strs(data.media).length, cover, video: !!video };
 }
 

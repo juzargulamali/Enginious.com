@@ -108,3 +108,11 @@ test("wide mosaic: an upright item takes the tall slot; the lead and the page or
   assert.deepEqual(assignSlots("six", [P, L, L, L, L, L]), [0, 1, 2, 3, 4, 5]); // an upright lead stays the lead
   assert.deepEqual(assignSlots("three", [L, P, L]), [0, 1, 2]);
 });
+
+import { listingMedia } from "./listing.ts";
+test("listingMedia: the earlier list when it has entries, else gallery photographs in STORED order (Make lead changes only gallery_order)", () => {
+  const stored = { gallery: [{ image: "a" }, { image: "b" }], gallery_order: [{ ref: "img:b" }, { ref: "img:a" }] };
+  assert.deepEqual(listingMedia(stored), ["a", "b"]);
+  assert.deepEqual(listingMedia({ ...stored, media: ["c"] }), ["c"]);
+  assert.deepEqual(listingMedia({}), []);
+});

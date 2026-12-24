@@ -8,6 +8,7 @@ import { onMap } from "@/content/mapProject";
 import { REGIONS, GENERAL_CONTACT, type RegionKey } from "@/content/site";
 import { IMAGES } from "@/content/images";
 import { publicUrl } from "@/lib/media";
+import { listingMedia } from "@/lib/listing";
 import type { Project } from "@/content/projects";
 import { coverIdOf, toVideoSpec } from "@/lib/video";
 import { REF_RE, type Framing } from "@/lib/gallery";
@@ -77,6 +78,12 @@ const galleryFramingOf = (v: unknown): Framing[] | undefined => {
 };
 
 export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentType>, media: MediaRow[], redirects: { source_path: string; target: string }[] = []): SiteContent {
+  // Only pictures a visitor may see enter the public projection (page data, listings, viewer): the built-in set and public media rows.
+  // The public read never returns private rows at all, so an id that is not on this list is private or missing and is dropped.
+  const visibleIds = new Set<string>(Object.keys(IMAGES));
+  for (const m of media) if (m.visibility === "public" && toImageAsset(m)) visibleIds.add(m.id);
+  const visible = { has: (id: string) => visibleIds.has(id) };
+  const onlyVisible = <T extends string>(ids: T[]) => ids.filter((i) => visible.has(i));
   const sources = {} as Record<ContentType, "cms" | "static">;
   const byType = {} as Record<ContentType, PublishedRow[]>;
   for (const t of CONTENT_TYPES) {
@@ -115,11 +122,11 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     outcomes: recs(r.data.outcomes).filter((o) => o.verified === true && str(o.label) && str(o.value)).map((o) => ({ label: String(o.label), value: String(o.value), source: str(o.source) })),
     projectType: PROJECT_TYPES.has(String(r.data.project_type)) ? String(r.data.project_type) : undefined,
     partnerAttribution: str(r.data.partner_attribution), concept: str(r.data.concept), solution: str(r.data.solution), scope: strs(r.data.scope), execution: str(r.data.execution), results: str(r.data.results),
-    gallery: recs(r.data.gallery).map((g) => ({ id: str(g.image) ?? "", caption: str(g.caption) })).filter((g) => g.id),
+    gallery: recs(r.data.gallery).map((g) => ({ id: str(g.image) ?? "", caption: str(g.caption) })).filter((g) => g.id && visible.has(g.id)),
     videos: galleryVideos(r.data.videos), galleryOrder: galleryOrderOf(r.data.gallery_order), galleryFraming: galleryFramingOf(r.data.gallery_framing),
     related: rel.list(r.data, "related", "project").filter((x) => x !== r.slug),
     // `media` feeds the card cover and older page code: the earlier list, or the gallery photographs when only the gallery is filled.
-    media: strs(r.data.media).length ? strs(r.data.media) : recs(r.data.gallery).map((g) => str(g.image) ?? "").filter(Boolean), cover: coverIdOf(r.data), video: toVideoSpec(r.data), featured: r.featured, seo: seoOf(r.data),
+    media: onlyVisible(listingMedia(r.data)), cover: coverIdOf(r.data), video: toVideoSpec(r.data), featured: r.featured, seo: seoOf(r.data),
   }));
 
   const techCategories = effectiveTechCategories(initialised.has("setting"), sd);
@@ -143,7 +150,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     related: rel.list(r.data, "related", "technology").filter((x) => x !== r.slug),
     projects: rel.list(r.data, "projects", "project"), detailed: r.data.detailed === true, description: str(r.data.description), useCases: strs(r.data.use_cases),
     specs: recs(r.data.specs).filter((s) => s.confirmed === true && str(s.label) && str(s.value)).map((s) => ({ label: String(s.label), value: String(s.value), unit: str(s.unit) })),
-    media: strs(r.data.media).length ? strs(r.data.media) : recs(r.data.gallery).map((g) => str(g.image) ?? "").filter(Boolean), gallery: recs(r.data.gallery).map((g) => ({ id: str(g.image) ?? "", caption: str(g.caption) })).filter((g) => g.id), videos: galleryVideos(r.data.videos), galleryOrder: galleryOrderOf(r.data.gallery_order), galleryFraming: galleryFramingOf(r.data.gallery_framing), cover: coverIdOf(r.data), video: toVideoSpec(r.data), showcaseImage: str(r.data.showcase_image), showcaseAnimation: str(r.data.showcase_animation), showcaseScale: num(r.data.showcase_scale), showcaseY: num(r.data.showcase_y), cardStyle: str(r.data.card_style), demoType: str(r.data.demo_type), demoHidden: r.data.demo_hidden === true, demoMedia: strs(r.data.demo_media), featured: r.featured, seo: seoOf(r.data),
+    media: onlyVisible(listingMedia(r.data)), gallery: recs(r.data.gallery).map((g) => ({ id: str(g.image) ?? "", caption: str(g.caption) })).filter((g) => g.id && visible.has(g.id)), videos: galleryVideos(r.data.videos), galleryOrder: galleryOrderOf(r.data.gallery_order), galleryFraming: galleryFramingOf(r.data.gallery_framing), cover: coverIdOf(r.data), video: toVideoSpec(r.data), showcaseImage: str(r.data.showcase_image), showcaseAnimation: str(r.data.showcase_animation), showcaseScale: num(r.data.showcase_scale), showcaseY: num(r.data.showcase_y), cardStyle: str(r.data.card_style), demoType: str(r.data.demo_type), demoHidden: r.data.demo_hidden === true, demoMedia: strs(r.data.demo_media), featured: r.featured, seo: seoOf(r.data),
     // Curated combinations and incompatibilities follow the stable identity of the linked technology, like every other link.
     finder: techFit(r.data, rel.list(r.data, "pairs_with", "technology").filter((x) => x !== r.slug), rel.list(r.data, "avoid_with", "technology").filter((x) => x !== r.slug)),
   }));
@@ -183,7 +190,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
           servicesLocal: rel.list(r.data, "services_local", "solution"), servicesDubai: rel.list(r.data, "services_dubai", "solution"),
           process: recs(r.data.process).filter((p) => str(p.title)).map((p) => ({ title: String(p.title), body: str(p.body) })),
           ctaTitle: str(r.data.cta_title), ctaText: str(r.data.cta_text),
-          technologies: rel.list(r.data, "technologies", "technology"), industries: strs(r.data.industries), team: rel.list(r.data, "team", "person"), media: strs(r.data.media),
+          technologies: rel.list(r.data, "technologies", "technology"), industries: strs(r.data.industries), team: rel.list(r.data, "team", "person"), media: onlyVisible(strs(r.data.media)),
         }
       : { ...base, capabilities: [], projects: [], facts: [], servicesLocal: [], servicesDubai: [], process: [], technologies: [], industries: [], team: [], media: [] }; // fixed routes always exist
   }
@@ -213,7 +220,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   const solutions: Solution[] = byType.solution.map((r) => ({
     slug: r.slug, title: r.title, summary: str(r.data.summary) ?? "", body: str(r.data.body), benefits: strs(r.data.benefits),
     process: recs(r.data.process).map((p) => ({ title: str(p.title) ?? "", body: str(p.body) })).filter((p) => p.title),
-    technologies: rel.list(r.data, "technologies", "technology"), projects: rel.list(r.data, "projects", "project"), media: strs(r.data.media), order: r.sort_order, featured: r.featured,
+    technologies: rel.list(r.data, "technologies", "technology"), projects: rel.list(r.data, "projects", "project"), media: onlyVisible(strs(r.data.media)), order: r.sort_order, featured: r.featured,
     kind: ["event", "centre", "permanent"].includes(String(r.data.kind)) ? String(r.data.kind) : undefined, audience: strs(r.data.audience), applications: strs(r.data.applications), ctaLabel: str(r.data.cta_label),
   }));
   const articles: Article[] = byType.article.map((r) => ({

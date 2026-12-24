@@ -75,7 +75,7 @@ test("the public mapping shows only public tags, verified figures and confirmed 
     row("project", "fair", { summary: "s", project_type: "event", technologies: ["keeper"], related: ["fair"], gallery: [{ image: "g1", caption: "On site" }, { caption: "no image" }], outcomes: [{ label: "Visitors", value: "12,000", verified: true }, { label: "Guess", value: "1", verified: false }], videos: [{ title: "Film", video_url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }, { title: "Bad", video_url: "https://example.com/x" }] }),
     row("faq", "q1", { answer: "a", technologies: ["keeper", "missing"], regions: ["ksa", "moon"] }),
     row("client", "acme", { relationship: "partner", attribution: "Partner", logo_dark: "ld" }, true),
-  ], new Set(["setting", "technology", "project", "faq", "client"]) as never, []);
+  ], new Set(["setting", "technology", "project", "faq", "client"]) as never, [{ id: "g1", kind: "image", status: "ready", storage_path: "images/g1/img", width: 1600, height: 900, focal_x: 0.5, focal_y: 0.5, alt: null, caption: null, credit: null, source_url: null, licence: null, mime: "image/webp", variants: [1600], visibility: "public" } as never]);
   const k = c.technologies.find((t) => t.slug === "keeper")!;
   assert.deepEqual(k.tags, ["sports"]); assert.deepEqual(k.eventTypes, ["event"]); assert.deepEqual(k.markets, ["uae"]); assert.deepEqual(k.related, ["wall"]);
   assert.deepEqual(k.specs, [{ label: "Footprint", value: "3 x 2", unit: "m" }]);
@@ -100,4 +100,11 @@ test("editor rules: duplicate tags are refused, unknown tag keys are kept, appro
   // Nothing new is required to publish: a simple project still needs only its summary.
   assert.deepEqual(validateForPublish(TYPE_DEFS.project, "P", { summary: "s" }), {});
   assert.deepEqual(validateForPublish(TYPE_DEFS.technology, "T", { summary: "s", category: "ai" }), {});
+});
+
+test("public projection: a photograph that is not public (private, or no public row) never reaches a record's gallery or card list", () => {
+  const mk = (id: string, visibility: string) => ({ id, kind: "image", status: "ready", storage_path: `images/${id}/img`, width: 1600, height: 900, focal_x: 0.5, focal_y: 0.5, alt: null, caption: null, credit: null, source_url: null, licence: null, mime: "image/webp", variants: [1600], visibility }) as never;
+  const row = (type: string, slug: string, data: Record<string, unknown>): PublishedRow => ({ item_id: `id-${slug}`, type: type as never, locale: "en", slug, title: slug, data, sort_order: 0, featured: false, version: 1, published_at: "2026-01-01T00:00:00Z" });
+  const c = assemble([row("project", "fair", { summary: "s", gallery: [{ image: "hid" }, { image: "ok" }, { image: "gone" }] })], new Set(["project"]) as never, [mk("hid", "private"), mk("ok", "public")]);
+  const pr = c.projects[0]!; assert.deepEqual((pr.gallery ?? []).map((g) => g.id), ["ok"]); assert.deepEqual(pr.media, ["ok"]);
 });

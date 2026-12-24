@@ -9,6 +9,7 @@ import { TechStage } from "@/components/gallery/TechStage";
 import { buildGallery, FILM_FORMATS, FIT_OPTIONS, MAIN_FILM, surfaceNote, type Framing, type GalleryItem } from "@/lib/gallery";
 import { addFilm, addPhotos, docRefs, filmRefs, photoRefs, lead, moveBy, move, patchFraming, removeRef, replacePhoto, resetFraming, setCaption, setFilmPoster, setFilmTitle, setFilmUrl, reusePhoto, withOrder, type Doc, type FilmRow, type PhotoRow } from "@/lib/gallery-edit";
 import type { GalleryAsset, GalleryData } from "@/lib/gallery-data";
+import { listingMedia } from "@/lib/listing";
 import { cardCover, coverIdOf, parseVideoUrl, toVideoSpec } from "@/lib/video";
 import { GImg } from "@/components/gallery/media";
 import { AddSeveral } from "./fields/Fields";
@@ -30,6 +31,9 @@ function readDoc(d: Rec): Doc {
   const framing: Framing[] = recs(d.gallery_framing).map((r) => ({ ref: s(r.ref) ?? "", poster: s(r.poster), format: s(r.format) as Framing["format"], fit: s(r.fit) as Framing["fit"], fx: n(r.fx), fy: n(r.fy), alt: s(r.alt), caption: s(r.caption), seconds: n(r.seconds) })).filter((f) => f.ref);
   return { photos, films, hasMain: !!toVideoSpec(d), order, framing };
 }
+/** The five stored fields this panel writes, and one comparable signature of them (a missing list and an empty one are the same). */
+const snapOf = (d: Rec): Rec => ({ gallery: d.gallery, media: d.media, videos: d.videos, gallery_order: d.gallery_order, gallery_framing: d.gallery_framing });
+const sigOf = (d: Rec) => JSON.stringify(["gallery", "media", "videos", "gallery_order", "gallery_framing"].map((k) => (Array.isArray(d[k]) ? d[k] : [])));
 const strip = <T extends Rec>(o: T): Rec => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ""));
 
 export function ExperienceGallery({ kind, title, data, setData, media, renderField, statusText }: {
@@ -43,7 +47,7 @@ export function ExperienceGallery({ kind, title, data, setData, media, renderFie
   const [urlDraft, setUrlDraft] = useState<Record<string, string>>({});
   const [addingFilm, setAddingFilm] = useState(false);
   const [film, setFilm] = useState({ url: "", title: "" });
-  const [undo, setUndo] = useState<{ label: string; patch: Rec } | null>(null);
+  const [undo, setUndo] = useState<{ label: string; patch: Rec; after: string } | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
   const [live, setLive] = useState("");
   const byId = useMemo(() => new Map(media.map((m) => [m.id, m])), [media]);
@@ -54,7 +58,8 @@ export function ExperienceGallery({ kind, title, data, setData, media, renderFie
     return buildGallery({
       video: toVideoSpec(data), videos: doc.films.map((f) => ({ uid: f.uid, title: f.title, video: toVideoSpec({ video_url: f.video_url, video_poster: f.video_poster })! })).filter((f) => f.video),
       photos: doc.photos.map((p) => ({ id: p.image, caption: p.caption })), cover: coverIdOf(data), order: doc.order, framing: doc.framing,
-      pic: (id) => { const m = byId.get(id); return m && isPublic(id) ? { width: m.width!, height: m.height!, focal: m.focal ?? [0.5, 0.5], alt: m.alt } : undefined; },
+      // Photographs that visitors cannot see (private or missing in Media) stay in the editing list as placeholders, so they can be repaired in place. They never reach the preview or the page.
+      pic: (id) => { const m = byId.get(id); if (m && isPublic(id)) return { width: m.width!, height: m.height!, focal: m.focal ?? [0.5, 0.5], alt: m.alt }; return doc.photos.some((p) => p.image === id) ? { width: 1, height: 1, focal: [0.5, 0.5] as [number, number] } : undefined; },
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, byId]);
@@ -65,18 +70,20 @@ export function ExperienceGallery({ kind, title, data, setData, media, renderFie
 
   /** Writes a document back to the stored fields. The order is stored in full, so nothing re-sorts itself later. */
   const commit = (next: Doc, label?: string) => {
-    const before = { gallery: data.gallery, media: data.media, videos: data.videos, gallery_order: data.gallery_order, gallery_framing: data.gallery_framing };
+    const before = snapOf(data);
     const ord = [...implicit.filter((r) => displayed.indexOf(r) === 0), ...next.order.filter((r) => !implicit.includes(r))];
-    setData("gallery", next.photos.map((p) => strip({ image: p.image, caption: p.caption })));
+    const gallery = next.photos.map((p) => strip({ image: p.image, caption: p.caption }));
     // One editing route: the earlier media list is copied into Photo gallery by the first edit, and is cleared when the gallery ends up empty, so a removed picture can never come back from it.
-    if (Array.isArray(data.media) && (data.media as unknown[]).length && (!recs(data.gallery).length || next.photos.length === 0)) setData("media", []);
-    setData("videos", next.films.map((f) => strip({ uid: f.uid, title: f.title, video_url: f.video_url, video_poster: f.video_poster })));
-    setData("gallery_order", ord.map((ref) => ({ ref })));
-    setData("gallery_framing", next.framing.map((f) => strip(f as unknown as Rec)));
-    if (label) setUndo({ label, patch: before });
+    const clearLegacy = Array.isArray(data.media) && (data.media as unknown[]).length && (!recs(data.gallery).length || next.photos.length === 0);
+    const videos = next.films.map((f) => strip({ uid: f.uid, title: f.title, video_url: f.video_url, video_poster: f.video_poster }));
+    const gallery_order = ord.map((ref) => ({ ref })); const gallery_framing = next.framing.map((f) => strip(f as unknown as Rec));
+    setData("gallery", gallery); if (clearLegacy) setData("media", []); setData("videos", videos); setData("gallery_order", gallery_order); setData("gallery_framing", gallery_framing);
+    // Undo is only ever offered for the state this change produced: any later edit (here, on another tab, or elsewhere in the form) withdraws it, so it can never overwrite newer work.
+    if (label) setUndo({ label, patch: before, after: sigOf({ gallery, media: clearLegacy ? [] : data.media, videos, gallery_order, gallery_framing }) });
+    else if (undo) setUndo(null);
   };
   const reorder = (order: string[], ref: string, what: string) => { commit({ ...doc, order }); setLive(`${what}. Now item ${order.indexOf(ref) + 1} of ${order.length}.`); };
-  const undoNow = () => { if (!undo) return; for (const [k, v] of Object.entries(undo.patch)) setData(k, v ?? []); setUndo(null); };
+  const undoNow = () => { if (!undo || undo.after !== sigOf(snapOf(data))) { setUndo(null); return; } for (const [k, v] of Object.entries(undo.patch)) setData(k, v ?? []); setUndo(null); };
 
   const pRefs = photoRefs(doc.photos);
   const captionOf = (ref: string) => doc.photos[pRefs.indexOf(ref)]?.caption ?? "";
@@ -84,17 +91,19 @@ export function ExperienceGallery({ kind, title, data, setData, media, renderFie
   const patch = (ref: string, p: Partial<Framing>) => commit({ ...doc, framing: patchFraming(doc.framing, ref, p) });
   const shown = items.filter((i) => (tab === "more" ? i.kind === "film" && i.ref !== MAIN_FILM : true));
   const legacyIds = Array.isArray(data.media) ? (data.media as unknown[]).filter((x): x is string => typeof x === "string" && !!x) : [];
-  const hiddenPhotos = doc.photos.filter((p) => !isPublic(p.image)); // listed but never shown to visitors
+  const unavailable = (it: GalleryItem) => it.kind === "photo" && !!it.image && !isPublic(it.image); // listed for repair, never shown to visitors
+  const publicItems = items.filter((i) => !unavailable(i));
+  const hiddenPhotos = doc.photos.filter((p) => !isPublic(p.image));
 
   const previewData: GalleryData = useMemo(() => {
     const assets: Record<string, GalleryAsset> = {};
-    for (const it of items) if (it.image && byId.get(it.image) && isPublic(it.image)) { const m = byId.get(it.image)!; assets[it.image] = { src: m.src!, widths: m.widths ?? [], width: m.width!, height: m.height!, focal: m.focal ?? [0.5, 0.5], alt: m.alt }; }
-    return { items, assets };
+    for (const it of publicItems) if (it.image && byId.get(it.image) && isPublic(it.image)) { const m = byId.get(it.image)!; assets[it.image] = { src: m.src!, widths: m.widths ?? [], width: m.width!, height: m.height!, focal: m.focal ?? [0.5, 0.5], alt: m.alt }; }
+    return { items: publicItems, assets };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, byId]);
 
-  const label = (it: GalleryItem, i: number) => `${i + 1}. ${it.caption || it.title || (it.kind === "film" ? (it.ref === MAIN_FILM ? "Main video" : "Video") : byId.get(it.image ?? "")?.alt || "Photograph")}`;
-  const thumbOf = (it: GalleryItem) => { const m = it.image ? byId.get(it.image) : undefined; return m?.thumb ?? null; };
+  const label = (it: GalleryItem, i: number) => unavailable(it) ? `${i + 1}. Unavailable photograph${it.caption ? ` (${it.caption})` : ""}` : `${i + 1}. ${it.caption || it.title || (it.kind === "film" ? (it.ref === MAIN_FILM ? "Main video" : "Video") : byId.get(it.image ?? "")?.alt || "Photograph")}`;
+  const thumbOf = (it: GalleryItem) => { if (unavailable(it)) return null; const m = it.image ? byId.get(it.image) : undefined; return m?.thumb ?? null; };
 
   // ---- the selected item's controls (plain functions, not components: they use the panel's state and must not remount while typing)
   const surface = kind === "project" ? "work-tile" : "tech-previews";
@@ -114,6 +123,13 @@ export function ExperienceGallery({ kind, title, data, setData, media, renderFie
   };
   const photoDetail = (it: GalleryItem) => {
     const fr = frame(it.ref);
+    if (unavailable(it)) return (<>
+      <p className="adm-help" data-repair>Visitors cannot see this photograph (private or missing in Media). Replace it with a public photograph, or remove this reference. Its place, caption and settings are kept until you do. The original file in Media is not touched.</p>
+      <label>Caption<input type="text" maxLength={200} value={captionOf(it.ref)} onChange={(e) => commit(setCaption(doc, it.ref, e.target.value))} /></label>
+      <label>Replace with a public photograph<select value="" data-f="repair-replace" onChange={(e) => { if (e.target.value) { commit(replacePhoto(doc, it.ref, e.target.value)); setLive("Photograph replaced. Its place, caption and settings were kept."); } }}>
+        <option value="">Choose from Media…</option>{media.filter((m) => m.kind !== "document" && isPublic(m.id)).map((m) => <option key={m.id} value={m.id}>{m.alt || m.title || m.id}</option>)}
+      </select></label>
+    </>);
     return (<>
       {framingControls(it, kind === "project" ? "Display in the gallery tile" : "Display in the side previews")}
       {kind === "technology" && <p className="adm-help" data-surface-help>On a technology page the main stage and full screen always show the whole picture at its own shape. Fill changes only the side previews.</p>}
@@ -156,7 +172,7 @@ export function ExperienceGallery({ kind, title, data, setData, media, renderFie
     </>);
   };
 
-  const sel = items.find((i) => i.ref === open) ?? null; const selIdx = sel ? items.indexOf(sel) : 0;
+  const sel = items.find((i) => i.ref === open) ?? null; const selP = sel && !unavailable(sel) ? sel : null; const selIdx = selP ? publicItems.indexOf(selP) : 0;
   const choose = (ref: string | null) => { setOpen(ref); if (ref) window.requestAnimationFrame(() => document.querySelector(`[data-live-preview] .xg-tile[data-ref="${ref}"]`)?.scrollIntoView({ block: "nearest" })); };
   const tabs: [Tab, string][] = [["cover", "Cover"], ["main", "Main video"], ["gallery", "Gallery"], ["more", "More videos"]];
   const filmOk = !film.url || !!parseVideoUrl(film.url);
@@ -193,7 +209,7 @@ export function ExperienceGallery({ kind, title, data, setData, media, renderFie
                   const isOpen = open === it.ref; const fr = frame(it.ref); const full = displayed.indexOf(it.ref);
                   const isFilm = it.kind === "film"; const priv = !isFilm && it.image && !isPublic(it.image);
                   return (
-                    <li key={it.ref} className="xeg-row" data-ref={it.ref} data-open={isOpen || undefined} data-dragging={drag === it.ref || undefined}
+                    <li key={it.ref} className="xeg-row" data-ref={it.ref} data-unavailable={priv || undefined} data-open={isOpen || undefined} data-dragging={drag === it.ref || undefined}
                       onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); if (drag && drag !== it.ref) reorder(move(displayed, drag, full), drag, "Moved"); setDrag(null); }}>
                       <div className="xeg-rowbar">
                         <span className="xeg-handle" draggable aria-hidden="true" onDragStart={(e) => { setDrag(it.ref); e.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => setDrag(null)} title="Drag to reorder">⋮⋮</span>
@@ -204,16 +220,16 @@ export function ExperienceGallery({ kind, title, data, setData, media, renderFie
                           <button type="button" className="adm-btn adm-btn-sm" aria-label={`Move ${label(it, full)} down`} disabled={full === displayed.length - 1} onClick={() => reorder(moveBy(displayed, it.ref, 1), it.ref, "Moved down")}>↓</button>
                         </span>
                       </div>
-                      {priv && <p className="adm-alert adm-alert-warn" role="status" data-warn="private">This photograph is private or missing from Media, so visitors do not see it. Set it to Public in Media, or replace it.</p>}
+                      {priv && <p className="adm-alert adm-alert-warn" role="status" data-warn="private">This photograph is private or missing in Media, so visitors do not see it. Open the row to replace it or remove the reference.</p>}
                       {isOpen && (
                         <div className="xeg-detail" data-detail>
                           {isFilm ? filmDetail(it) : photoDetail(it)}
                           <span className="xeg-row-actions">
-                            <button type="button" className="adm-btn adm-btn-sm" disabled={it.ref === displayed[0]} onClick={() => reorder(lead(displayed, it.ref), it.ref, "Made the lead")}>Make lead</button>
-                            {!isFilm && known.has(it.ref) && <button type="button" className="adm-btn adm-btn-sm" onClick={() => commit(reusePhoto(doc, it.ref))}>Use again</button>}
-                            <button type="button" className="adm-btn adm-btn-sm" onClick={() => commit({ ...doc, framing: resetFraming(doc.framing, it.ref) })} disabled={!fr}>Reset to automatic</button>
+                            {!unavailable(it) && <button type="button" className="adm-btn adm-btn-sm" disabled={it.ref === displayed[0]} onClick={() => reorder(lead(displayed, it.ref), it.ref, "Made the lead")}>Make lead</button>}
+                            {!isFilm && !unavailable(it) && known.has(it.ref) && <button type="button" className="adm-btn adm-btn-sm" onClick={() => commit(reusePhoto(doc, it.ref))}>Use again</button>}
+                            {!unavailable(it) && <button type="button" className="adm-btn adm-btn-sm" onClick={() => commit({ ...doc, framing: resetFraming(doc.framing, it.ref) })} disabled={!fr}>Reset to automatic</button>}
                             {it.ref === MAIN_FILM ? <button type="button" className="adm-btn adm-btn-sm" onClick={() => setTab("main")}>Edit link in Main video</button>
-                              : known.has(it.ref) ? <button type="button" className="adm-btn adm-btn-sm adm-btn-danger" onClick={() => { commit(removeRef(doc, it.ref), "Removed"); setOpen(null); setLive("Removed. You can undo this."); }}>Remove</button>
+                              : known.has(it.ref) ? <button type="button" className="adm-btn adm-btn-sm adm-btn-danger" onClick={() => { commit(removeRef(doc, it.ref), "Removed"); setOpen(null); setLive("Removed. You can undo this."); }}>{unavailable(it) ? "Remove reference" : "Remove"}</button>
                               : <span className="adm-help">Set on the Cover tab.</span>}
                           </span>
                         </div>
@@ -222,7 +238,7 @@ export function ExperienceGallery({ kind, title, data, setData, media, renderFie
                   );
                 })}
               </ol>
-              {undo && <p className="adm-note" role="status" data-undo>{undo.label} one item. <button type="button" className="adm-btn adm-btn-sm" onClick={undoNow}>Undo</button></p>}
+              {undo && undo.after === sigOf(snapOf(data)) && <p className="adm-note" role="status" data-undo>{undo.label} one item. <button type="button" className="adm-btn adm-btn-sm" onClick={undoNow}>Undo</button></p>}
               {hiddenPhotos.length > 0 && <p className="adm-help" data-hidden-count>{hiddenPhotos.length} photograph{hiddenPhotos.length === 1 ? " is" : "s are"} not shown to visitors (private or missing in Media).</p>}
               <details className="xeg-legacy" open={(recs(data.gallery).length === 0 && legacyIds.length > 0) || undefined} data-legacy-media>
                 <summary>{legacyIds.length > 0 ? `Earlier media list (${legacyIds.length}, read only)` : "Where photographs come from"}</summary>
@@ -231,7 +247,7 @@ export function ExperienceGallery({ kind, title, data, setData, media, renderFie
                     ? `This ${kind} still uses the earlier photo list. The first change in this panel copies it into Photo gallery, in the same order, and clears the earlier list. Nothing is lost.`
                     : "The Photo gallery above is what visitors see. This earlier list is kept untouched for older cards and is not shown on the page. Remove an item there only by editing Photo gallery."}</p>
                   <ul className="xeg-legacy-list">{legacyIds.map((id, i) => <li key={`${id}${i}`}>{byId.get(id)?.alt || byId.get(id)?.title || id}{byId.get(id) && !isPublic(id) ? " (private)" : ""}</li>)}</ul>
-                  {recs(data.gallery).length > 0 && <button type="button" className="adm-btn adm-btn-sm" data-stop-legacy onClick={() => { const before = { media: data.media }; setData("media", []); setUndo({ label: "Cleared the earlier list for", patch: before }); }}>Stop keeping the earlier list</button>}
+                  {recs(data.gallery).length > 0 && <button type="button" className="adm-btn adm-btn-sm" data-stop-legacy onClick={() => { const before = snapOf(data); setData("media", []); setUndo({ label: "Cleared the earlier list for", patch: before, after: sigOf({ ...snapOf(data), media: [] }) }); }}>Stop keeping the earlier list</button>}
                 </>)}
                 <p className="adm-help" data-field="media">Photographs must be uploaded in Media first. A Google Drive or SharePoint page cannot be used as a photograph.</p>
               </details>
@@ -250,14 +266,14 @@ export function ExperienceGallery({ kind, title, data, setData, media, renderFie
             <span role="group" aria-label="Preview size"><button type="button" aria-pressed={view === "desktop"} onClick={() => setView("desktop")}>Desktop</button><button type="button" aria-pressed={view === "phone"} onClick={() => setView("phone")}>Phone</button></span>
           </div>
           <p className="adm-help" data-preview-note aria-live="polite">{pvMode === "card"
-            ? "Listing card: the cover is cropped to a 3:2 frame on the Work and Technologies lists. Choose it on the Cover tab; it is separate from the gallery."
+            ? "Listing card: the cover is cropped to a 3:2 frame on the Work and Technologies lists. Choose it on the Cover tab; it is separate from the gallery. Without a Card cover, the list uses the first usable photograph in the order photographs were added: Make lead changes the detail page gallery only."
             : pvMode === "full"
-              ? `Full screen: ${sel ? `item ${selIdx + 1}` : "the first item"} is always shown complete, never cropped.`
-              : sel ? `Selected: ${label(sel, selIdx)}. ${sel.kind === "photo" ? surfaceNote(sel, surface) : surfaceNote(sel, surface)}` : "Choose a row to see exactly where it sits. Full screen always shows the complete frame."}</p>
+              ? (sel && !selP ? "The selected photograph is unavailable to visitors, so there is nothing to show. Repair it in the list." : `Full screen: ${selP ? `item ${selIdx + 1}` : "the first item"} is always shown complete, never cropped.`)
+              : sel && !selP ? `Selected: ${label(sel, items.indexOf(sel))}. Visitors cannot see this photograph (private or missing in Media), so it is not in the preview. Replace it or remove the reference.` : selP ? `Selected: ${label(selP, selIdx)}. ${surfaceNote(selP, surface)}` : "Choose a row to see exactly where it sits. Full screen always shows the complete frame."}</p>
           <Scaled width={view === "desktop" ? 1160 : 358}>
-            {pvMode === "card" ? <ListingCard title={title} data={data} byId={byId} isPublic={isPublic} galleryIds={items.filter((i) => i.kind === "photo" && i.image).map((i) => i.image!)} />
-              : pvMode === "full" ? (items.length ? <FullFrame item={sel ?? items[0]} previewData={previewData} /> : <p className="adm-help" style={{ padding: 24 }}>Nothing to preview yet.</p>)
-              : items.length ? (kind === "project" ? <WorkGallery data={previewData} title={title || "Untitled"} previewOnly selectedRef={sel?.ref} /> : <TechStage key={sel?.ref ?? "none"} data={previewData} title={title || "Untitled"} previewOnly startAt={selIdx} />)
+            {pvMode === "card" ? <ListingCard title={title} data={data} byId={byId} isPublic={isPublic} />
+              : pvMode === "full" ? (publicItems.length ? <FullFrame item={selP ?? publicItems[0]} previewData={previewData} /> : <p className="adm-help" style={{ padding: 24 }}>Nothing to preview yet.</p>)
+              : publicItems.length ? (kind === "project" ? <WorkGallery data={previewData} title={title || "Untitled"} previewOnly selectedRef={selP?.ref} /> : <TechStage key={selP?.ref ?? "none"} data={previewData} title={title || "Untitled"} previewOnly startAt={selIdx} />)
               : <p className="adm-help" style={{ padding: 24 }}>Nothing to preview yet.</p>}
           </Scaled>
         </aside>
@@ -294,8 +310,8 @@ function FrameNote({ item, surface }: { item: GalleryItem; surface: "work-tile" 
 }
 
 /** The listing card as visitors see it on the Work or Technologies list: the cover cropped to 3:2, or the provider thumbnail, or the branded panel. */
-function ListingCard({ title, data, byId, isPublic, galleryIds }: { title: string; data: Rec; byId: Map<string, MediaOption>; isPublic: (id: string) => boolean; galleryIds: string[] }) {
-  const media = Array.isArray(data.media) && (data.media as unknown[]).length ? (data.media as unknown[]).filter((x): x is string => typeof x === "string") : galleryIds;
+function ListingCard({ title, data, byId, isPublic }: { title: string; data: Rec; byId: Map<string, MediaOption>; isPublic: (id: string) => boolean }) {
+  const media = listingMedia(data); // the same list the public listings use
   const cover = cardCover({ cover: coverIdOf(data), video: toVideoSpec(data), media }, isPublic);
   const m = cover.kind === "image" ? byId.get(cover.id) : undefined;
   return (
