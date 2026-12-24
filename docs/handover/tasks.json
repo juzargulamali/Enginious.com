@@ -1,5 +1,5 @@
 {
- "updated": "21 December 2026",
+ "updated": "24 December 2026",
  "roles": {
   "OWN": "Owner (Juzar)",
   "CON": "Content and marketing",
@@ -831,26 +831,26 @@
    "id": "OWN-E06-1",
    "p": "P2",
    "role": "OWN",
-   "record": "Experience gallery (Work and Technologies): review of the draft PR and evidence",
-   "path": "Draft PR evidence pack",
-   "source": "Enhancement 06 draft PR",
-   "steps": "Review the comparison sheet and recordings. Check on a real iPhone and an Android phone, and with a real YouTube and Google Drive video, because those could not be tested in the build environment. Approve or send corrections.",
-   "accept": "Review recorded on the PR.",
+   "record": "Experience gallery (Work and Technologies): real-device and provider checks on the released site",
+   "path": "Production site (https://enginious-com.vercel.app), read-only",
+   "source": "Enhancement 06, merged (PR #34, `50c089f`)",
+   "steps": "Check on a real iPhone and an Android phone, in Safari and Firefox, and with a real YouTube and Google Drive video: open a Work page that has a gallery, open the viewer, use arrows, Escape and swipe, confirm focus returns and only one film plays. When a Technology has two or more items, check the stage as well. These could not be tested in the build environment (media and YouTube hosts were blocked there). Report what you find; nothing here needs a CMS change.",
+   "accept": "Results noted on the record or in the handover; any defect reported.",
    "proof": "",
-   "dep": "Enhancement 06 draft PR open",
+   "dep": "Enhancement 06 merged and deployed (done); content with several items entered",
    "status": "Open"
   },
   {
    "id": "TEAM-E06-1",
    "p": "P3",
-   "role": "TEAM",
+   "role": "CON",
    "record": "Vertical videos and film lengths",
    "path": "Project or Technology > Experience gallery",
    "source": "Own video library",
-   "steps": "Where a video is vertical but is not a YouTube Short, open its row in Experience gallery and set Format to Portrait 9:16. Enter a film length only when you know it. No migration of existing media is needed.",
+   "steps": "Where a video is vertical but is not a YouTube Short, open its row in Experience gallery and set Format to Portrait 9:16. Enter a film length only when you know it. No migration of existing media is needed. Existing photographs and films keep working without any change.",
    "accept": "Vertical films show in a portrait frame; no length is guessed.",
    "proof": "",
-   "dep": "Enhancement 06 merged and published",
+   "dep": "Enhancement 06 merged (done); change goes live when you publish",
    "status": "Open"
   }
  ],
