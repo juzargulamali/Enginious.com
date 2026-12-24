@@ -266,6 +266,8 @@ Not repeated: the 61-step browser regression (only read-only SQL, tests and docs
 
 
 ## Enhancement 06 (24 December 2026): experience gallery for Work and Technologies, DRAFT PR, not merged, no hosted change
+
+**Review pass.** Before: `e06-framing-e2e` failed 7 assertions on the original code (slider moves changed no pixel). After: all pass. New suites `e06-framing-e2e` (pixel proof, CMS preview and page), `e06-edges-e2e` (105 tiles, 90 viewer views, all four edge marks), `e06-layout-e2e` (sizes 1 to 12+, tall/wide/mixed, single-item viewer, Technology portrait/landscape/portrait, swipe, no autoplay), `e06-video-editor-e2e` (poster, link replacement, private poster, publish, legacy media; administrator and editor; project and technology). The full `final-regression.sh` is the run of record (see the evidence pack). One earlier failure, `logo-display-e2e` (a React #418 hydration message on a client record page) did not reproduce on an exact rerun (176 passed); it is reported as not reproduced, not as explained.
 Baseline `6b24b5a` (main). All runs local (Postgres stand-in :54329, Supabase mock, app :3300; baseline app :3301 for the comparison). Media are labelled synthetic fixtures (`scripts/test/e06-fixtures.cjs`); no stock images.
 
 **Final regression** (`scripts/test/final-regression.sh`, runner exit status and log contents both checked): the first complete run had 8 failing steps. Causes and outcomes:

@@ -29,6 +29,20 @@ async function geo(p) {
     // sizes covered?
     await ctx.close();
   }
+  // Theatre with a single item (Films filter, one-photo page): the stage must have a real size (regression found with realistic evidence)
+  for (const vw of [1440, 390]) {
+    const cx = await b.newContext({ viewport: { width: vw, height: 900 } }); await routeFixtureMedia(cx); const q = await cx.newPage();
+    await q.goto(`${BASE}/work/fahid-island`, { waitUntil: "load" }); await sleep(800);
+    await q.getByRole("button", { name: /^Films$/ }).click().catch(() => q.getByRole("tab", { name: /Films/ }).click()); await sleep(400);
+    await q.locator(".xg-tile").first().click(); await q.waitForSelector("dialog.xg-th[open]"); await sleep(900);
+    const r = await q.locator("dialog.xg-th .xg-film").evaluate((e) => { const b = e.getBoundingClientRect(); return { w: b.width, h: b.height }; });
+    ok(r.w > 200 && r.h > 100, `${vw}px: a single film in the Films filter has a real frame in the viewer (${Math.round(r.w)}x${Math.round(r.h)})`);
+    await cx.close();
+    const cy = await b.newContext({ viewport: { width: vw, height: 900 } }); await routeFixtureMedia(cy); const q2 = await cy.newPage();
+    await q2.goto(`${BASE}/work/world-defense-show`, { waitUntil: "load" }); await sleep(800); await q2.locator(".xg-tile").first().click(); await q2.waitForSelector("dialog.xg-th[open]"); await sleep(700);
+    const r2 = await q2.locator("dialog.xg-th .xg-th-photo, dialog.xg-th .xg-film").first().evaluate((e) => { const b = e.getBoundingClientRect(); return { w: b.width, h: b.height }; });
+    ok(r2.w > 100 && r2.h > 100, `${vw}px: a single-item viewer has a real frame (${Math.round(r2.w)}x${Math.round(r2.h)})`); await cy.close();
+  }
   // Technology
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }); await routeFixtureMedia(ctx); const p = await ctx.newPage();
   await p.goto(`${BASE}/technologies/ai-photobooth`, { waitUntil: "load" }); await sleep(800);

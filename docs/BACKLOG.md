@@ -21,6 +21,7 @@
 - [x] E06-3 visitor views: Work mosaic, Technology stage, shared media theatre, compact layouts, reduced motion
 - [x] E06-4 CMS "Experience gallery" panel (Cover / Main video / Gallery / More videos, add, reorder, per-item framing, replace, reuse, undo, live preview desktop and phone)
 - [x] E06-5 tests (unit, editor and visitor e2e, responsive matrix, main-vs-branch performance), docs, staff guide, evidence pack outside git
+- [x] E06-6 review pass (PR #34 review): per-axis framing, Automatic = whole picture, orientation layouts, film poster/URL/caption editing, listing-card/full-frame/selected-row previews, legacy media read only, evidence with realistic photographs. Open for owner QA: real provider playback, real phones, Safari/Firefox.
 - [ ] **Owner:** review the draft PR and the evidence pack; real-device checks (iPhone Safari, Android Chrome), real YouTube and Drive embeds and Firefox/WebKit were not available here
 - [ ] **Team:** nothing to migrate. Optionally set Format on vertical videos that are not YouTube Shorts and enter film lengths you know
 
