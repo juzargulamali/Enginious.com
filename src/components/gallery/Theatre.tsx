@@ -61,7 +61,7 @@ function Film({ item, assets, autoplay, previewOnly, ratio, onRatio }: { item: G
 export default function Theatre({ items, assets, index, title, onIndex, onClose, playOnOpen = false, previewOnly = false }: TheatreProps) {
   const dlg = useRef<HTMLDialogElement>(null);
   const strip = useRef<HTMLDivElement>(null);
-  const opened = useRef(items[index]?.ref);
+  const [opened] = useState(() => items[index]?.ref);
   const [ratios, setRatios] = useState<Record<string, number>>({});
   const total = items.length, item = items[index];
   const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -113,7 +113,7 @@ export default function Theatre({ items, assets, index, title, onIndex, onClose,
           {item.kind === "photo" && a ? (
             <GImg asset={a} sizes="100vw" alt={item.alt || a.alt} className="xg-th-photo" eager style={{ objectPosition: "50% 50%" }} />
           ) : item.kind === "film" ? (
-            <Film item={item} assets={assets} autoplay={!!playOnOpen && opened.current === item.ref} previewOnly={previewOnly} ratio={ratio} onRatio={(r) => setRatios((m) => ({ ...m, [item.ref]: r }))} />
+            <Film item={item} assets={assets} autoplay={!!playOnOpen && opened === item.ref} previewOnly={previewOnly} ratio={ratio} onRatio={(r) => setRatios((m) => ({ ...m, [item.ref]: r }))} />
           ) : null}
         </div>
         {total > 1 && <button type="button" className="xg-th-nav xg-th-next" onClick={() => go(1)} aria-label="Next"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>}

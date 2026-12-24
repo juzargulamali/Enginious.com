@@ -11,6 +11,7 @@ import { privacyPairComplete } from "@/lib/privacy-text";
 import { ShowroomPreview } from "./ShowroomPreview";
 import { SearchPreview } from "./SearchPreview";
 import { VideoCheck } from "./VideoCheck";
+import { ExperienceGallery } from "./ExperienceGallery";
 import type { MediaOption, RefMap } from "./fields/types";
 import type { ContentType, Data, Field } from "@/lib/cms/schema";
 import { validateForPublish, TYPE_DEFS } from "@/lib/cms/schema";
@@ -423,7 +424,16 @@ export function ContentEditor({ activationRequired, item, def, media, refs, revi
                   switchField={input("figures_show")} headingField={input("figures_heading")} rowsField={<div data-figures-rows>{input("company_figures", rowsChange)}</div>} evidenceField={input("_figures_evidence")}
                   onApprove={(rowId) => approveSettingAction("figure", rowId)} onPublish={publish} otherChanges={otherChanges.slice(0, 8)} />;
               })()}
-              {open && !(item.type === "setting" && item.slug === "site" && g.name === "Homepage company figures") && g.fields.filter((f) => !f.hidden).map((f) => (
+              {open && (item.type === "project" || item.type === "technology") && g.name === "Experience gallery" && (() => {
+                const generic = (key: string) => { const f = g.fields.find((x) => x.key === key); if (!f) return null; return (
+                  <div key={f.key} style={{ display: "grid", gap: 6 }}>
+                    <FieldInput field={f} value={state.data[f.key]} onChange={(v) => setData(f.key, v)} error={errors[f.key]} errors={errors} path={f.key} media={media} refs={refs} siblings={state.data} itemTitle={state.title} savedVersion={version} />
+                    {f.video && f.type === "url" && <VideoCheck url={str(f.key)} />}
+                    {notes.filter((n) => n.field === f.key).map((n) => <p key={n.text} className={`adm-alert adm-alert-${n.level === "info" ? "info" : "warn"}`} role="status" data-review={n.level} data-review-field={f.key} style={{ fontSize: "0.84rem" }}>{n.level === "block" && <b>Required to publish. </b>}{n.text}</p>)}
+                  </div>); };
+                return <ExperienceGallery kind={item.type === "project" ? "project" : "technology"} title={state.title} data={state.data} setData={setData} media={media} renderField={generic} statusText={shown.text} />;
+              })()}
+              {open && !(item.type === "setting" && item.slug === "site" && g.name === "Homepage company figures") && !((item.type === "project" || item.type === "technology") && g.name === "Experience gallery") && g.fields.filter((f) => !f.hidden).map((f) => (
                 <div key={f.key} style={{ display: "grid", gap: 6 }}>
                   <FieldInput field={f} value={state.data[f.key]} onChange={(v) => setData(f.key, v)} error={errors[f.key]} errors={errors} path={f.key} media={media} refs={refs} siblings={state.data} itemTitle={state.title} relationship={typeof state.data.relationship === "string" ? state.data.relationship : undefined} savedVersion={version} />
                   {f.video && f.type === "url" && <VideoCheck url={str(f.key)} />}

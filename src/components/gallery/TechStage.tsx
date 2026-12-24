@@ -15,14 +15,14 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export function TechStage({ data, title, previewOnly = false, startAt = 0 }: { data: GalleryData; title: string; previewOnly?: boolean; startAt?: number }) {
   const { items, assets } = data;
   const n = items.length;
-  const [at, setAt] = useState(Math.min(startAt, Math.max(0, n - 1)));
+  const [atRaw, setAt] = useState(Math.min(startAt, Math.max(0, n - 1)));
   const [open, setOpen] = useState<{ i: number; play: boolean } | null>(null);
   const pane = useRef<HTMLButtonElement>(null);
   const restore = useRef(false);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => { if (!open && restore.current) { restore.current = false; pane.current?.focus({ preventScroll: true }); } }, [open]);
-  useEffect(() => { if (at >= n && n > 0) setAt(n - 1); }, [at, n]);
   if (n === 0) return null;
+  const at = Math.min(atRaw, n - 1);
   const cur = items[at];
   const step = (d: number) => setAt((v) => (v + d + n) % n);
   // neighbours: 3+ wrap around; 2 show only the real alternate (on the side the arrow leads to); 1 stands alone

@@ -23,7 +23,7 @@ export function WorkGallery({ data, title, previewOnly = false }: { data: Galler
   const tiles = useRef(new Map<string, HTMLButtonElement>());
   const last = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const groups = useMemo(() => { let at = 0; return planGroups(shown.length).map((n) => { const g = shown.slice(at, at + n); at += n; return g; }); }, [shown]);
+  const groups = useMemo(() => { const sizes = planGroups(shown.length); return sizes.map((sz, gi) => { const from = sizes.slice(0, gi).reduce((a, c) => a + c, 0); return shown.slice(from, from + sz); }); }, [shown]);
 
   // Automatic framing: whole picture unless the picture already matches the tile (measured here, so it follows the real layout at any width).
   useIso(() => {
