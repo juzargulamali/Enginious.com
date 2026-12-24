@@ -173,7 +173,7 @@ export function planGroups(n: number): number[] {
 /** Automatic framing for a tile: show the whole picture unless it already (nearly) matches the frame; explicit choices win. */
 export function tileFit(item: { fit: PhotoFit; stillRatio: number }, slotRatio: number): "fit" | "fill" {
   if (item.fit !== "auto") return item.fit;
-  return Math.abs(Math.log(item.stillRatio / slotRatio)) < 0.3 ? "fill" : "fit";
+  return Math.abs(Math.log(item.stillRatio / slotRatio)) < 0.12 ? "fill" : "fit";
 }
 
 /** Plain-language explanation of what Automatic did for this item (shown in the editor). */

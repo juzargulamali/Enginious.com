@@ -38,7 +38,7 @@
 .xg-diamond { display: inline-block; width: 11px; height: 11px; border: 2px solid var(--champagne); transform: rotate(45deg); flex: none; }
 
 /* ---- Work mosaic: compact + medium first (two columns), named wide layouts at >= 960px */
-.xg-groups { display: grid; gap: clamp(12px, 2cqw, 26px); }
+.xg-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(12px, 2cqw, 26px); }
 .xg-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--xg-gap); }
 .xg-group:not([data-first]) { content-visibility: auto; contain-intrinsic-size: auto 520px; }
 .xg-tile[data-cell="wide"] { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
@@ -95,7 +95,7 @@
 /* ---- Theatre */
 dialog.xg-th { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; color: #fff; background: #02070b; }
 dialog.xg-th::backdrop { background: #02070b; }
-dialog.xg-th[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; animation: xg-in 0.18s ease-out; }
+dialog.xg-th[open] { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; animation: xg-in 0.18s ease-out; }
 @keyframes xg-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { dialog.xg-th[open] { animation: none; } }
 .xg-th > * { position: relative; }
