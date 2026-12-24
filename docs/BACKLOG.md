@@ -15,7 +15,7 @@
 
 **Development status, 17 December 2026: CODE FREEZE. All six phases, the targeted correction pass (PR #19, `5654c13`) and the final pre-launch pass (PR #22, `320b704`: S11, S12, responsive and CMS layout corrections) are complete and merged. No known mandatory application coding remains from the approved scope. Only genuine defects, security issues, launch blockers found in hosted verification and separately approved enhancements may be built; nothing starts automatically.** Remaining work is the unticked items below: team content tasks (`docs/content-todo.md`), owner decisions and hosted verification, and the launch-day steps in `LAUNCH.md`.
 
-## Post-freeze Enhancement 06: experience gallery for Work and Technologies (owner-authorised exception, 24 December 2026; DRAFT PR, not merged)
+## Post-freeze Enhancement 06: experience gallery for Work and Technologies (owner-authorised exception, 24 December 2026; COMPLETE AND MERGED as `50c089f`, code freeze reinstated)
 - [x] E06-1 baseline audit and before screenshots (main `6b24b5a`, 24 labelled fixture scenarios)
 - [x] E06-2 gallery model: one deterministic builder, stable item references, optional `gallery_order` / `gallery_framing`, no migration (`docs/gallery.md`)
 - [x] E06-3 visitor views: Work mosaic, Technology stage, shared media theatre, compact layouts, reduced motion
@@ -23,7 +23,9 @@
 - [x] E06-5 tests (unit, editor and visitor e2e, responsive matrix, main-vs-branch performance), docs, staff guide, evidence pack outside git
 - [x] E06-6 final corrections: Undo never discards newer edits; unavailable photographs repairable in place; listing preview = listing (shared `listingMedia`); filmstrip honours Fit/Auto (suite `e06-final-corrections-e2e`)
 - [x] E06-6 review pass (PR #34 review): per-axis framing, Automatic = whole picture, orientation layouts, film poster/URL/caption editing, listing-card/full-frame/selected-row previews, legacy media read only, evidence with realistic photographs. Open for owner QA: real provider playback, real phones, Safari/Firefox.
-- [ ] **Owner:** review the draft PR and the evidence pack; real-device checks (iPhone Safari, Android Chrome), real YouTube and Drive embeds and Firefox/WebKit were not available here
+- [x] E06-7 released: PR #34 squash-merged as `50c089f` (reviewed head `4647740`, identical tree), Vercel Production deployment of `50c089f` succeeded, read-only hosted route checks recorded in `docs/test-report.md`. Not a launch: the site stays unlaunched and noindex.
+- [ ] **Owner/QA (open):** real-device checks (iPhone Safari, Android Chrome), Safari and Firefox, genuine YouTube and Google Drive playback, and a look at the first Technology gallery and a Work gallery with several photographs and films once content exists (the hosted pages checked had none of these; hosted media could not be loaded from the build environment). Tracked as `OWN-E06-1`. (Housekeeping: `TEAM-E06-1` had the role `TEAM`, which the checklist generator does not know, so it was missing from the Word export; it is now under Content and marketing.)
+- [ ] Unexplained, open: the one React #418 message in an earlier `logo-display-e2e` run. Three ESLint warnings remain (unused `parseVideoUrl` in `work/[slug]/page.tsx`, an unused `eslint-disable` and an `<img>` hint in `Theatre.tsx`); no cleanup was done in the release.
 - [ ] **Team:** nothing to migrate. Optionally set Format on vertical videos that are not YouTube Shorts and enter film lengths you know
 
 ## Post-freeze Enhancement 05: visitor-facing copy, proof of scale, simpler buying journey (owner-authorised exception, 23 December 2026; DRAFT PR, not merged)

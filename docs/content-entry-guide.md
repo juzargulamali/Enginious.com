@@ -37,7 +37,7 @@ A simple project needs only: title, summary, year, location, industry, technolog
 | Client, Agency or partner credit (Basics) | The partner credit is shown only with its approval box ticked. |
 | Overview, The challenge, The creative concept, The engineering solution, Visitor experience, Enginious scope of delivery, Installation and execution (Story) | One short chapter each. Skip any that does not apply. |
 | Results and impact (text), Verified figures, Evidence (internal) | Each figure needs **Verified** ticked or publishing stops. Write where it came from in the internal evidence note. No estimates. |
-| Card cover, Photo gallery, Additional videos (Media) | The cover is chosen on its own and need not be in the gallery. Gallery: **Add several from Media** picks many photographs at once; then caption and reorder with the arrows. Focal points are set on the photograph in Media. Video links: YouTube, Google Drive or a direct file, as before. |
+| Card cover, Photo gallery, Additional videos (Media) | The cover is chosen on its own and need not be in the gallery. Use the **Experience gallery** panel (Projects and Technologies): **Add photos** picks many photographs at once, **Add video** takes a YouTube, Google Drive or direct file link; then caption, reorder, choose Display (Fit / Fill / Automatic) and the focal point per item. See `docs/staff-guide-experience-gallery.md`. |
 | Technologies, Related projects | Technologies used is the one place that connects a project and a technology. Related projects are optional picks; left empty, similar projects are suggested (shared technology, industry, type). |
 | Featured (side panel) | Featured projects lead the Work page and the homepage evidence. |
 

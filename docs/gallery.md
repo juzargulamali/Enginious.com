@@ -1,6 +1,6 @@
 # Experience gallery (Enhancement 06): how it works
 
-Applies to **Work** (project) and **Technologies** detail pages and the CMS panel **Experience gallery**. No database migration: every new stored value is optional JSON inside the existing record `data`.
+Status: merged as `50c089f` (PR #34) and deployed; the site is not launched. Applies to **Work** (project) and **Technologies** detail pages and the CMS panel **Experience gallery**. No database migration: every new stored value is optional JSON inside the existing record `data`.
 
 ## What a visitor sees
 - **Work:** a cinematic mosaic with named layouts for 1, 2, 3, 4, 5, 6 items (more are shown in ordered groups: 7 is 4 + 3, never an orphan tile). All / Photos / Films filters appear only when both kinds exist; they are local to the page and keep the editor's order. Every tile is one control (no nested buttons). Compact screens use a gap-free two-column plan.
