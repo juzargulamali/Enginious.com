@@ -45,3 +45,17 @@ test("framing patches merge; an all-empty entry disappears (Reset to automatic)"
   let f = patchFraming([], "img:a", { fit: "fill", fx: 0.3 }); f = patchFraming(f, "img:a", { fy: 0.6 }); assert.deepEqual(f, [{ ref: "img:a", fit: "fill", fx: 0.3, fy: 0.6 }]);
   f = patchFraming(f, "img:a", { fit: undefined, fx: undefined, fy: undefined }); assert.deepEqual(f, []);
 });
+
+import { setFilmUrl, setFilmPoster, setFilmTitle } from "./gallery-edit.ts";
+const withFilm = () => doc({ photos: [{ image: "a" }, { image: "b" }], films: [{ uid: "u1abcdef", title: "Walk", video_url: "https://youtu.be/aaaaaaaaaaa" }], order: ["img:a", "film:u1abcdef", "img:b"], framing: [{ ref: "film:u1abcdef", format: "portrait", caption: "C" }] });
+test("setFilmUrl replaces the link in place and keeps identity, order and framing", () => {
+  const next = setFilmUrl(withFilm(), "film:u1abcdef", "https://youtu.be/bbbbbbbbbbb");
+  assert.equal(next.films.length, 1); assert.equal(next.films[0].uid, "u1abcdef"); assert.equal(next.films[0].title, "Walk"); assert.match(String(next.films[0].video_url), /bbbbbbbbbbb/);
+  assert.deepEqual(next.order, ["img:a", "film:u1abcdef", "img:b"]); assert.equal(next.framing.find((f) => f.ref === "film:u1abcdef")?.format, "portrait");
+});
+test("setFilmPoster: extra films keep it on the row, main film in framing; clearing removes it", () => {
+  const a = setFilmPoster(withFilm(), "film:u1abcdef", "p1"); assert.equal(a.films[0].video_poster, "p1");
+  const b = setFilmPoster(a, "film:u1abcdef", undefined); assert.equal(b.films[0].video_poster, undefined);
+  const m = setFilmPoster(doc({ hasMain: true, order: [MAIN_FILM] }), MAIN_FILM, "p2"); assert.equal(m.framing.find((f) => f.ref === MAIN_FILM)?.poster, "p2");
+  assert.equal(setFilmTitle(withFilm(), "film:u1abcdef", "New").films[0].title, "New");
+});
