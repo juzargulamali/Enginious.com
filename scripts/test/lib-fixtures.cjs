@@ -93,4 +93,4 @@ async function seedCatalogueScale(p, BASE, id) {
   });
   return id;
 }
-module.exports = { seedVisualFixtures, seedCatalogueScale, sql };
+module.exports = { seedVisualFixtures, seedCatalogueScale, sql, upload, merge };

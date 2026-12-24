@@ -2,6 +2,7 @@
 import { parseLogoDisplay } from "@/lib/client-logo";
 import { validateFigures } from "../company-figures.ts";
 import { parseVideoUrl } from "../video.ts";
+import { REF_RE } from "../gallery.ts";
 import { DEMOS } from "../demos.ts";
 import { cleanRefIds, REF_IDS_KEY } from "./refs.ts";
 import { COUNTRY_OPTIONS } from "../../content/countries.ts";
@@ -43,6 +44,8 @@ export interface Field {
   refType?: ContentType;
   mediaKind?: "image" | "logo" | "document";
   fields?: Field[]; // for records
+  /** Most rows a records field keeps (default 40). */
+  maxRows?: number;
   /** Shown only to staff, never public (key must start with "_"). */
   internal?: boolean;
   /** Server-owned bookkeeping the editor never shows as an input (a stable id, an approval flag). The server decides its value on every save. */
@@ -146,23 +149,38 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "technologies", label: "Technologies used", type: "refs", refType: "technology", group: "Links", recommended: true, help: "This is the one place to record which technologies a project used. Each technology's page then lists the project automatically; nothing needs to be repeated there." },
       { key: "related", label: "Related projects (optional)", type: "refs", refType: "project", group: "Links", help: "Optional. Projects picked here are shown first under Related projects. When empty, similar published projects are suggested from shared technologies, industry, project type and region." },
       { key: "case_study", label: "Show as a case study", type: "boolean", group: "Links", help: "Every published project has its own page. This only adds the Case study label and wording." },
-      { key: "video_url", label: "Main video (YouTube, Google Drive or direct video file)", type: "url", video: true, group: "Video", help: "One link used for both the card preview and the full player on the page. YouTube (public or unlisted), a Google Drive file link (shared as Anyone with the link; plays in the full player on the page, cards show the poster and no automatic preview unless you add a separate preview file), or a direct https link to a .mp4 / .webm file. SharePoint and OneDrive sharing pages do not work. Leave empty for no video." },
-      { key: "video_preview_start", label: "Card preview start (seconds)", type: "number", min: 0, max: 36000, group: "Video", help: "Where the card preview begins. Default 0. The full player is not affected." },
-      { key: "video_preview_seconds", label: "Card preview length (seconds)", type: "number", min: 3, max: 60, group: "Video", help: "How long the preview plays before it repeats. Default 10. Note: this limits what is shown, not what the browser may download." },
-      { key: "video_poster", label: "Card cover / Video poster", type: "media", mediaKind: "image", group: "Video", help: "Optional. The picture on the listing card, and the still shown before the video plays. It works without a video: a record with no Main video still shows this picture on its card (with no Play button). The image must be public in Media. If empty, the first public image in the media list is used, then the YouTube or Google Drive thumbnail, then the branded text panel." },
-      { key: "video_preview_url", label: "Separate preview video (advanced, optional)", type: "url", video: "file", group: "Video", help: "Optional. A short direct video file used only for the card preview (never required)." },
-      { key: "video_date", label: "Video publication date (optional)", type: "date", group: "Video", help: "Optional. The date this video was first published (for example its YouTube upload date). Enter it only when you know it; never estimate. With this date, a Main video and a public Card cover / Video poster, the page describes the video to search engines in its structured data. Without any one of them it does not. This does not guarantee a video result in search." },
-      { key: "gallery", label: "Photo gallery", type: "records", group: "Gallery", recommended: true, help: "The photographs on the project page, in this order (use the arrows to reorder). Each opens full screen. Only authentic project photographs, set to Public in Media. The focal point of each photograph is set in Media. The card cover is chosen separately, under Video.",
+      { key: "video_url", label: "Main video (YouTube, Google Drive or direct video file)", type: "url", video: true, group: "Experience gallery", help: "One link used for both the card preview and the full player on the page. YouTube (public or unlisted), a Google Drive file link (shared as Anyone with the link; plays in the full player on the page, cards show the poster and no automatic preview unless you add a separate preview file), or a direct https link to a .mp4 / .webm file. SharePoint and OneDrive sharing pages do not work. Leave empty for no video." },
+      { key: "video_preview_start", label: "Card preview start (seconds)", type: "number", min: 0, max: 36000, group: "Experience gallery", help: "Where the card preview begins. Default 0. The full player is not affected." },
+      { key: "video_preview_seconds", label: "Card preview length (seconds)", type: "number", min: 3, max: 60, group: "Experience gallery", help: "How long the preview plays before it repeats. Default 10. Note: this limits what is shown, not what the browser may download." },
+      { key: "video_poster", label: "Card cover / Video poster", type: "media", mediaKind: "image", group: "Experience gallery", help: "Optional. The picture on the listing card, and the still shown before the video plays. It works without a video: a record with no Main video still shows this picture on its card (with no Play button). The image must be public in Media. If empty, the first public image in the media list is used, then the YouTube or Google Drive thumbnail, then the branded text panel." },
+      { key: "video_preview_url", label: "Separate preview video (advanced, optional)", type: "url", video: "file", group: "Experience gallery", help: "Optional. A short direct video file used only for the card preview (never required)." },
+      { key: "video_date", label: "Video publication date (optional)", type: "date", group: "Experience gallery", help: "Optional. The date this video was first published (for example its YouTube upload date). Enter it only when you know it; never estimate. With this date, a Main video and a public Card cover / Video poster, the page describes the video to search engines in its structured data. Without any one of them it does not. This does not guarantee a video result in search." },
+      { key: "gallery", label: "Photo gallery", type: "records", group: "Experience gallery", maxRows: 150, recommended: true, help: "The photographs on the project page, in this order (use the arrows to reorder). Each opens full screen. Only authentic project photographs, set to Public in Media. The focal point of each photograph is set in Media. The card cover is chosen separately, under Video.",
         fields: [
           { key: "image", label: "Photograph", type: "media", mediaKind: "image" },
           { key: "caption", label: "Caption (optional)", type: "text", max: 200 },
         ] },
-      { key: "media", label: "Project media (earlier list)", type: "mediaList", mediaKind: "image", group: "Gallery", help: "The earlier, caption-free list. Used for the page only when the Photo gallery above is empty; the first public image here is also the card cover when no Card cover is chosen." },
-      { key: "videos", label: "More videos", type: "records", group: "Gallery", help: "Optional. Further approved videos shown with the gallery. The Main video (under Video) stays the hero. One video plays at a time.",
+      { key: "media", label: "Project media (earlier list)", type: "mediaList", mediaKind: "image", group: "Experience gallery", help: "The earlier, caption-free list. Used for the page only when the Photo gallery above is empty; the first public image here is also the card cover when no Card cover is chosen." },
+      { key: "videos", label: "More videos", type: "records", group: "Experience gallery", maxRows: 40, help: "Optional. Further approved videos shown with the gallery. The Main video (under Video) stays the hero. One video plays at a time.",
         fields: [
+          { key: "uid", label: "Id", type: "text", max: 16, hidden: true },
           { key: "title", label: "Title", type: "text", max: 120 },
           { key: "video_url", label: "Video (YouTube, Google Drive or direct video file)", type: "url", video: true },
           { key: "video_poster", label: "Poster image (optional)", type: "media", mediaKind: "image" },
+        ] },
+      { key: "gallery_order", label: "Experience gallery order", type: "records", hidden: true, maxRows: 150, group: "Experience gallery",
+        fields: [{ key: "ref", label: "Item", type: "text", max: 90 }] },
+      { key: "gallery_framing", label: "Experience gallery framing", type: "records", hidden: true, maxRows: 150, group: "Experience gallery",
+        fields: [
+          { key: "ref", label: "Item", type: "text", max: 90 },
+          { key: "format", label: "Format", type: "select", options: [{ value: "auto", label: "Automatic" }, { value: "portrait", label: "Portrait 9:16" }, { value: "landscape", label: "Landscape 16:9" }, { value: "square", label: "Square 1:1" }, { value: "original", label: "Match poster" }] },
+          { key: "poster", label: "Film poster for this gallery", type: "media", mediaKind: "image" },
+          { key: "fit", label: "Display", type: "select", options: [{ value: "auto", label: "Automatic" }, { value: "fit", label: "Fit" }, { value: "fill", label: "Fill" }] },
+          { key: "fx", label: "Focal point across", type: "number", min: 0, max: 1 },
+          { key: "fy", label: "Focal point down", type: "number", min: 0, max: 1 },
+          { key: "alt", label: "Description for this use", type: "text", max: 300 },
+          { key: "caption", label: "Caption for this use", type: "text", max: 200 },
+          { key: "seconds", label: "Film length (seconds)", type: "number", min: 1, max: 36000 },
         ] },
       { key: "results", label: "Results and impact (text)", type: "markdown", group: "Results and impact", help: "Optional. Confirmed results in words. Never estimate." },
       { key: "outcomes", label: "Verified figures", type: "records", group: "Results and impact", help: "Optional figures such as installations, activations, countries covered, visitors engaged or event duration. Only results that have been confirmed; a figure must be marked verified to publish. Leave the list empty when nothing is confirmed.",
@@ -208,13 +226,39 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "showcase_animation", label: "Showroom animation (optional, transparent animated WebP)", type: "media", mediaKind: "image", group: "Showroom", help: "Optional. Plays only while this technology is the selected one in the centre; neighbours and reduced-motion visitors see the resting pose. Animated WebP only (not GIF or APNG), same framing as the resting image, up to 4 MB uploaded, 1200 px wide, 240 frames, 3.5 MB after processing. It loops for as long as the exhibit stays selected; it cannot hold the last frame or play backwards." },
       { key: "showcase_scale", label: "Showroom size (%)", type: "number", min: 50, max: 150, group: "Showroom", help: "Optional. 100 is the default. The same value is used for the resting image and the animation, so switching never jumps." },
       { key: "showcase_y", label: "Showroom height offset (%)", type: "number", min: -20, max: 20, group: "Showroom", help: "Optional. Moves the product up (positive) or down (negative) on its podium. 0 is the default." },
-      { key: "video_url", label: "Main video (YouTube, Google Drive or direct video file)", type: "url", video: true, group: "Video", help: "One link used for both the card preview and the full player on the page. YouTube (public or unlisted), a Google Drive file link (shared as Anyone with the link; plays in the full player on the page, cards show the poster and no automatic preview unless you add a separate preview file), or a direct https link to a .mp4 / .webm file. SharePoint and OneDrive sharing pages do not work. Leave empty for no video." },
-      { key: "video_preview_start", label: "Card preview start (seconds)", type: "number", min: 0, max: 36000, group: "Video", help: "Where the card preview begins. Default 0. The full player is not affected." },
-      { key: "video_preview_seconds", label: "Card preview length (seconds)", type: "number", min: 3, max: 60, group: "Video", help: "How long the preview plays before it repeats. Default 10. Note: this limits what is shown, not what the browser may download." },
-      { key: "video_poster", label: "Card cover / Video poster", type: "media", mediaKind: "image", group: "Video", help: "Optional. The picture on the listing card, and the still shown before the video plays. It works without a video: a record with no Main video still shows this picture on its card (with no Play button). The image must be public in Media. If empty, the first public image in the media list is used, then the YouTube or Google Drive thumbnail, then the branded text panel." },
-      { key: "video_preview_url", label: "Separate preview video (advanced, optional)", type: "url", video: "file", group: "Video", help: "Optional. A short direct video file used only for the card preview (never required)." },
-      { key: "video_date", label: "Video publication date (optional)", type: "date", group: "Video", help: "Optional. The date this video was first published (for example its YouTube upload date). Enter it only when you know it; never estimate. With this date, a Main video and a public Card cover / Video poster, the page describes the video to search engines in its structured data. Without any one of them it does not. This does not guarantee a video result in search." },
-      { key: "media", label: "Media", type: "mediaList", mediaKind: "image", group: "Media", recommended: true, help: "Photographs of this technology in use. The first public image is the catalogue card picture when no Card cover is chosen (under Video), and the rest appear on the technology page. Landscape, at least 1600 px wide." },
+      { key: "video_url", label: "Main video (YouTube, Google Drive or direct video file)", type: "url", video: true, group: "Experience gallery", help: "One link used for both the card preview and the full player on the page. YouTube (public or unlisted), a Google Drive file link (shared as Anyone with the link; plays in the full player on the page, cards show the poster and no automatic preview unless you add a separate preview file), or a direct https link to a .mp4 / .webm file. SharePoint and OneDrive sharing pages do not work. Leave empty for no video." },
+      { key: "video_preview_start", label: "Card preview start (seconds)", type: "number", min: 0, max: 36000, group: "Experience gallery", help: "Where the card preview begins. Default 0. The full player is not affected." },
+      { key: "video_preview_seconds", label: "Card preview length (seconds)", type: "number", min: 3, max: 60, group: "Experience gallery", help: "How long the preview plays before it repeats. Default 10. Note: this limits what is shown, not what the browser may download." },
+      { key: "video_poster", label: "Card cover / Video poster", type: "media", mediaKind: "image", group: "Experience gallery", help: "Optional. The picture on the listing card, and the still shown before the video plays. It works without a video: a record with no Main video still shows this picture on its card (with no Play button). The image must be public in Media. If empty, the first public image in the media list is used, then the YouTube or Google Drive thumbnail, then the branded text panel." },
+      { key: "video_preview_url", label: "Separate preview video (advanced, optional)", type: "url", video: "file", group: "Experience gallery", help: "Optional. A short direct video file used only for the card preview (never required)." },
+      { key: "video_date", label: "Video publication date (optional)", type: "date", group: "Experience gallery", help: "Optional. The date this video was first published (for example its YouTube upload date). Enter it only when you know it; never estimate. With this date, a Main video and a public Card cover / Video poster, the page describes the video to search engines in its structured data. Without any one of them it does not. This does not guarantee a video result in search." },
+      { key: "media", label: "Media", type: "mediaList", mediaKind: "image", group: "Experience gallery", recommended: true, help: "Photographs of this technology in use. The first public image is the catalogue card picture when no Card cover is chosen (under Video), and the rest appear on the technology page. Landscape, at least 1600 px wide." },
+      { key: "gallery", label: "Photo gallery", type: "records", group: "Experience gallery", maxRows: 150, help: "Photographs of this technology in order, each with an optional caption. Empty: the earlier Media list is used.",
+        fields: [
+          { key: "image", label: "Photograph", type: "media", mediaKind: "image" },
+          { key: "caption", label: "Caption (optional)", type: "text", max: 200 },
+        ] },
+      { key: "videos", label: "More videos", type: "records", group: "Experience gallery", maxRows: 40, help: "Optional. Further approved videos shown with the gallery. The Main video stays first. One video plays at a time.",
+        fields: [
+          { key: "uid", label: "Id", type: "text", max: 16, hidden: true },
+          { key: "title", label: "Title", type: "text", max: 120 },
+          { key: "video_url", label: "Video (YouTube, Google Drive or direct video file)", type: "url", video: true },
+          { key: "video_poster", label: "Poster image (optional)", type: "media", mediaKind: "image" },
+        ] },
+      { key: "gallery_order", label: "Experience gallery order", type: "records", hidden: true, maxRows: 150, group: "Experience gallery",
+        fields: [{ key: "ref", label: "Item", type: "text", max: 90 }] },
+      { key: "gallery_framing", label: "Experience gallery framing", type: "records", hidden: true, maxRows: 150, group: "Experience gallery",
+        fields: [
+          { key: "ref", label: "Item", type: "text", max: 90 },
+          { key: "format", label: "Format", type: "select", options: [{ value: "auto", label: "Automatic" }, { value: "portrait", label: "Portrait 9:16" }, { value: "landscape", label: "Landscape 16:9" }, { value: "square", label: "Square 1:1" }, { value: "original", label: "Match poster" }] },
+          { key: "poster", label: "Film poster for this gallery", type: "media", mediaKind: "image" },
+          { key: "fit", label: "Display", type: "select", options: [{ value: "auto", label: "Automatic" }, { value: "fit", label: "Fit" }, { value: "fill", label: "Fill" }] },
+          { key: "fx", label: "Focal point across", type: "number", min: 0, max: 1 },
+          { key: "fy", label: "Focal point down", type: "number", min: 0, max: 1 },
+          { key: "alt", label: "Description for this use", type: "text", max: 300 },
+          { key: "caption", label: "Caption for this use", type: "text", max: 200 },
+          { key: "seconds", label: "Film length (seconds)", type: "number", min: 1, max: 36000 },
+        ] },
       { key: "card_style", label: "Card picture presentation", type: "select", options: CARD_STYLE_OPTS, group: "Media", help: "How the card picture is shown in the catalogue, the brief and at the top of the page. Automatic suits almost everything: a photograph fills the frame, the transparent Showroom image is shown whole on a stage. Choose Product cut-out for a transparent picture used as Card cover, or Photograph to force a fill." },
       { key: "demo_type", label: "Interactive demonstration", type: "select", options: DEMO_TYPE_OPTS, group: "Interactive demonstration", help: "Optional. A small conceptual demonstration on the technology page, labelled as an illustration. Automatic shows the matching demonstration where one exists for this technology and nothing otherwise. Choose a type only when it truly matches how the product behaves." },
       { key: "demo_hidden", label: "Hide the interactive demonstration", type: "boolean", group: "Interactive demonstration", help: "Turns the demonstration off for this technology, whatever the type above says." },
@@ -661,7 +705,7 @@ function cleanField(f: Field, v: unknown, errors: FieldErrors, path: string): un
       return value;
     }
     case "records": {
-      const rows = Array.isArray(v) ? v.slice(0, 40) : [];
+      const rows = Array.isArray(v) ? v.slice(0, f.maxRows ?? 40) : [];
       const out: Data[] = [];
       rows.forEach((row, i) => {
         if (typeof row !== "object" || row === null) return;
@@ -690,6 +734,14 @@ export function cleanData(def: TypeDef, raw: unknown): { data: Data; errors: Fie
   // Stable identities of the linked records (see refs.ts): kept only for slugs still stored in a link field.
   const refIds = cleanRefIds(def, data, src[REF_IDS_KEY]);
   if (refIds) data[REF_IDS_KEY] = refIds;
+  if (def.type === "project" || def.type === "technology") {
+    // Experience gallery bookkeeping: references only (never addresses), well formed, each once. Anything else is dropped, not stored.
+    const order = ((data.gallery_order as Data[] | undefined) ?? []).filter((r) => typeof r.ref === "string" && REF_RE.test(r.ref));
+    const seenRef = new Set<string>(); const keep = order.filter((r) => !seenRef.has(r.ref as string) && !!seenRef.add(r.ref as string));
+    if (keep.length) data.gallery_order = keep; else delete data.gallery_order;
+    const seenFr = new Set<string>(); const fr = ((data.gallery_framing as Data[] | undefined) ?? []).filter((r) => typeof r.ref === "string" && REF_RE.test(r.ref) && !seenFr.has(r.ref as string) && !!seenFr.add(r.ref as string));
+    if (fr.length) data.gallery_framing = fr; else delete data.gallery_framing;
+  }
   if (def.type === "setting") {
     Object.assign(errors, validateFigures(data));
     for (const key of ["technology_tags", "technology_categories", "industries"] as const) {

@@ -1,3 +1,5 @@
+import { TechStage } from "@/components/gallery/TechStage";
+import { galleryData } from "@/lib/gallery-data";
 import { VideoPlayer } from "@/components/video/VideoPlayer";
 import { placeYear } from "@/lib/projectMeta";
 import type { Metadata } from "next";
@@ -149,6 +151,9 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
   // The first picture is the page's opening picture; the others are the photographs "in use".
   const heroId = [t.cover, ...media, t.showcaseImage].find((id) => id && c.images[id]);
   const inUse = media.filter((id) => id !== heroId);
+  // The Experience gallery (lib/gallery.ts). With media, the demonstration stage replaces the opening picture, the video and "In use"; without, the page is exactly as before.
+  const gal = galleryData(t, c.images);
+  const staged = gal.items.length > 0;
 
   return (
     <div className="container section" style={{ paddingTop: "clamp(24px, 4vw, 56px)" }}>
@@ -160,7 +165,7 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
         <Link href="/technologies">Technologies</Link> / {cat.label} / <span aria-current="page" style={{ color: "#fff" }}>{t.name}</span>
       </nav>
 
-      <div className="detail-grid">
+      <div className="detail-grid" data-solo={staged || undefined}>
         <div className="stack" style={{ ["--stack" as string]: "1.25rem" }}>
           <p className="eyebrow">{cat.label}</p>
           <h1 className="td-title">{t.name}</h1>
@@ -177,10 +182,14 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
             </ul>
           )}
         </div>
-        <div className="td-hero-pic" data-tech-hero><TechPicture tech={pic(t)} sizes="(max-width: 860px) 100vw, 600px" priority /></div>
+        {!staged && <div className="td-hero-pic" data-tech-hero><TechPicture tech={pic(t)} sizes="(max-width: 860px) 100vw, 600px" priority /></div>}
       </div>
 
-      {t.video && (
+      {staged && (
+        <section className="td-sec td-stage" aria-label={`${t.name} media`} data-tech-section="gallery"><TechStage data={gal} title={t.name} /></section>
+      )}
+
+      {t.video && !staged && (
         <section className="td-sec td-video" aria-label={`${t.name} video`} data-tech-section="video">
           <VideoPlayer video={t.video} title={t.name} posterImageId={t.cover ?? t.media?.[0]} />
         </section>
@@ -266,7 +275,7 @@ export default async function TechnologyPage({ params }: PageProps<"/technologie
         </section>
       )}
 
-      {inUse.length > 0 && (
+      {inUse.length > 0 && !staged && (
         <section className="td-sec" data-tech-section="gallery">
           <h2>In use</h2>
           <div className="td-gallery" data-n={Math.min(inUse.length, 4)}>{inUse.map((id) => <div key={id} className="td-shot"><Photo id={id} sizes="(max-width: 900px) 100vw, 640px" /></div>)}</div>

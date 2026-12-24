@@ -39,7 +39,10 @@ export interface Project {
   /** Photographs of the page gallery, in order, each with an optional caption. Falls back to `media` when the gallery field is empty. */
   gallery?: { id: string; caption?: string }[];
   /** Further videos shown with the gallery. */
-  videos?: { title?: string; video: import("@/lib/video").VideoSpec }[];
+  videos?: { uid?: string; title?: string; video: import("@/lib/video").VideoSpec }[];
+  /** Optional Experience gallery bookkeeping (stable item references and per-use framing); see lib/gallery.ts. */
+  galleryOrder?: string[];
+  galleryFraming?: import("@/lib/gallery").Framing[];
   /** Explicitly related projects (slugs), shown before any suggestion. */
   related?: string[];
   media?: string[];

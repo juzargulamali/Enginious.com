@@ -1,0 +1,62 @@
+// E06 CMS journey: Experience gallery panel (Work). Add photos, add a video, reorder, per-item settings, live preview, save, reopen, undo remove, publish, public page.
+const { chromium } = require("playwright");
+const { BASE, sleep, login, save, publish } = require("./lib-editor.cjs");
+const { sql } = require("./lib-fixtures.cjs");
+let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
+const draft = (id) => JSON.parse(sql(`select draft::text from content_items where id='${id}'`));
+(async () => {
+  const id = sql("select id from content_items where type='project' and slug='ifat'");
+  sql(`update content_items set draft = draft - 'gallery' - 'videos' - 'gallery_order' - 'gallery_framing' - 'media' where id='${id}'`);
+  const b = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
+  const { p } = await (async () => { const r = await login(b, "admin@test.local"); return { p: r.p || r }; })();
+  const open = async () => { await p.goto(`${BASE}/admin/content/project/${id}`, { waitUntil: "load" }); await p.waitForSelector("[data-experience-gallery]", { timeout: 20000 }); await sleep(300); };
+  await open();
+  const rows = () => p.locator(".xeg-row");
+  ok((await rows().count()) === 0 && (await p.locator("[data-empty]").count()) === 1, "empty record shows the empty message, no rows");
+  ok((await p.locator('[role=tab]').count()) === 4, "four tabs: Cover, Main video, Gallery, More videos");
+  await p.locator("[data-add-several]").click();
+  const cards = p.locator(".adm-dialog .adm-mcard"); const total = await cards.count();
+  for (let i = 0; i < Math.min(3, total); i++) await cards.nth(i).click();
+  await p.locator("[data-add-several-confirm]").click(); await sleep(300);
+  ok((await rows().count()) === 3, "Add photos appends three rows");
+  await p.locator("[data-add-video]").click();
+  await p.fill('[data-add-video-form] input[type=url]', "https://fixture-media.test/land.mp4"); await p.fill('[data-add-video-form] input[type=text]', "Walkthrough");
+  await p.locator('[data-add-video-form] button.adm-btn-primary').click(); await sleep(300);
+  await p.locator('[role=tab][data-tab=gallery]').click();
+  ok((await rows().count()) === 4, "Add video appends a fourth row");
+  const refs0 = await rows().evaluateAll((r) => r.map((x) => x.getAttribute("data-ref")));
+  ok(refs0[3].startsWith("film:"), "the new video is last");
+  // reorder: move last up twice
+  await rows().nth(3).locator(".xeg-move button").first().click(); await rows().nth(2).locator(".xeg-move button").first().click(); await sleep(200);
+  const refs1 = await rows().evaluateAll((r) => r.map((x) => x.getAttribute("data-ref")));
+  ok(refs1[1] === refs0[3] && refs1[0] === refs0[0], `reorder via arrows (${refs1.join(",")})`);
+  ok(/Now item 2 of 4/.test(await p.locator("[data-gallery-live]").innerText()), "reorder is announced");
+  // per-item settings
+  const photo = p.locator('.xeg-row[data-ref^="img:"]').first(); await photo.locator(".xeg-title").click();
+  await photo.locator('[data-f=fit]').selectOption("fill"); await photo.locator('input[type=text]').first().fill("Opening night");
+  ok((await photo.locator('input[type=range]').count()) === 2, "Fill shows the focal point controls");
+  await photo.getByRole("button", { name: "Reset to automatic" }).click(); await sleep(150);
+  ok((await photo.locator('[data-f=fit]').inputValue()) === "auto", "Reset to automatic clears the choice");
+  await photo.locator('[data-f=fit]').selectOption("fit");
+  if (await p.locator("[data-preview-toggle]").isVisible()) await p.locator("[data-preview-toggle]").click();
+  await sleep(500);
+  ok((await p.locator("[data-live-preview] .xg-tile").count()) === 4, "live preview renders four tiles from the unsaved form");
+  await save(p);
+  let d = draft(id);
+  ok(d.gallery.length === 3 && d.videos.length === 1 && /^[a-z0-9]{8}$/.test(d.videos[0].uid) && d.gallery_order.length === 4, "saved: three photos, one film with stable id, full order stored");
+  ok(d.gallery_order[1].ref === d.videos[0].uid.replace(/^/, "film:"), "saved order keeps the film second");
+  await open();
+  const refs2 = await rows().evaluateAll((r) => r.map((x) => x.getAttribute("data-ref")));
+  ok(JSON.stringify(refs2) === JSON.stringify(refs1), "reopen: same order");
+  // remove + undo
+  const victim = rows().nth(2); await victim.locator(".xeg-title").click(); await victim.getByRole("button", { name: "Remove", exact: true }).click(); await sleep(200);
+  ok((await rows().count()) === 3 && (await p.locator("[data-undo]").count()) === 1, "remove is reversible (undo offered)");
+  await p.locator("[data-undo] button").click(); await sleep(200);
+  ok((await rows().count()) === 4, "undo restores the item");
+  await rows().nth(2).locator(".xeg-title").click(); await rows().nth(2).getByRole("button", { name: "Remove", exact: true }).click(); await save(p);
+  d = draft(id); ok(d.gallery.length === 2 && d.gallery_order.length === 3 && (d.gallery_framing || []).every((f) => d.gallery_order.some((o) => o.ref === f.ref)), "saved removal prunes order and framing");
+  const okPub = await publish(p); ok(okPub, "local publish succeeds");
+  const html = await (await fetch(`${BASE}/work/ifat`)).text();
+  ok((html.match(/class="xg-tile"/g) || []).length === 3, "public page shows the three remaining tiles");
+  await p.context().close(); await b.close(); console.log(fails ? `${fails} FAILED` : "ALL PASSED"); process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

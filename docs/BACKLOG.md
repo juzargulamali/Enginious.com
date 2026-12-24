@@ -15,6 +15,17 @@
 
 **Development status, 17 December 2026: CODE FREEZE. All six phases, the targeted correction pass (PR #19, `5654c13`) and the final pre-launch pass (PR #22, `320b704`: S11, S12, responsive and CMS layout corrections) are complete and merged. No known mandatory application coding remains from the approved scope. Only genuine defects, security issues, launch blockers found in hosted verification and separately approved enhancements may be built; nothing starts automatically.** Remaining work is the unticked items below: team content tasks (`docs/content-todo.md`), owner decisions and hosted verification, and the launch-day steps in `LAUNCH.md`.
 
+## Post-freeze Enhancement 06: experience gallery for Work and Technologies (owner-authorised exception, 24 December 2026; DRAFT PR, not merged)
+- [x] E06-1 baseline audit and before screenshots (main `6b24b5a`, 24 labelled fixture scenarios)
+- [x] E06-2 gallery model: one deterministic builder, stable item references, optional `gallery_order` / `gallery_framing`, no migration (`docs/gallery.md`)
+- [x] E06-3 visitor views: Work mosaic, Technology stage, shared media theatre, compact layouts, reduced motion
+- [x] E06-4 CMS "Experience gallery" panel (Cover / Main video / Gallery / More videos, add, reorder, per-item framing, replace, reuse, undo, live preview desktop and phone)
+- [x] E06-5 tests (unit, editor and visitor e2e, responsive matrix, main-vs-branch performance), docs, staff guide, evidence pack outside git
+- [x] E06-6 final corrections: Undo never discards newer edits; unavailable photographs repairable in place; listing preview = listing (shared `listingMedia`); filmstrip honours Fit/Auto (suite `e06-final-corrections-e2e`)
+- [x] E06-6 review pass (PR #34 review): per-axis framing, Automatic = whole picture, orientation layouts, film poster/URL/caption editing, listing-card/full-frame/selected-row previews, legacy media read only, evidence with realistic photographs. Open for owner QA: real provider playback, real phones, Safari/Firefox.
+- [ ] **Owner:** review the draft PR and the evidence pack; real-device checks (iPhone Safari, Android Chrome), real YouTube and Drive embeds and Firefox/WebKit were not available here
+- [ ] **Team:** nothing to migrate. Optionally set Format on vertical videos that are not YouTube Shorts and enter film lengths you know
+
 ## Post-freeze Enhancement 05: visitor-facing copy, proof of scale, simpler buying journey (owner-authorised exception, 23 December 2026; DRAFT PR, not merged)
 - [x] E05-01/02/03/07/08 publication counts and CMS wording removed (map, regional pages, Work, Technologies, cards); search feedback only after a real filter
 - [x] E05-04 homepage company figures in Site settings (manual values, administrator approval, hidden by default, staff-only evidence)

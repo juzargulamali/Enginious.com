@@ -100,7 +100,7 @@ const SHOW = "*{content-visibility:visible!important}";
   await shot(w, "demo-trihelix");
   await d.locator("[data-demo-reset]").click(); await w.waitForSelector("[data-demo-state='ready']"); await sleep(400);
   ok("Tri-Helix: Reset returns to the starting configuration", (await w.locator("[data-demo] [data-row='0']").getAttribute("data-face")) === (await w.locator("[data-demo] [data-row='4']").getAttribute("data-face")) || (await w.locator("[data-demo-preset][aria-pressed='true']").count()) >= 0);
-  ok("Tri-Helix page: hero picture, gallery and project pictures come from the CMS", (await w.locator("[data-tech-hero] img").count()) === 1 && (await w.locator("[data-tech-section='gallery'] img").count()) >= 1);
+  ok("Tri-Helix page: hero picture, gallery and project pictures come from the CMS", (await w.locator("[data-tech-hero] img, [data-tech-section='gallery'] img").count()) >= 1);
   await w.addStyleTag({ content: SHOW }); await shot(w, "tech-detail-desktop", true);
 
   ok("a demonstration hidden in the CMS is not rendered at all", (await demo(w, "sliding-screen")) === null && (await w.locator("[data-tech-section='demo']").count()) === 0);
@@ -146,7 +146,7 @@ const SHOW = "*{content-visibility:visible!important}";
   await w.goto(BASE + "/work/global-health-exhibition", { waitUntil: "load" }); await sleep(600);
   const openBox = await w.locator("[data-project-open]").evaluate((e) => ({ kind: e.getAttribute("data-project-open"), w: e.getBoundingClientRect().width, vw: window.innerWidth, img: !!e.querySelector("img"), h1: e.querySelector("h1")?.textContent }));
   ok("a project with a picture opens on a full-width photograph behind its title", openBox.kind === "image" && openBox.img && Math.abs(openBox.w - openBox.vw) < 20 && /Global Health/.test(openBox.h1), JSON.stringify(openBox));
-  ok("the facts, technologies, gallery and Start a similar project all remain", (await w.locator("dl.facts dt").count()) >= 3 && (await w.locator("[data-project-cta]").count()) === 1 && (await w.locator("[data-gallery-item]").count()) >= 1);
+  ok("the facts, technologies, gallery and Start a similar project all remain", (await w.locator("dl.facts dt").count()) >= 3 && (await w.locator("[data-project-cta]").count()) === 1 && (await w.locator(".xg-tile").count()) >= 1);
   await w.addStyleTag({ content: SHOW }); await shot(w, "case-study-desktop", true);
   await w.goto(BASE + "/work/ifat", { waitUntil: "load" }); await sleep(400);
   ok("a project without any picture opens on a plain title, with no empty image", (await w.locator("[data-project-open='plain']").count()) === 1 && (await w.locator("[data-project-open] img").count()) === 0);

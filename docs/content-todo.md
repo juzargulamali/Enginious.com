@@ -10,7 +10,7 @@ _Generated from `docs/handover/tasks.json` on 21 December 2026. Edit that file a
 
 One list for everyone. Each task says where to go in the CMS, what to enter, and how to know it is done. Priority: P1 is needed before launch, P2 should be done for launch, P3 can follow. Nothing on this list has been done on the live CMS by the developer. Marketing campaigns, lead management and growth reporting are handled in Enginious OS, not in the website CMS.
 
-### Owner (Juzar) (19 tasks)
+### Owner (Juzar) (20 tasks)
 
 | ID | Pri. | Page or record | Where in the CMS (path and field) | Source material | Steps | Done when | Proof | Depends on | Status | Assignee | Due |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -33,6 +33,7 @@ One list for everyone. Each task says where to go in the CMS, what to enter, and
 | OWN-E05-3 | P2 | Fourth stored enquiry type for experience centres (decision) | Decision only | Contact form | Decide whether enquiries need a separate Experience centre value. It needs a database migration with a rollback. | Decision recorded. |  | None | Open |  |  |
 | OWN-E05-7 | P2 | Site approvals database update (release decision) | Decision only (see docs/cms-setup.md section 20) | Engineering: migration 20261223000000_site_approvals.sql, prepared and tested locally, not applied | Decide whether to apply the Site approvals database update. Order: read-only preflight, apply, postflight, then deploy the application. Effect: any figure or privacy approval sitting in a Site settings draft is withdrawn once and must be approved again by an administrator; the live site is unchanged until the next publish. | Decision recorded. |  | Owner review of PR #32 | Open |  |  |
 | OWN-E05-8 | P2 | Homepage company figures and privacy wording approval | Site settings > Homepage company figures (and Legal) | Owner | Enter the real figures and wording, save, then approve each saved figure (an administrator) and publish Site settings. Nothing is approved by saving. | The figures row shows live; the privacy page shows the approved wording. |  | Site approvals database update applied (or accepted as pending) | Open |  |  |
+| OWN-E06-1 | P2 | Experience gallery (Work and Technologies): review of the draft PR and evidence | Draft PR evidence pack | Enhancement 06 draft PR | Review the comparison sheet and recordings. Check on a real iPhone and an Android phone, and with a real YouTube and Google Drive video, because those could not be tested in the build environment. Approve or send corrections. | Review recorded on the PR. |  | Enhancement 06 draft PR open | Open |  |  |
 
 ### Content and marketing (19 tasks)
 

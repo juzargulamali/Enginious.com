@@ -170,15 +170,16 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   ok("a flagship case study shows its filled chapters", ["concept", "solution", "scope", "execution", "results", "gallery", "cta"].every((s) => psecs.includes(s)), psecs.join(","));
   ok("verified figures are public; internal evidence is not in the page", /Fixture figure/.test(html) && !/INTERNAL-EVIDENCE-NOTE/.test(html));
   await shot(w, "public-case-study", true);
-  const first = w.locator("[data-gallery-item='0']"); await first.scrollIntoViewIfNeeded(); await first.click();
-  await w.waitForSelector("[data-lightbox]", { timeout: 15000 }); await sleep(700);
-  ok("a gallery photograph opens the lightbox", (await w.locator("[data-lightbox]").count()) === 1);
-  const cur = () => w.evaluate(() => document.querySelector("[data-lightbox] .yarl__slide_current img")?.getAttribute("src") || "");
+  // Enhancement 06: the gallery tiles open the shared media theatre (native dialog) instead of the earlier lightbox
+  const first = w.locator(".xg-tile[data-kind='photo']").first(); await first.scrollIntoViewIfNeeded(); await first.click();
+  await w.waitForSelector("dialog.xg-th[open]", { timeout: 15000 }); await sleep(700);
+  ok("a gallery photograph opens the media theatre", (await w.locator("dialog.xg-th[open]").count()) === 1);
+  const cur = () => w.evaluate(() => document.querySelector("dialog.xg-th .xg-th-photo")?.getAttribute("src") || document.querySelector("dialog.xg-th .xg-th-photo")?.currentSrc || "");
   const s0 = await cur(); await w.keyboard.press("ArrowRight"); await sleep(700); const s1 = await cur();
-  ok("the keyboard moves to the next photograph", !!s1 && s1 !== s0, `${s0} -> ${s1}`);
+  ok("the keyboard moves to the next item", !!(await w.locator("[data-theatre-position]").innerText()) && (s1 !== s0 || (await w.locator("dialog.xg-th .xg-film").count()) === 1), `${s0} -> ${s1}`);
   await shot(w, "public-gallery-lightbox");
   await w.keyboard.press("ArrowLeft"); await sleep(500); await w.keyboard.press("Escape"); await sleep(700);
-  ok("Escape closes it and focus returns to the photograph that opened it", (await w.locator("[data-lightbox]").count()) === 0 && (await w.evaluate(() => document.activeElement?.getAttribute("data-gallery-item"))) !== null);
+  ok("Escape closes it and focus returns to the tile that opened it", (await w.locator("dialog.xg-th[open]").count()) === 0 && (await w.evaluate(() => document.activeElement?.classList.contains("xg-tile"))));
   const simple = sql(`select slug from content_items where type='project' and slug <> '${proj}' order by sort_order desc limit 1`);
   await w.goto(BASE + `/work/${simple}`, { waitUntil: "load" });
   const ssecs = await w.$$eval("[data-project-section]", (x) => x.map((e) => e.getAttribute("data-project-section")));
@@ -255,8 +256,8 @@ const merge = (type, slug, obj) => sql(`update content_items set draft = draft |
   await shot(mp, "mobile-work");
   await mp.goto(BASE + `/work/${proj}`, { waitUntil: "load" }); await sleep(600);
   ok("phone: the case study fits the screen", await noOverflow());
-  await mp.locator("[data-gallery-item='0']").scrollIntoViewIfNeeded(); await mp.locator("[data-gallery-item='0']").tap(); await mp.waitForSelector("[data-lightbox]", { timeout: 15000 }).catch(() => {});
-  ok("phone: the lightbox opens from a tap", (await mp.locator("[data-lightbox]").count()) === 1);
+  await mp.locator(".xg-tile[data-kind='photo']").first().scrollIntoViewIfNeeded(); await mp.locator(".xg-tile[data-kind='photo']").first().tap(); await mp.waitForSelector("dialog.xg-th[open]", { timeout: 15000 }).catch(() => {});
+  ok("phone: the media theatre opens from a tap", (await mp.locator("dialog.xg-th[open]").count()) === 1);
   await mp.goto(BASE + "/solutions", { waitUntil: "load" }); ok("phone: Solutions fits the screen", await noOverflow());
   await mp.goto(BASE + `/technologies/${tagged}`, { waitUntil: "load" }); ok("phone: the technology page fits the screen", await noOverflow());
   await shot(mp, "mobile-technology-detail");

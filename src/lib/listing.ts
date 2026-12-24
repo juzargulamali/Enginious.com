@@ -99,3 +99,12 @@ export function matchesWork(p: WorkFacets, f: WorkFilters): boolean {
 export function featuredFirst<T extends { featured?: boolean }>(rows: readonly T[]): T[] {
   return [...rows.filter((r) => r.featured), ...rows.filter((r) => !r.featured)];
 }
+
+/** The picture list the Work and Technologies listings (and the CMS card preview) use when choosing a card cover: the earlier media list when it has entries, otherwise the gallery photographs in their STORED row order.
+ *  "Make lead" changes only the detail gallery's order (gallery_order), never this list, so existing listing cards do not change. Eligibility (public pictures only) is applied by the caller's cover rule. */
+export function listingMedia(data: Record<string, unknown>): string[] {
+  const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x) : []);
+  const old = strs(data.media);
+  if (old.length) return old;
+  return (Array.isArray(data.gallery) ? data.gallery : []).map((g) => (g && typeof g === "object" && typeof (g as Record<string, unknown>).image === "string" ? ((g as Record<string, unknown>).image as string) : "")).filter(Boolean);
+}

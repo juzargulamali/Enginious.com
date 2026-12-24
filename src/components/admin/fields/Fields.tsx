@@ -105,7 +105,7 @@ function MultiPick({ field, id, value, onChange, describedBy }: { field: Field; 
 }
 
 /** Add several photographs to a gallery in one go (each becomes a row that can then be captioned and reordered). */
-function AddSeveral({ media, taken, onAdd, label }: { media: MediaOption[]; taken: string[]; onAdd: (ids: string[]) => void; label: string }) {
+export function AddSeveral({ media, taken, onAdd, label, buttonText = "Add several from Media" }: { media: MediaOption[]; taken: string[]; onAdd: (ids: string[]) => void; label: string; buttonText?: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
@@ -113,7 +113,7 @@ function AddSeveral({ media, taken, onAdd, label }: { media: MediaOption[]; take
   const close = () => { setOpen(false); setPicked([]); setQ(""); };
   return (
     <>
-      <button type="button" className="adm-btn adm-btn-sm" onClick={() => setOpen(true)} data-add-several>Add several from Media</button>
+      <button type="button" className="adm-btn adm-btn-sm" onClick={() => setOpen(true)} data-add-several>{buttonText}</button>
       {open && (
         <div className="adm-dialog" role="dialog" aria-modal="true" aria-label={`Add several to ${label}`} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
           <div>

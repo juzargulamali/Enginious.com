@@ -62,10 +62,10 @@ export async function listMediaOptions(): Promise<MediaOption[]> {
   const out: MediaOption[] = [];
   const { rows } = await loadMediaRows(); // every row: the picker must not silently lose the oldest files
   for (const m of rows) out.push({ id: m.id, alt: m.alt, kind: m.kind, status: m.status, visibility: m.visibility, title: m.title ?? "", thumb: m.kind === "document" || m.visibility !== "public" ? null : variantUrl(m, 480),
-    width: m.width, height: m.height, src: m.kind === "document" || m.visibility !== "public" ? null : publicUrl("media", m.storage_path), widths: (m.variants && m.variants.length ? m.variants : [480, 960, 1600]).slice().sort((a, b) => a - b) });
+    width: m.width, height: m.height, src: m.kind === "document" || m.visibility !== "public" ? null : publicUrl("media", m.storage_path), widths: (m.variants && m.variants.length ? m.variants : [480, 960, 1600]).slice().sort((a, b) => a - b), focal: [m.focal_x, m.focal_y] });
   for (const a of Object.values(IMAGES)) {
     if (out.some((o) => o.id === a.id)) continue;
-    out.push({ id: a.id, alt: a.alt, kind: a.kind, status: a.status, visibility: "public", title: "Built-in", thumb: `${a.src}-${a.widths[0]}.webp`, width: a.width, height: a.height, src: a.src, widths: a.widths });
+    out.push({ id: a.id, alt: a.alt, kind: a.kind, status: a.status, visibility: "public", title: "Built-in", thumb: `${a.src}-${a.widths[0]}.webp`, width: a.width, height: a.height, src: a.src, widths: a.widths, focal: a.focal });
   }
   return out;
 }

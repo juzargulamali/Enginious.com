@@ -46,6 +46,8 @@ if has e2e; then
   run approvals-old-schema-e2e env SKIP_MIGRATION=20261223000000 bash scripts/test/e2e.sh approvals-old-schema-e2e
   # PR #19 visual corrections: their own fixtures, loaded after a fresh database
   [[ " ${SKIP:-} " == *" visual-fixes-e2e "* ]] || run visual-fixes-e2e bash -c 'bash scripts/test/setup-fresh.sh && bash scripts/test/restart-app.sh && node scripts/test/visual-fixes-setup.cjs && node scripts/test/visual-fixes-e2e.cjs'
+  # Enhancement 06 (experience gallery): labelled synthetic fixtures, then the CMS editor journey and the visitor journeys
+  run e06-gallery-e2e bash -c 'bash scripts/test/setup-fresh.sh && bash scripts/test/restart-app.sh && node scripts/test/e06-fixtures.cjs && node scripts/test/e06-visitor-e2e.cjs && node scripts/test/e06-framing-e2e.cjs && node scripts/test/e06-edges-e2e.cjs && node scripts/test/e06-layout-e2e.cjs && node scripts/test/e06-editor-e2e.cjs && node scripts/test/e06-video-editor-e2e.cjs && node scripts/test/e06-final-corrections-e2e.cjs && node scripts/test/e06-private-projection-e2e.cjs'
 fi
 if has redirects; then
   # closed build, standard fixtures (rules are loaded by the matrix itself), then with the database stand-in stopped

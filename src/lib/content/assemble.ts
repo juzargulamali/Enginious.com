@@ -8,8 +8,10 @@ import { onMap } from "@/content/mapProject";
 import { REGIONS, GENERAL_CONTACT, type RegionKey } from "@/content/site";
 import { IMAGES } from "@/content/images";
 import { publicUrl } from "@/lib/media";
+import { listingMedia } from "@/lib/listing";
 import type { Project } from "@/content/projects";
 import { coverIdOf, toVideoSpec } from "@/lib/video";
+import { REF_RE, type Framing } from "@/lib/gallery";
 import { effectiveTechCategories, publicTechTags } from "@/content/technologies";
 import { followRedirect, publicResolver, redirectIndex } from "@/lib/cms/refs";
 import type { Technology } from "@/content/technologies";
@@ -68,7 +70,28 @@ export function toImageAsset(m: MediaRow): ImageAsset | null {
   };
 }
 
+const galleryVideos = (v: unknown) => recs(v).map((x) => ({ uid: str(x.uid), title: str(x.title), video: toVideoSpec(x) })).filter((x): x is { uid: string | undefined; title: string | undefined; video: NonNullable<typeof x.video> } => !!x.video);
+const galleryOrderOf = (v: unknown): string[] | undefined => { const a = recs(v).map((r) => str(r.ref) ?? "").filter((r) => REF_RE.test(r)); return a.length ? a : undefined; };
+const galleryFramingOf = (v: unknown): Framing[] | undefined => {
+  const a = recs(v).filter((r) => REF_RE.test(str(r.ref) ?? "")).map((r) => ({ ref: String(r.ref), poster: str(r.poster), format: str(r.format) as Framing["format"], fit: str(r.fit) as Framing["fit"], fx: num(r.fx), fy: num(r.fy), alt: str(r.alt), caption: str(r.caption), seconds: num(r.seconds) }));
+  return a.length ? a : undefined;
+};
+
 export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentType>, media: MediaRow[], redirects: { source_path: string; target: string }[] = []): SiteContent {
+  // Only pictures a visitor may see enter the public projection (page data, listings, viewer): the built-in set and public media rows.
+  // The public read never returns private rows at all, so an id that is not on this list is private or missing and is dropped.
+  const visibleIds = new Set<string>(Object.keys(IMAGES));
+  for (const m of media) if (m.visibility === "public" && toImageAsset(m)) visibleIds.add(m.id);
+  const visible = { has: (id: string) => visibleIds.has(id) };
+  const onlyVisible = <T extends string>(ids: T[]) => ids.filter((i) => visible.has(i));
+  /** A single picture id that is not public is dropped (cover, posters). */
+  const vis = (id: string | undefined) => (id && visible.has(id) ? id : undefined);
+  /** `img:<id>[~n]` references to a non-public photograph are dropped; film references are kept. */
+  const refVisible = (ref: string) => { const m = /^img:([a-z0-9-]+)(?:~\d+)?$/.exec(ref); return !m || visible.has(m[1]); };
+  const orderOf = (v: unknown) => { const o = galleryOrderOf(v)?.filter(refVisible); return o?.length ? o : undefined; };
+  const framingOf = (v: unknown) => { const f = galleryFramingOf(v)?.filter((x) => refVisible(x.ref)).map((x) => ({ ...x, poster: vis(x.poster) })); return f?.length ? f : undefined; };
+  const videosOf = (v: unknown) => galleryVideos(v).map((x) => ({ ...x, video: { ...x.video, poster: vis(x.video.poster) } }));
+  const specOf = (d: Parameters<typeof toVideoSpec>[0]) => { const t = toVideoSpec(d); return t ? { ...t, poster: vis(t.poster) } : undefined; };
   const sources = {} as Record<ContentType, "cms" | "static">;
   const byType = {} as Record<ContentType, PublishedRow[]>;
   for (const t of CONTENT_TYPES) {
@@ -107,11 +130,11 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     outcomes: recs(r.data.outcomes).filter((o) => o.verified === true && str(o.label) && str(o.value)).map((o) => ({ label: String(o.label), value: String(o.value), source: str(o.source) })),
     projectType: PROJECT_TYPES.has(String(r.data.project_type)) ? String(r.data.project_type) : undefined,
     partnerAttribution: str(r.data.partner_attribution), concept: str(r.data.concept), solution: str(r.data.solution), scope: strs(r.data.scope), execution: str(r.data.execution), results: str(r.data.results),
-    gallery: recs(r.data.gallery).map((g) => ({ id: str(g.image) ?? "", caption: str(g.caption) })).filter((g) => g.id),
-    videos: recs(r.data.videos).map((v) => ({ title: str(v.title), video: toVideoSpec(v) })).filter((v): v is { title: string | undefined; video: NonNullable<typeof v.video> } => !!v.video),
+    gallery: recs(r.data.gallery).map((g) => ({ id: str(g.image) ?? "", caption: str(g.caption) })).filter((g) => g.id && visible.has(g.id)),
+    videos: videosOf(r.data.videos), galleryOrder: orderOf(r.data.gallery_order), galleryFraming: framingOf(r.data.gallery_framing),
     related: rel.list(r.data, "related", "project").filter((x) => x !== r.slug),
     // `media` feeds the card cover and older page code: the earlier list, or the gallery photographs when only the gallery is filled.
-    media: strs(r.data.media).length ? strs(r.data.media) : recs(r.data.gallery).map((g) => str(g.image) ?? "").filter(Boolean), cover: coverIdOf(r.data), video: toVideoSpec(r.data), featured: r.featured, seo: seoOf(r.data),
+    media: onlyVisible(listingMedia(r.data)), cover: vis(coverIdOf(r.data)), video: specOf(r.data), featured: r.featured, seo: seoOf(r.data),
   }));
 
   const techCategories = effectiveTechCategories(initialised.has("setting"), sd);
@@ -135,7 +158,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
     related: rel.list(r.data, "related", "technology").filter((x) => x !== r.slug),
     projects: rel.list(r.data, "projects", "project"), detailed: r.data.detailed === true, description: str(r.data.description), useCases: strs(r.data.use_cases),
     specs: recs(r.data.specs).filter((s) => s.confirmed === true && str(s.label) && str(s.value)).map((s) => ({ label: String(s.label), value: String(s.value), unit: str(s.unit) })),
-    media: strs(r.data.media), cover: coverIdOf(r.data), video: toVideoSpec(r.data), showcaseImage: str(r.data.showcase_image), showcaseAnimation: str(r.data.showcase_animation), showcaseScale: num(r.data.showcase_scale), showcaseY: num(r.data.showcase_y), cardStyle: str(r.data.card_style), demoType: str(r.data.demo_type), demoHidden: r.data.demo_hidden === true, demoMedia: strs(r.data.demo_media), featured: r.featured, seo: seoOf(r.data),
+    media: onlyVisible(listingMedia(r.data)), gallery: recs(r.data.gallery).map((g) => ({ id: str(g.image) ?? "", caption: str(g.caption) })).filter((g) => g.id && visible.has(g.id)), videos: videosOf(r.data.videos), galleryOrder: orderOf(r.data.gallery_order), galleryFraming: framingOf(r.data.gallery_framing), cover: vis(coverIdOf(r.data)), video: specOf(r.data), showcaseImage: str(r.data.showcase_image), showcaseAnimation: str(r.data.showcase_animation), showcaseScale: num(r.data.showcase_scale), showcaseY: num(r.data.showcase_y), cardStyle: str(r.data.card_style), demoType: str(r.data.demo_type), demoHidden: r.data.demo_hidden === true, demoMedia: strs(r.data.demo_media), featured: r.featured, seo: seoOf(r.data),
     // Curated combinations and incompatibilities follow the stable identity of the linked technology, like every other link.
     finder: techFit(r.data, rel.list(r.data, "pairs_with", "technology").filter((x) => x !== r.slug), rel.list(r.data, "avoid_with", "technology").filter((x) => x !== r.slug)),
   }));
@@ -170,12 +193,12 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
       ? {
           key, name: r.title, role: str(r.data.role_label) ?? base.role, email: emailOf(r.data.email) ?? null, phone: str(r.data.phone) ?? null, city: str(r.data.city) ?? null, href: base.href, cardTitle: str(r.data.card_title), cardSubtitle: str(r.data.card_subtitle), cardImage: str(r.data.card_image),
           intro: str(r.data.intro), address: str(r.data.address), capabilities: strs(r.data.capabilities), projects: rel.list(r.data, "projects", "project"),
-          eyebrow: str(r.data.eyebrow), headline: str(r.data.headline), heroImage: str(r.data.hero_image), video: toVideoSpec(r.data), storyTitle: str(r.data.story_title), story: str(r.data.story),
+          eyebrow: str(r.data.eyebrow), headline: str(r.data.headline), heroImage: str(r.data.hero_image), video: specOf(r.data), storyTitle: str(r.data.story_title), story: str(r.data.story),
           facts: recs(r.data.facts).filter((f) => str(f.label) && str(f.value)).map((f) => ({ label: String(f.label), value: String(f.value) })),
           servicesLocal: rel.list(r.data, "services_local", "solution"), servicesDubai: rel.list(r.data, "services_dubai", "solution"),
           process: recs(r.data.process).filter((p) => str(p.title)).map((p) => ({ title: String(p.title), body: str(p.body) })),
           ctaTitle: str(r.data.cta_title), ctaText: str(r.data.cta_text),
-          technologies: rel.list(r.data, "technologies", "technology"), industries: strs(r.data.industries), team: rel.list(r.data, "team", "person"), media: strs(r.data.media),
+          technologies: rel.list(r.data, "technologies", "technology"), industries: strs(r.data.industries), team: rel.list(r.data, "team", "person"), media: onlyVisible(strs(r.data.media)),
         }
       : { ...base, capabilities: [], projects: [], facts: [], servicesLocal: [], servicesDubai: [], process: [], technologies: [], industries: [], team: [], media: [] }; // fixed routes always exist
   }
@@ -205,7 +228,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
   const solutions: Solution[] = byType.solution.map((r) => ({
     slug: r.slug, title: r.title, summary: str(r.data.summary) ?? "", body: str(r.data.body), benefits: strs(r.data.benefits),
     process: recs(r.data.process).map((p) => ({ title: str(p.title) ?? "", body: str(p.body) })).filter((p) => p.title),
-    technologies: rel.list(r.data, "technologies", "technology"), projects: rel.list(r.data, "projects", "project"), media: strs(r.data.media), order: r.sort_order, featured: r.featured,
+    technologies: rel.list(r.data, "technologies", "technology"), projects: rel.list(r.data, "projects", "project"), media: onlyVisible(strs(r.data.media)), order: r.sort_order, featured: r.featured,
     kind: ["event", "centre", "permanent"].includes(String(r.data.kind)) ? String(r.data.kind) : undefined, audience: strs(r.data.audience), applications: strs(r.data.applications), ctaLabel: str(r.data.cta_label),
   }));
   const articles: Article[] = byType.article.map((r) => ({
@@ -244,7 +267,7 @@ export function assemble(rows: PublishedRow[], initialised: ReadonlySet<ContentT
       slug: r.slug, title: r.title, summary: str(r.data.summary)!, body: str(r.data.body),
       points: recs(r.data.points).filter((p) => str(p.title)).map((p) => ({ title: String(p.title), body: str(p.body) })),
       gallery: recs(r.data.gallery).map((g) => ({ id: pub(g.image) ?? "", caption: str(g.caption) })).filter((g) => g.id),
-      video: toVideoSpec(r.data), videoPoster: pub(r.data.video_poster),
+      video: specOf(r.data), videoPoster: pub(r.data.video_poster),
       compare: before && after ? { before, after, beforeLabel: str(r.data.compare_before_label) ?? "Before", afterLabel: str(r.data.compare_after_label) ?? "After" } : undefined,
       diagram: chosen === "none" ? "none" : chosen && DIAGRAMS.includes(chosen) ? chosen : DIAGRAMS[Math.min(i, DIAGRAMS.length - 1)],
       facts: recs(r.data.facts).filter((f) => f.confirmed === true && str(f.label) && str(f.value)).map((f) => ({ label: String(f.label), value: String(f.value) })),
