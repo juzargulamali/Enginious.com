@@ -97,8 +97,8 @@ test("framing: each axis resolves on its own (an explicit 0 counts), then the pi
 test("surface notes tell the truth about the selected item", () => {
   const pic = () => ({ width: 1600, height: 900, focal: [0.5, 0.5] as [number, number] });
   const it = buildGallery({ photos: [{ id: "a" }], pic, framing: [{ ref: "img:a", fit: "fill", fx: 0, fy: 0.5 }] })[0];
-  assert.match(surfaceNote(it, "work-tile", 1), /crop the picture around the focal point/); assert.match(surfaceNote(it, "work-tile", 1), /about 44%/);
-  assert.match(surfaceNote({ ...it, fit: "auto" }, "work-tile"), /whole picture/); assert.doesNotMatch(surfaceNote({ ...it, fit: "auto" }, "work-tile"), /crop the picture/);
+  assert.match(surfaceNote(it, "work-tile", 1), /crops the picture around the focal point/); assert.match(surfaceNote(it, "work-tile", 1), /about 44%/);
+  assert.match(surfaceNote({ ...it, fit: "auto" }, "work-tile"), /whole picture/); assert.doesNotMatch(surfaceNote({ ...it, fit: "auto" }, "work-tile"), /crops? the picture/);
   assert.match(surfaceNote(it, "tech-previews", 0.6), /side previews/);
 });
 test("wide mosaic: an upright item takes the tall slot; the lead and the page order never change", () => {

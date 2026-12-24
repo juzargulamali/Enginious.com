@@ -193,9 +193,9 @@ export function surfaceNote(item: GalleryItem, surface: Surface, frameRatio?: nu
   }
   if (item.fit === "fill") {
     const c = frameRatio ? ` In the selected frame it hides about ${pct(cropShare(item.stillRatio, frameRatio))} of the picture.` : "";
-    return `Fill: ${where} crop the picture around the focal point (across ${pct(item.focal[0])}, down ${pct(item.focal[1])}).${c} ${surface === "work-tile" ? "" : "The main stage and "}full screen always show the whole picture.`;
+    return `Fill: ${where} ${surface === "work-tile" ? "crops" : "crop"} the picture around the focal point (across ${pct(item.focal[0])}, down ${pct(item.focal[1])}).${c} ${surface === "work-tile" ? "Full screen always shows" : "The main stage and full screen always show"} the whole picture.`;
   }
-  return `${item.fit === "fit" ? "Fit" : "Automatic"}: ${where} show the whole picture, with a quiet backdrop where the shapes differ. Nothing is cropped. Full screen shows the whole picture.`;
+  return `${item.fit === "fit" ? "Fit" : "Automatic"}: ${where} ${surface === "work-tile" ? "shows" : "show"} the whole picture, with a quiet backdrop where the shapes differ. Nothing is cropped. Full screen shows the whole picture.`;
 }
 
 export const formatDuration = (s: number): string => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
