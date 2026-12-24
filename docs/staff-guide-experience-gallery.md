@@ -8,9 +8,9 @@ Short version: **add, arrange, check the preview, save, publish.** Open a projec
 | 2 | **Add photos**: tick several pictures from Media and confirm. | They appear at the end of the Gallery list, set to Fit (the whole picture is shown). |
 | 3 | **Add video**: paste a YouTube, Google Drive or direct video link and an optional title. | A film row at the end. Unsupported links are refused before they are added. |
 | 4 | Drag the handle (⋮⋮) or use the **↑ ↓** buttons to reorder. The first item is the lead. **Make lead** moves any item to the front. | "Moved up. Now item 2 of 6" is announced. |
-| 5 | Open a row to set **Display** (Fit or Fill; Fill shows focal-point sliders), **Caption**, **Description for this use**, or for a film the **Format** (Portrait 9:16, Landscape 16:9, Square 1:1, Original, or Automatic) and its length in seconds if you know it. **Reset to automatic** clears your choices. | Choices apply to this use only; the Media library picture is never changed. |
+| 5 | Open a row (the preview marks it and scrolls to it). For a photograph set **Display** (**Automatic** and **Fit** show the whole picture; **Fill** crops on purpose and shows the two focal-point sliders, which move across and down independently), **Caption**, **Description for this use**. For a film set **Shape of the film frame** (Portrait 9:16, Landscape 16:9, Square 1:1, **Match poster**, or Automatic), the **Video link** (typing a new link replaces it in place; the place, caption and shape are kept), the **Poster** (choose, change or clear), a **Title** for screen readers (extra films) and a **Caption** and its length in seconds if you know it. **Reset to automatic** clears your choices. | Choices apply to this use only; the Media library picture is never changed. |
 | 6 | **Replace photograph** keeps the place, caption and settings. **Use again** places the same picture a second time on purpose. **Remove** is reversible until you leave: press **Undo**. | |
-| 7 | Check **Live preview** (desktop or phone, "Full frame · No cropping"). On a narrow screen press **Preview**. | The same layout visitors get, from your unsaved changes. Playback is off in the preview. |
+| 7 | Check **Live preview**. Choose **Gallery** (or **Stage** on a technology), **Listing card** (the 3:2 cover on the Work or Technologies list) or **Full frame** (the selected item, complete). Pick **Desktop** or **Phone**; both use the real width of the page. The note under the preview says what the selected item does on that surface. On a narrow screen press **Preview**. | The same layout visitors get, from your unsaved changes. Playback is off in the preview. |
 | 8 | **Save draft**, then **Save and update live page** when ready. | "Saved 03:28" |
 
 Good to know
@@ -20,3 +20,14 @@ Good to know
 - Records that have only the earlier "Project media" list keep working. The first change in this panel copies that list into the Photo gallery, in the same order.
 - The Main video fields, the Card cover and the card preview settings are on the **Cover** and **Main video** tabs.
 - Existing media needs **no action**. Nothing was migrated; every existing page renders in its earlier order.
+
+## Technologies work the same way
+Everything above applies to a technology record. Differences: the main stage and full screen **always show the whole picture**, so **Fill** only changes the side previews and the strip; a film there is labelled **Technology demo**; the preview stage starts at the row you selected.
+
+## Films and posters
+- A film's **poster** is its picture in the gallery. The wide **Card cover** (Cover tab) is chosen separately, so a vertical film can have an upright poster without squeezing the wide listing cover.
+- **Match poster** takes the film frame's shape from the poster picture. Use it only when the poster really has the film's shape.
+- YouTube and Google Drive links are never contacted to find the shape, so choose it yourself when it is not a landscape film or a YouTube Short. A direct video file reports its real shape once a visitor presses Play.
+- A private or missing poster is flagged; visitors do not see it.
+- Replacing a link after publishing is saved as a draft; the live page keeps the old link until you publish.
+- The **Earlier media list** is read only. It shows what an older record held. The first change in the Photo gallery copies it across and clears it, and removing the last photograph leaves both empty (nothing comes back).

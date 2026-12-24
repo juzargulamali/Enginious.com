@@ -28,3 +28,10 @@ CMS form state -> `gallery`, `videos`, `gallery_order`, `gallery_framing` in the
 
 ## Tests
 `src/lib/gallery.test.ts` (precedence, refs, order, plans), `src/lib/gallery-edit.test.ts` (add, remove, replace, reuse, reorder, framing), `scripts/test/e06-editor-e2e.cjs` (CMS journey, save, reopen, undo, publish), `scripts/test/e06-visitor-e2e.cjs` (visitor journeys), `scripts/test/e06-responsive.cjs` (widths, text size, landscape), `scripts/test/e06-perf.cjs` (main vs branch). Fixtures are generated and labelled (`scripts/test/e06-fixtures.cjs`: red TOP, green BOTTOM, blue LEFT, yellow RIGHT edge marks, so any crop is visible). No test uses real client imagery.
+
+
+## Review pass (PR 34 corrections)
+- **Framing** resolves each axis on its own: the item's explicit value (0 counts), else the picture's point in Media, else the centre. The resolved point is passed to every still render; library assets are never changed. **Automatic** shows the whole picture; only an explicit **Fill** crops. Proof: `scripts/test/e06-framing-e2e.cjs` reads rendered pixels (magenta and cyan subjects at known positions) in the CMS preview and on the page.
+- **Whole pictures** sit on a blurred copy of themselves (decorative, same file) so mismatched shapes never leave bare panels. Edge marks stay complete: `scripts/test/e06-edges-e2e.cjs`.
+- **Layouts** are chosen by orientation family: all upright (tall columns, 3:4 tiles from 768px), all wide, mixed (the approved mosaic with a deliberate lead). A portrait lead is never forced into a wide tile on phones. `scripts/test/e06-layout-e2e.cjs`.
+- **Films** have poster choose/change/clear, in-place link replacement, captions, and a "Match poster" shape; Technology labels them "Technology demo". `scripts/test/e06-video-editor-e2e.cjs` (both content types, administrator and editor).

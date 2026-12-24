@@ -224,17 +224,17 @@ export function ExperienceGallery({ kind, title, data, setData, media, renderFie
               </ol>
               {undo && <p className="adm-note" role="status" data-undo>{undo.label} one item. <button type="button" className="adm-btn adm-btn-sm" onClick={undoNow}>Undo</button></p>}
               {hiddenPhotos.length > 0 && <p className="adm-help" data-hidden-count>{hiddenPhotos.length} photograph{hiddenPhotos.length === 1 ? " is" : "s are"} not shown to visitors (private or missing in Media).</p>}
-              {legacyIds.length > 0 && (
-                <details className="xeg-legacy" open={recs(data.gallery).length === 0 || undefined} data-legacy-media>
-                  <summary>Earlier media list ({legacyIds.length}, read only)</summary>
+              <details className="xeg-legacy" open={(recs(data.gallery).length === 0 && legacyIds.length > 0) || undefined} data-legacy-media>
+                <summary>{legacyIds.length > 0 ? `Earlier media list (${legacyIds.length}, read only)` : "Where photographs come from"}</summary>
+                {legacyIds.length > 0 && (<>
                   <p className="adm-help" data-legacy>{recs(data.gallery).length === 0
                     ? `This ${kind} still uses the earlier photo list. The first change in this panel copies it into Photo gallery, in the same order, and clears the earlier list. Nothing is lost.`
                     : "The Photo gallery above is what visitors see. This earlier list is kept untouched for older cards and is not shown on the page. Remove an item there only by editing Photo gallery."}</p>
                   <ul className="xeg-legacy-list">{legacyIds.map((id, i) => <li key={`${id}${i}`}>{byId.get(id)?.alt || byId.get(id)?.title || id}{byId.get(id) && !isPublic(id) ? " (private)" : ""}</li>)}</ul>
                   {recs(data.gallery).length > 0 && <button type="button" className="adm-btn adm-btn-sm" data-stop-legacy onClick={() => { const before = { media: data.media }; setData("media", []); setUndo({ label: "Cleared the earlier list for", patch: before }); }}>Stop keeping the earlier list</button>}
-                </details>
-              )}
-              <p className="adm-help" data-field="media">Photographs must be uploaded in Media first. A Google Drive or SharePoint page cannot be used as a photograph.</p>
+                </>)}
+                <p className="adm-help" data-field="media">Photographs must be uploaded in Media first. A Google Drive or SharePoint page cannot be used as a photograph.</p>
+              </details>
             </div>
           )}
           <p className="adm-help xeg-status" data-save-status>{statusText}</p>
