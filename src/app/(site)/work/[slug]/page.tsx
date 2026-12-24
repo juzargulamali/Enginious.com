@@ -6,8 +6,8 @@ import { ExperienceTabs } from "@/components/ExperienceTabs";
 import { JsonLd } from "@/components/JsonLd";
 import { Markdown } from "@/components/Markdown";
 import { Photo } from "@/components/Photo";
-import { ProjectGallery } from "@/components/ProjectGallery";
-import { SoloVideo } from "@/components/SoloVideo";
+import { WorkGallery } from "@/components/gallery/WorkGallery";
+import { galleryData } from "@/lib/gallery-data";
 import "@/components/work.css";
 import { PROJECT_TYPE_OPTS } from "@/lib/cms/schema";
 import { similarProjects, technologiesForProject, testimonialForProject } from "@/lib/content/related";
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: PageProps<"/work/[slug]">): P
   return buildMetadata({ path: `/work/${p.slug}`, title: p.caseStudy ? `${p.title}: case study` : p.title, description: p.summary, seo: p.seo, image: [p.cover, ...(p.media ?? [])] });
 }
 
-const CHAPTERS = [["overview", "Overview"], ["video", "Film"], ["challenge", "Challenge"], ["concept", "Concept"], ["solution", "Solution"], ["experience", "Experience"], ["technologies", "Technologies"], ["scope", "Scope"], ["execution", "Execution"], ["results", "Results"], ["gallery", "Gallery"], ["videos", "Videos"]] as const;
+const CHAPTERS = [["overview", "Overview"], ["gallery", "Gallery"], ["challenge", "Challenge"], ["concept", "Concept"], ["solution", "Solution"], ["experience", "Experience"], ["technologies", "Technologies"], ["scope", "Scope"], ["execution", "Execution"], ["results", "Results"]] as const;
 type ChapterId = (typeof CHAPTERS)[number][0];
 const STACK = (v: string) => ({ ["--stack" as string]: v });
 
@@ -44,13 +44,10 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
   if (!p) notFound(); // unpublished and archived items are not in the content at all
   const pub = (id: string | undefined): id is string => !!id && !!c.images[id];
   const techs = technologiesForProject(p, c.technologies);
-  const seen = new Set<string>();
-  const gallery = (p.gallery?.length ? p.gallery : (p.media ?? []).map((id) => ({ id, caption: undefined as string | undefined }))).filter((g) => pub(g.id) && !seen.has(g.id) && !!seen.add(g.id));
-  const heroImage = p.video ? undefined : pub(p.cover) ? p.cover : gallery[0]?.id;
-  // The opening picture behind the title: the chosen cover, else the first gallery photograph (with or without a video).
-  const openImage = pub(p.cover) ? p.cover : gallery[0]?.id;
-  const showGallery = gallery.length > 1 || (gallery.length === 1 && gallery[0].id !== heroImage); // a single photograph already shown as the hero is not repeated
-  const videos = (p.videos ?? []).filter((v) => !!parseVideoUrl(v.video.url));
+  // The Experience gallery: one deterministic adapter over the film, cover, photographs and more videos (lib/gallery.ts). Only public pictures resolve.
+  const gal = galleryData(p, c.images);
+  // The opening picture behind the title (unchanged): the chosen cover, else the first gallery photograph.
+  const openImage = pub(p.cover) ? p.cover : gal.items.find((i) => i.kind === "photo")?.image;
   const outcomes = (p.outcomes ?? []).filter((o) => o.label && o.value);
   const scope = (p.scope ?? []).map((x) => x.trim()).filter(Boolean);
   const related = similarProjects(p, c.projects, 3).map((r) => { const cover = coverFor({ poster: r.item.cover, media: r.item.media }, (id) => !!c.images[id]); return { ...r.item, image: cover.kind === "image" ? cover.id : undefined }; });
@@ -60,20 +57,14 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
   const isInstallation = p.projectType === "centre" || p.projectType === "permanent";
   const hasExperience = !!p.experience || p.slug === "whx";
   const has: Record<ChapterId, boolean> = {
-    overview: true, video: !!p.video, challenge: !!p.challenge, concept: !!p.concept, solution: !!p.solution, experience: hasExperience, technologies: techs.length > 0,
-    scope: scope.length > 0, execution: !!p.execution, results: !!p.results || outcomes.length > 0, gallery: showGallery, videos: videos.length > 0,
+    overview: true, gallery: gal.items.length > 0, challenge: !!p.challenge, concept: !!p.concept, solution: !!p.solution, experience: hasExperience, technologies: techs.length > 0,
+    scope: scope.length > 0, execution: !!p.execution, results: !!p.results || outcomes.length > 0,
   };
   const chapters = CHAPTERS.filter(([id]) => has[id]);
   const withNav = chapters.length > 3; // a short page needs no chapter list
 
   const sections = (
     <div className="stack pj-sections" style={{ minWidth: 0 }}>
-      {p.video ? (
-        <section id="video" className="stack" style={STACK("0.8rem")} aria-label="Project video">
-          <SoloVideo video={p.video} title={p.title} posterImageId={p.media?.[0]} />
-        </section>
-      ) : null}
-
       {p.challenge && (
         <section id="challenge" className="stack" style={STACK("0.8rem")} data-project-section="challenge">
           <h2>The challenge</h2>
@@ -144,26 +135,6 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
         </section>
       )}
 
-      {showGallery && (
-        <section id="gallery" className="stack" style={STACK("1rem")} data-project-section="gallery">
-          <h2>Photo gallery</h2>
-          <ProjectGallery items={gallery.map((g) => ({ id: g.id, caption: g.caption }))} title={p.title} />
-        </section>
-      )}
-
-      {videos.length > 0 && (
-        <section id="videos" className="stack" style={STACK("1rem")} data-project-section="videos">
-          <h2>{p.video ? "More videos" : "Videos"}</h2>
-          <div className="pj-videos">
-            {videos.map((v, i) => (
-              <figure key={i}>
-                <SoloVideo video={v.video} title={v.title || `${p.title}, video ${i + (p.video ? 2 : 1)}`} />
-                {v.title && <figcaption>{v.title}</figcaption>}
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
 
       {related.length > 0 && (
         <section className="stack" style={STACK("1rem")} aria-labelledby="pj-related" data-project-section="related">
@@ -232,6 +203,10 @@ export default async function CaseStudy({ params }: PageProps<"/work/[slug]">) {
           {typeLabel && <div><dt>Project type</dt><dd>{typeLabel}</dd></div>}
         </dl>
       </div>
+
+      {gal.items.length > 0 && (
+        <section id="gallery" className="pj-media" data-project-section="gallery" aria-label="Project gallery"><WorkGallery data={gal} title={p.title} /></section>
+      )}
 
       {withNav ? (
         <div className="case-grid">

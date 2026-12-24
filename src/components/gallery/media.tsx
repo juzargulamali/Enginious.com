@@ -1,0 +1,64 @@
+"use client";
+
+import type { CSSProperties } from "react";
+import type { GalleryAsset } from "@/lib/gallery-data";
+import { formatDuration, type GalleryItem } from "@/lib/gallery";
+import { parseVideoUrl } from "@/lib/video";
+import { YtThumb } from "@/components/video/YtThumb";
+import { DriveThumb } from "@/components/video/DriveThumb";
+import "./gallery.css";
+
+export type Assets = Record<string, GalleryAsset>;
+
+/** A responsive picture from the gallery's own asset list (no site context needed: the CMS preview uses the same component). */
+export function GImg({ asset, sizes, className = "", eager = false, alt = "", style }: { asset: GalleryAsset; sizes: string; className?: string; eager?: boolean; alt?: string; style?: CSSProperties }) {
+  const largest = asset.widths[asset.widths.length - 1];
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className={`xg-img ${className}`} src={`${asset.src}-${largest}.webp`} srcSet={asset.widths.map((w) => `${asset.src}-${w}.webp ${w}w`).join(", ")} sizes={sizes}
+      width={asset.width} height={asset.height} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : undefined}
+      style={{ objectPosition: `${asset.focal[0] * 100}% ${asset.focal[1] * 100}%`, ...style }} />
+  );
+}
+
+/** The still shown for an item in a tile, pane or filmstrip: the photograph, the film's poster, a provider thumbnail, or a quiet brand backdrop. */
+export function Still({ item, assets, sizes, eager }: { item: GalleryItem; assets: Assets; sizes: string; eager?: boolean }) {
+  const a = item.image ? assets[item.image] : undefined;
+  if (a) return <><GImg asset={a} sizes={sizes} eager={eager} alt="" />{a.tag && <span className="xg-tag">{a.tag}</span>}</>;
+  const src = item.video ? parseVideoUrl(item.video.url) : null;
+  return (
+    <span className="xg-still-fb" aria-hidden="true">
+      {src?.kind === "youtube" && <YtThumb id={src.id} className="xg-img" />}
+      {src?.kind === "drive" && <DriveThumb id={src.id} className="xg-img" />}
+      <i className="xg-brand-mark" />
+    </span>
+  );
+}
+
+export const PlayDisc = () => (
+  <span className="xg-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg></span>
+);
+export const ExpandIcon = () => (
+  <span className="xg-expand" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" /></svg></span>
+);
+
+/** The words a screen reader gets for an item's control. */
+export function itemLabel(item: GalleryItem, assets: Assets, n: number, total: number, title: string): string {
+  const text = item.caption || item.title || (item.image ? assets[item.image]?.alt : "") || title;
+  if (item.kind === "film") return `Play film ${n} of ${total}: ${text}${item.seconds ? `, ${formatDuration(item.seconds)}` : ""}`;
+  return `Open photograph ${n} of ${total}: ${text}`;
+}
+
+/** Lower-left label of a film tile: the main film is the "Project film"; a duration appears only when the editor entered one. */
+export function FilmMeta({ item }: { item: GalleryItem }) {
+  if (item.kind !== "film") return null;
+  const main = item.role === "main";
+  if (!main && !item.seconds) return null;
+  return (
+    <span className="xg-meta" aria-hidden="true">
+      {main && <><i className="xg-diamond" /><b>Project film</b></>}
+      {main && item.seconds ? <em>|</em> : null}
+      {item.seconds ? <span>{formatDuration(item.seconds)}</span> : null}
+    </span>
+  );
+}

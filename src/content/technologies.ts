@@ -144,6 +144,11 @@ export interface Technology {
   useCases?: string[];
   specs?: { label: string; value: string; unit?: string }[];
   media?: string[];
+  /** Photographs of the detail page in order, with captions (empty: `media` is used). */
+  gallery?: { id: string; caption?: string }[];
+  videos?: { uid?: string; title?: string; video: import("@/lib/video").VideoSpec }[];
+  galleryOrder?: string[];
+  galleryFraming?: import("@/lib/gallery").Framing[];
   /** Media id of the chosen card cover (CMS field "Card cover / Video poster"). Independent of `video`: it applies with or without one. */
   cover?: string;
   /** One video for the card preview and the full player on the technology page. */

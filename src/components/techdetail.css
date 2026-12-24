@@ -59,3 +59,7 @@
 .td-proj-media .vc-fb b { font-size: 1.05rem; }
 .td-cta { border-radius: 20px; background: radial-gradient(80% 140% at 100% 0%, rgb(var(--brand-rgb) / 0.18), transparent 60%), var(--surface); }
 @media (max-width: 700px) { .td-gallery, .td-gallery[data-n] { grid-template-columns: minmax(0, 1fr); } .td-gallery[data-n="3"] .td-shot:first-child { grid-column: auto; grid-row: auto; aspect-ratio: 3 / 2; } }
+
+/* Experience gallery stage: the header text takes the full width when the stage replaces the opening picture. */
+.detail-grid[data-solo] { grid-template-columns: minmax(0, 1fr); }
+.td-stage { padding-block-start: clamp(28px, 4vw, 52px); }
