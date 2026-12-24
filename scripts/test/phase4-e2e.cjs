@@ -146,7 +146,7 @@ const SHOW = "*{content-visibility:visible!important}";
   await w.goto(BASE + "/work/global-health-exhibition", { waitUntil: "load" }); await sleep(600);
   const openBox = await w.locator("[data-project-open]").evaluate((e) => ({ kind: e.getAttribute("data-project-open"), w: e.getBoundingClientRect().width, vw: window.innerWidth, img: !!e.querySelector("img"), h1: e.querySelector("h1")?.textContent }));
   ok("a project with a picture opens on a full-width photograph behind its title", openBox.kind === "image" && openBox.img && Math.abs(openBox.w - openBox.vw) < 20 && /Global Health/.test(openBox.h1), JSON.stringify(openBox));
-  ok("the facts, technologies, gallery and Start a similar project all remain", (await w.locator("dl.facts dt").count()) >= 3 && (await w.locator("[data-project-cta]").count()) === 1 && (await w.locator("[data-gallery-item]").count()) >= 1);
+  ok("the facts, technologies, gallery and Start a similar project all remain", (await w.locator("dl.facts dt").count()) >= 3 && (await w.locator("[data-project-cta]").count()) === 1 && (await w.locator(".xg-tile").count()) >= 1);
   await w.addStyleTag({ content: SHOW }); await shot(w, "case-study-desktop", true);
   await w.goto(BASE + "/work/ifat", { waitUntil: "load" }); await sleep(400);
   ok("a project without any picture opens on a plain title, with no empty image", (await w.locator("[data-project-open='plain']").count()) === 1 && (await w.locator("[data-project-open] img").count()) === 0);

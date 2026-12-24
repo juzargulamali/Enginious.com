@@ -57,7 +57,8 @@ const sql = (q) => require("child_process").execFileSync("psql", ["-h", "/var/tm
   // ---- video fields on a project and a technology
   await p.goto(BASE + "/admin/content/project", { waitUntil: "load" });
   await p.locator("table.adm-table a.t", { hasText: "World Health Expo" }).first().click(); await p.waitForSelector("#ed-title");
-  ok("the project editor has the Video group (main link, preview start and length, poster, override)", (await p.locator("legend", { hasText: "Video" }).count()) === 1 && (await p.locator('[data-field="video_url"], [data-field="video_preview_start"], [data-field="video_preview_seconds"], [data-field="video_poster"], [data-field="video_preview_url"]').count()) === 5);
+  await p.locator('[data-tab="main"]').click(); const mainOk = (await p.locator('[data-field="video_url"], [data-field="video_preview_start"], [data-field="video_preview_seconds"], [data-field="video_preview_url"]').count()) === 4; await p.locator('[data-tab="cover"]').click(); const coverOk = (await p.locator('[data-field="video_poster"]').count()) === 1; await p.locator('[data-tab="main"]').click();
+  ok("the project editor has the Experience gallery panel (main link, preview start and length, override on Main video; poster on Cover)", (await p.locator("legend", { hasText: "Experience gallery" }).count()) === 1 && mainOk && coverOk);
   await p.locator('[data-field="video_url"] input').fill("https://company.sharepoint.com/:v:/s/team/EabcDEF123");
   await p.getByRole("button", { name: /Save and (publish|update live page)/ }).click(); await sleep(1500);
   ok("a SharePoint / OneDrive sharing page is refused with a clear message", /not supported|YouTube link or a direct link/i.test(await p.locator("body").innerText()));
@@ -74,14 +75,14 @@ const sql = (q) => require("child_process").execFileSync("psql", ["-h", "/var/tm
   const wx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const wp = await wx.newPage();
   await wp.route(/youtube|ytimg/, (r) => r.abort());
   await wp.goto(BASE + "/work/whx", { waitUntil: "load" }); await sleep(800);
-  ok("the published case study shows the full video player with a Play control", (await wp.locator(".vp .vp-play").count()) === 1);
+  ok("the published case study shows the project film tile (the player opens in the media theatre)", (await wp.locator('.xg-tile[data-kind="film"]').count()) === 1);
   await wp.goto(BASE + "/work", { waitUntil: "load" }); await sleep(800);
   ok("the Work listing card for that project carries the preview control", (await wp.locator('[data-vcard] .vc[data-video="1"]').count()) === 1);
   await wx.close();
 
   await p.goto(BASE + "/admin/content/technology", { waitUntil: "load" });
   await p.locator("table.adm-table a.t", { hasText: "Tri-Helix" }).first().click(); await p.waitForSelector("#ed-title");
-  await p.locator('[data-field="video_url"] input').fill("https://cdn.example.com/trihelix.mp4");
+  await p.locator('[data-tab="main"]').click(); await p.locator('[data-field="video_url"] input').fill("https://cdn.example.com/trihelix.mp4");
   await p.locator('[data-field="video_preview_url"] input').fill("https://cdn.example.com/trihelix-preview.mp4");
   await p.getByRole("button", { name: /Save and (publish|update live page)/ }).click();
   await p.waitForFunction(() => /Published\. The public page/.test(document.body.innerText), null, { timeout: 20000 });

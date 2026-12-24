@@ -263,3 +263,39 @@ Full integrated regression (`scripts/test/final-regression.sh`) at tested commit
 **Source finding, reproduced locally.** Preflight section 3 `records_to_change` counted only records with an approved flag, but the backfill updates a record whenever `cms_site_approvals_apply('{}', draft)` differs from the draft (legacy keys, and figures whose `approved` is missing, null or non-boolean). On 13 synthetic older-style rows the old forecast said **2** and the actual delta was **8** (`pf/forecast.BEFORE-old-preflight.log`: 5 of 13 cases wrong, aggregate FAIL). The previous schema accepted every fixture (no constraint refused any). This is a source finding, not an observation of hosted data.
 **Fix (diagnostic only; migration and application unchanged).** `records_to_change` now writes out the backfill's own rule without calling the not-yet-installed function; `records_with_approval_flag` and the true approval totals stay separate; header and `docs/cms-setup.md` section 20 explain the before and after meaning. After: forecast = actual version delta = actual revision delta for **every** case, section 3 = section 5 delta (8 = 8 = 8), records and live versions unchanged, live bytes and visible/hidden flags identical, permissions (authenticated may call approve, anon may not) and rollback checked (`pf/forecast.AFTER-new-preflight.log`). Section 7 checks unchanged and passing. Also run: `preflight-diagnostics.sh` 21/0, `site-approvals-release.sh` 25/0 (now also shows section 3 after a new approval).
 Not repeated: the 61-step browser regression (only read-only SQL, tests and docs changed).
+
+
+## Enhancement 06 (24 December 2026): experience gallery for Work and Technologies, DRAFT PR, not merged, no hosted change
+Baseline `6b24b5a` (main). All runs local (Postgres stand-in :54329, Supabase mock, app :3300; baseline app :3301 for the comparison). Media are labelled synthetic fixtures (`scripts/test/e06-fixtures.cjs`); no stock images.
+
+**Final regression** (`scripts/test/final-regression.sh`, runner exit status and log contents both checked): the first complete run had 8 failing steps. Causes and outcomes:
+| Step | Cause | Outcome |
+|---|---|---|
+| regions-e2e, cms-fixes-e2e, site-fixes-e2e, video-region-e2e | Tests looked for the old Video group and `.vp-play` player; the editor now has the Experience gallery panel (Video fields on the Main video tab, poster on Cover) and the page opens the player in the media theatre | Assertions updated to the new markup (same behaviours checked: Drive link refused/accepted, poster, preview start, no segment limits); all four pass on rerun |
+| phase3-e2e, phase4-e2e | Old lightbox (`data-lightbox`, `data-gallery-item`) and Technology hero picture replaced by tiles, theatre and stage | Assertions updated (opens the theatre, keyboard moves to the next item, Escape returns focus to the tile); both pass on rerun |
+| visual-fixes-e2e | My own invocation set a `STEPS` variable that this suite also reads (7 expected, got NaN); not a product failure | Rerun with its own setup: 466 passed, 0 failed |
+| e06-gallery-e2e | Order dependency: the editor suite changed a starter project the visitor suite treats as having no media | Visitor suite now runs before the editor suite; both ALL PASSED |
+Every other step was green in the first run (typecheck, lint, 389 unit tests, 228 RLS, migration guards, build, admin/public/auth/enquiry/media/pdf/health, showrooms, phase4-fix/5, reference, logos, brand, redirects closed/open/outage, SEO, indexing, phase6, brief a11y, consent). After the last source change (a collapsible "Earlier media list" in the editor) the affected suites were rerun individually: regions 34/0, cms-fixes 26/0, site-fixes 131/0, video-region 16/0, phase3 71/0, phase4 69/0, visual-fixes 466/0, e06 visitor and editor ALL PASSED, tsc clean, lint 0 errors (3 warnings), `npm test` 389/0. **A full 61-step run was not repeated after those test-only and one-component edits**; the owner may ask for it.
+
+**E06 suites.** `lib/gallery*.test.ts` (24 tests), `e06-editor-e2e` (17 assertions: empty state, tabs, multi-add, add video, reorder, announcement, framing, reset, preview, save, reopen order, remove/undo, prune, publish, public tile count), `e06-visitor-e2e` (filters, single-control tiles, theatre, one player, no autoplay, stage wrap, phone overflow, reduced motion, 44px targets), `e06-responsive` (320 to 1920 plus breakpoint neighbours, 100 to 200% text, landscape phones, reduced motion: 235 checks, 0 problems).
+
+**Performance, main vs branch** (5 runs, medians; phone and desktop profiles; `evidence/perf.json`). CLS 0.000 on every page in both builds (limit 0.1). LCP flat within noise. JS +7 to +41 KB on the detail pages; images move both ways.
+| Profile | Page | Requests main→branch | Transfer KB | JS KB | Image KB | LCP ms | CLS (max of runs) |
+|---|---|---|---|---|---|---|---|
+| phone | /work/whx | 38→39 | 1193→1233 | 620→627 | 59→71 | 836→756 | 0.000→0.000 |
+| phone | /work/leap | 59→45 | 1370→1301 | 620→627 | 142→122 | 796→768 | 0.000→0.000 |
+| phone | /work/arab-health | 48→40 | 1305→1254 | 641→627 | 103→97 | 756→764 | 0.000→0.000 |
+| phone | /technologies/arc-shift | 45→50 | 1269→1350 | 662→701 | 59→41 | 816→808 | 0.000→0.000 |
+| phone | /technologies/interactive-wall | 48→49 | 1305→1338 | 662→701 | 94→39 | 772→792 | 0.000→0.000 |
+| phone | /work | 44→46 | 1284→1325 | 641→661 | 34→34 | 1148→1116 | 0.000→0.000 |
+| phone | /technologies | 30→30 | 1183→1184 | 616→617 | 28→28 | 724→716 | 0.000→0.000 |
+| desktop | /work/whx | 66→69 | 1516→1625 | 737→745 | 88→167 | 136→152 | 0.000→0.000 |
+| desktop | /work/leap | 87→76 | 1713→1789 | 758→745 | 178→315 | 168→172 | 0.000→0.000 |
+| desktop | /work/arab-health | 75→77 | 1619→1733 | 758→779 | 132→202 | 124→156 | 0.000→0.000 |
+| desktop | /technologies/arc-shift | 69→73 | 1549→1604 | 738→779 | 99→64 | 156→140 | 0.000→0.000 |
+| desktop | /technologies/interactive-wall | 74→70 | 1674→1573 | 738→779 | 224→56 | 132→132 | 0.000→0.000 |
+| desktop | /work | 73→75 | 1610→1653 | 758→779 | 46→46 | 208→188 | 0.000→0.000 |
+| desktop | /technologies | 58→58 | 1468→1470 | 718→719 | 28→28 | 156→160 | 0.000→0.000 |
+Limit: fixture media is served through the test harness, so transfer is measured from response bodies and network throttling does not apply to it.
+
+**Not verified here:** real YouTube and Google Drive embeds (the sandbox blocks those hosts; the embed URL, one-player rule and no-autoplay are tested, the providers' own players and limits are simulated); real phones, Safari/WebKit and Firefox (Chromium only); real-device pinch zoom and orientation; any hosted or Vercel preview.

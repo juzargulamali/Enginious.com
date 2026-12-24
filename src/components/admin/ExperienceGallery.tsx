@@ -177,6 +177,7 @@ export function ExperienceGallery({ kind, title, data, setData, media, renderFie
               </ol>
               {undo && <p className="adm-note" role="status" data-undo>{undo.label} one item. <button type="button" className="adm-btn adm-btn-sm" onClick={undoNow}>Undo</button></p>}
               {hiddenPhotos.length > 0 && <p className="adm-help" data-hidden-count>{hiddenPhotos.length} photograph{hiddenPhotos.length === 1 ? " is" : "s are"} not shown to visitors (private or missing in Media).</p>}
+              <details className="xeg-legacy" open={Array.isArray(data.media) && (data.media as unknown[]).length > 0 || undefined} data-legacy-media><summary>Earlier media list</summary>{renderField("media")}</details>
               {Array.isArray(data.media) && (data.media as unknown[]).length > 0 && recs(data.gallery).length === 0 && <p className="adm-help" data-legacy>This {kind} still uses the earlier photo list. The first change here copies it into Photo gallery, in the same order.</p>}
             </div>
           )}

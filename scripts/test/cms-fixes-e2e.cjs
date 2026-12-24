@@ -95,16 +95,16 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   // ===== 4. Google Drive video links
   const ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
   await create("project", "Drive Video Probe"); await p.fill("textarea >> nth=0", "Drive video probe summary.");
-  await p.locator('[data-field="video_url"] input').fill("https://drive.google.com/drive/folders/" + ID); await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1500);
+  await p.locator('[data-tab="main"]').click(); await p.locator('[data-field="video_url"] input').fill("https://drive.google.com/drive/folders/" + ID); await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1500);
   ok("a Drive folder link is refused with a clear message", /YouTube link, a Google Drive file link/.test(await p.locator('[data-field="video_url"]').innerText()));
   await p.locator('[data-field="video_url"] input').fill(`https://drive.google.com/file/d/${ID}/view?usp=sharing`); await publish(p);
   const dv = await get("/work/drive-video-probe");
-  ok("a Drive file link publishes; the project page has the player with a Play control", dv.status === 200 && /vp-play/.test(dv.text));
+  ok("a Drive file link publishes; the project page has the project film tile", dv.status === 200 && /data-kind="film"/.test(dv.text));
   { const cx = await b.newContext({ viewport: { width: 1280, height: 900 } }); const pg = await cx.newPage();
     await pg.goto(BASE + "/work/drive-video-probe", { waitUntil: "load" }); await sleep(600);
     ok("before Play no Drive frame is loaded", (await pg.locator("iframe").count()) === 0);
-    await pg.locator(".vp-play").click(); await sleep(600);
-    ok("Play opens Drive's own player for that file", (await pg.locator(".vp iframe").getAttribute("src")) === `https://drive.google.com/file/d/${ID}/preview`);
+    await pg.locator('.xg-tile[data-kind="film"]').first().click(); await pg.waitForSelector("dialog.xg-th[open] iframe", { state: "attached", timeout: 15000 }); await sleep(600);
+    ok("Play opens Drive's own player for that file", (await pg.locator("dialog.xg-th iframe").getAttribute("src")) === `https://drive.google.com/file/d/${ID}/preview`);
     await pg.goto(BASE + "/work", { waitUntil: "load" }); await sleep(600);
     const card = pg.locator("[data-vcard]", { hasText: "Drive Video Probe" });
     ok("its card has no automatic preview or Preview button (Drive cannot loop a muted segment) and no broken placeholder", (await card.count()) === 1 && (await card.locator(".vc-btn").count()) === 0 && (await card.locator(".ph").count()) === 0 || (await card.locator(".vc-btn").count()) === 0);

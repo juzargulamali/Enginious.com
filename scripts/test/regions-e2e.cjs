@@ -107,11 +107,11 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   await p.fill("textarea >> nth=0", "A plain summary for the brand new project.");
   await p.getByRole("button", { name: "Save draft", exact: true }).click(); await sleep(1200);
   ok("a draft project has NO public page", (await get("/work/brand-new-expo-2027")).status === 404);
-  await p.locator('[data-field="video_url"] input').fill("https://youtu.be/aqz-KE-bpKQ"); await p.locator('[data-field="video_preview_start"] input').fill("20"); await p.locator('[data-field="video_preview_seconds"] input').fill("5");
+  await p.locator('[data-tab="main"]').click(); await p.locator('[data-field="video_url"] input').fill("https://youtu.be/aqz-KE-bpKQ"); await p.locator('[data-field="video_preview_start"] input').fill("20"); await p.locator('[data-field="video_preview_seconds"] input').fill("5");
   await publish(p);
   const np = await get("/work/brand-new-expo-2027");
   ok("publishing creates the page immediately (no code change, no rebuild)", np.status === 200 && /Brand New Expo 2027/.test(np.text));
-  ok("the new page shows the full video player ready with a Play control and no segment limits", /vp-play/.test(np.text) && !/start=20|end=/.test(np.text));
+  ok("the new page shows the project film tile (the player opens in the media theatre) with no segment limits", /data-kind="film"/.test(np.text) && !/start=20|end=/.test(np.text));
   ok("the new project appears on the Work listing with a link to its page", /href="\/work\/brand-new-expo-2027"/.test((await get("/work")).text));
   ok("the empty new project shows no placeholder panels", !/class="ph[ "]/.test(np.text));
   p.once("dialog", (dg) => dg.accept()); await p.getByRole("button", { name: "Unpublish" }).click(); await p.waitForFunction(() => /Unpublished/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {}); await sleep(900);

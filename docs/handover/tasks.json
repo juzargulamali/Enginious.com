@@ -826,6 +826,32 @@
    "proof": "",
    "dep": "Site approvals database update applied (or accepted as pending)",
    "status": "Open"
+  },
+  {
+   "id": "OWN-E06-1",
+   "p": "P2",
+   "role": "OWN",
+   "record": "Experience gallery (Work and Technologies): review of the draft PR and evidence",
+   "path": "Draft PR evidence pack",
+   "source": "Enhancement 06 draft PR",
+   "steps": "Review the comparison sheet and recordings. Check on a real iPhone and an Android phone, and with a real YouTube and Google Drive video, because those could not be tested in the build environment. Approve or send corrections.",
+   "accept": "Review recorded on the PR.",
+   "proof": "",
+   "dep": "Enhancement 06 draft PR open",
+   "status": "Open"
+  },
+  {
+   "id": "TEAM-E06-1",
+   "p": "P3",
+   "role": "TEAM",
+   "record": "Vertical videos and film lengths",
+   "path": "Project or Technology > Experience gallery",
+   "source": "Own video library",
+   "steps": "Where a video is vertical but is not a YouTube Short, open its row in Experience gallery and set Format to Portrait 9:16. Enter a film length only when you know it. No migration of existing media is needed.",
+   "accept": "Vertical films show in a portrait frame; no length is guessed.",
+   "proof": "",
+   "dep": "Enhancement 06 merged and published",
+   "status": "Open"
   }
  ],
  "example": {

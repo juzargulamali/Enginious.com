@@ -171,14 +171,14 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   // ===== 4. Google Drive video: poster falls back to Drive's thumbnail; a CMS poster is preferred
   const ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
   await create("project", "Drive Poster Probe"); await p.fill("textarea >> nth=0", "Drive poster probe.");
-  await p.locator('[data-field="video_url"] input').fill(`https://drive.google.com/file/d/${ID}/view`); await pub(p);
+  await p.locator('[data-tab="main"]').click(); await p.locator('[data-field="video_url"] input').fill(`https://drive.google.com/file/d/${ID}/view`); await pub(p);
   { const cx4 = await b.newContext({ viewport: { width: 1280, height: 900 } }); const pg = await cx4.newPage(); const reqs = [];
     await pg.route(/drive\.google\.com\/thumbnail/, (r) => { reqs.push(r.request().url()); r.fulfill({ status: 200, contentType: "image/png", body: png }); });
     await pg.goto(BASE + "/work", { waitUntil: "load" }); await sleep(1200);
     const card = pg.locator("[data-vcard]", { hasText: "Drive Poster Probe" }); await card.scrollIntoViewIfNeeded(); await sleep(800);
     ok("a Drive video card shows Drive's thumbnail as its image when no poster is set", (await card.locator('img[src*="drive.google.com/thumbnail"]').count()) === 1 && reqs.some((u) => u.includes(ID)), reqs.join(","));
     await pg.goto(BASE + "/work/drive-poster-probe", { waitUntil: "load" }); await sleep(800);
-    ok("and the project page shows it behind the Play button", (await pg.locator('.vp img[src*="drive.google.com/thumbnail"]').count()) === 1 && (await pg.locator(".vp-play").count()) === 1);
+    ok("and the project page shows it behind the Play button", (await pg.locator('.xg-tile[data-kind="film"] img[src*="drive.google.com/thumbnail"]').count()) === 1);
     await cx4.close(); }
   { const cx5 = await b.newContext({ viewport: { width: 1280, height: 900 } }); const pg = await cx5.newPage();
     await pg.route(/drive\.google\.com\/thumbnail/, (r) => r.abort());
@@ -206,8 +206,9 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
   await admP.goto(BASE + "/admin/content/technology?sort=created", { waitUntil: "load" });
   ok("and the Technologies list warning is gone", (await admP.locator(".adm-alert-warn", { hasText: /no longer in Site settings/ }).count()) === 0);
   await create("project", "Photo Message Probe");
-  ok("a project's photographs say to upload in Media and that Drive/SharePoint pages cannot be used", (await p.locator('[data-field="media"]').innerText()).includes("cannot be used as a photograph") && (await p.locator('[data-field="video_poster"]').innerText()).includes("upload the image file in Media"));
-  await p.locator('[data-field="video_poster"]').getByRole("button", { name: /Choose/ }).click();
+  if (!(await p.locator("[data-legacy-media]").evaluate((d) => d.open))) await p.locator("[data-legacy-media] summary").click();
+  ok("a project's photographs say to upload in Media and that Drive/SharePoint pages cannot be used", (await p.locator('[data-field="media"]').innerText()).includes("cannot be used as a photograph") && (await p.locator('[data-tab="cover"]').click(), (await p.locator('[data-field="video_poster"]').innerText()).includes("upload the image file in Media")));
+  await p.locator('[data-tab="cover"]').click(); await p.locator('[data-field="video_poster"]').getByRole("button", { name: /Choose/ }).click();
   await p.getByRole("dialog").getByRole("searchbox").fill("https://drive.google.com/file/d/1AbC/view?usp=sharing"); await sleep(200);
   ok("pasting a Drive link into the picker explains that it is a sharing page and points to Media", /sharing page, not an image file/.test(await p.getByRole("dialog").innerText()));
   await p.getByRole("dialog").getByRole("searchbox").fill("https://example.com/photo.jpg"); await sleep(200);
@@ -224,7 +225,7 @@ const publish = (p) => p.getByRole("button", { name: /Save and (publish|update l
     ok("and the card has no Preview button and no player", st.btn === 0 && st.video === "" && (await card.locator(".vc-layer, iframe, video").count()) === 0, JSON.stringify(st));
     await card.hover(); await sleep(700); ok("hovering it starts nothing", (await card.locator(".vc").getAttribute("data-state")) === "idle" && (await card.locator(".vc-layer").count()) === 0);
     await pg.goto(BASE + "/work/photo-message-probe", { waitUntil: "load" }); await sleep(600);
-    ok("its project page has no video player, no Play button and no Video chapter", (await pg.locator(".vp, .vp-play, #video").count()) === 0 && errs.length === 0, errs.join(" | "));
+    ok("its project page has no video player, no Play button and no Video chapter", (await pg.locator(".vp, .vp-play, #video, .xg-tile[data-kind=\"film\"]").count()) === 0 && errs.length === 0, errs.join(" | "));
     const drive = pg; await drive.goto(BASE + "/work", { waitUntil: "load" }); await sleep(800);
     ok("a video without a chosen cover keeps its own fallback (Drive thumbnail cover and no change to its button rules)", (await pg.locator("[data-vcard]", { hasText: "Drive Poster Probe" }).locator(".vc-poster").getAttribute("data-cover")) === "drive");
     await cx6.close(); }

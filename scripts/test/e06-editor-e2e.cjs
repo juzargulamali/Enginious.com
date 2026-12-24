@@ -58,5 +58,5 @@ const draft = (id) => JSON.parse(sql(`select draft::text from content_items wher
   const okPub = await publish(p); ok(okPub, "local publish succeeds");
   const html = await (await fetch(`${BASE}/work/ifat`)).text();
   ok((html.match(/class="xg-tile"/g) || []).length === 3, "public page shows the three remaining tiles");
-  await b.close(); console.log(fails ? `${fails} FAILED` : "ALL PASSED"); process.exit(fails ? 1 : 0);
+  await p.context().close(); await b.close(); console.log(fails ? `${fails} FAILED` : "ALL PASSED"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

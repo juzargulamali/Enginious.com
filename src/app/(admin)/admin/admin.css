@@ -314,3 +314,5 @@
   .xeg-previewbtn { display: none; }
 }
 @container xeg (max-width: 559px) { .xeg-rowbar { grid-template-columns: auto 44px minmax(0, 1fr); } .xeg-move { grid-column: 2 / -1; } }
+.xeg-legacy { margin-top: 10px; border-top: 1px solid var(--a-line); padding-top: 8px; }
+.xeg-legacy summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--a-muted); }
