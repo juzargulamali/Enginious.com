@@ -173,7 +173,8 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "gallery_framing", label: "Experience gallery framing", type: "records", hidden: true, maxRows: 150, group: "Experience gallery",
         fields: [
           { key: "ref", label: "Item", type: "text", max: 90 },
-          { key: "format", label: "Format", type: "select", options: [{ value: "auto", label: "Automatic" }, { value: "portrait", label: "Portrait 9:16" }, { value: "landscape", label: "Landscape 16:9" }, { value: "square", label: "Square 1:1" }, { value: "original", label: "Original" }] },
+          { key: "format", label: "Format", type: "select", options: [{ value: "auto", label: "Automatic" }, { value: "portrait", label: "Portrait 9:16" }, { value: "landscape", label: "Landscape 16:9" }, { value: "square", label: "Square 1:1" }, { value: "original", label: "Match poster" }] },
+          { key: "poster", label: "Film poster for this gallery", type: "media", mediaKind: "image" },
           { key: "fit", label: "Display", type: "select", options: [{ value: "auto", label: "Automatic" }, { value: "fit", label: "Fit" }, { value: "fill", label: "Fill" }] },
           { key: "fx", label: "Focal point across", type: "number", min: 0, max: 1 },
           { key: "fy", label: "Focal point down", type: "number", min: 0, max: 1 },
@@ -249,7 +250,8 @@ export const TYPE_DEFS: Record<ContentType, TypeDef> = {
       { key: "gallery_framing", label: "Experience gallery framing", type: "records", hidden: true, maxRows: 150, group: "Experience gallery",
         fields: [
           { key: "ref", label: "Item", type: "text", max: 90 },
-          { key: "format", label: "Format", type: "select", options: [{ value: "auto", label: "Automatic" }, { value: "portrait", label: "Portrait 9:16" }, { value: "landscape", label: "Landscape 16:9" }, { value: "square", label: "Square 1:1" }, { value: "original", label: "Original" }] },
+          { key: "format", label: "Format", type: "select", options: [{ value: "auto", label: "Automatic" }, { value: "portrait", label: "Portrait 9:16" }, { value: "landscape", label: "Landscape 16:9" }, { value: "square", label: "Square 1:1" }, { value: "original", label: "Match poster" }] },
+          { key: "poster", label: "Film poster for this gallery", type: "media", mediaKind: "image" },
           { key: "fit", label: "Display", type: "select", options: [{ value: "auto", label: "Automatic" }, { value: "fit", label: "Fit" }, { value: "fill", label: "Fill" }] },
           { key: "fx", label: "Focal point across", type: "number", min: 0, max: 1 },
           { key: "fy", label: "Focal point down", type: "number", min: 0, max: 1 },

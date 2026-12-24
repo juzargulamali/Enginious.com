@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assignSlots, compactPlan, buildGallery, planGroups, pruneOrder, makeLead, tileFit, filmRatio, photoRef, filmRef, MAIN_FILM, type GalleryInput } from "./gallery.ts";
+import { assignSlots, compactPlan, groupFamily, surfaceNote, buildGallery, planGroups, pruneOrder, makeLead, tileFit, filmRatio, photoRef, filmRef, MAIN_FILM, type GalleryInput } from "./gallery.ts";
 
 const PICS: Record<string, [number, number]> = { a: [1920, 1080], b: [1080, 1920], c: [1200, 1200], d: [1800, 1200], w: [1920, 1080] };
 const pic = (id: string) => (PICS[id] ? { width: PICS[id][0], height: PICS[id][1], focal: [0.5, 0.5] as [number, number] } : undefined);
@@ -60,19 +60,46 @@ test("layout plan: sizes 1..6 are single groups; larger sets never end with one 
   assert.deepEqual(planGroups(7), [4, 3]); assert.deepEqual(planGroups(12), [6, 6]); assert.deepEqual(planGroups(13), [6, 4, 3]);
 });
 test("tile framing: explicit choices win; automatic fills only when the shape already matches", () => {
-  assert.equal(tileFit({ fit: "fit", stillRatio: 1.7 }, 1.7), "fit"); assert.equal(tileFit({ fit: "fill", stillRatio: 0.5 }, 1.7), "fill");
-  assert.equal(tileFit({ fit: "auto", stillRatio: 1.78 }, 1.6), "fill"); assert.equal(tileFit({ fit: "auto", stillRatio: 0.56 }, 1.6), "fit");
+  assert.equal(tileFit({ fit: "fit" }), "fit"); assert.equal(tileFit({ fit: "fill" }), "fill");
+  assert.equal(tileFit({ fit: "auto" }), "fit", "Automatic never crops, even when the shapes are close (16:9 in 16:10)");
 });
 test("references have a safe shape", () => { assert.match(photoRef("abc", 2), /^img:abc~2$/); });
-test("compact arrangement: lead wide, upright beside two stacked details, pairs, no holes", () => {
+test("compact arrangement: orientation-aware, complete rows, no holes", () => {
   assert.deepEqual(compactPlan(["landscape", "portrait", "landscape", "landscape", "landscape"]), ["wide", "tall", "stack", "stack", "wide"]);
   assert.deepEqual(compactPlan(["landscape"]), ["wide"]);
-  assert.deepEqual(compactPlan(["landscape", "landscape", "landscape"]), ["wide", "half", "half"]);
+  assert.deepEqual(compactPlan(["landscape", "landscape", "landscape"]), ["wide", "halfl", "halfl"]);
+  assert.deepEqual(compactPlan(["portrait", "landscape", "landscape"]), ["leadtall", "halfl", "halfl"], "an upright lead is never put in the wide 16:10 cell");
+  assert.deepEqual(compactPlan(["portrait", "portrait", "portrait", "portrait", "portrait"]), ["leadtall", "halfp", "halfp", "halfp", "halfp"]);
+  assert.deepEqual(compactPlan(["landscape", "portrait", "landscape"]), ["wide", "halfm", "halfm"], "a mixed pair is square so both rows align");
   for (let n = 1; n <= 30; n++) for (const o of [["portrait"], ["landscape"], ["portrait", "landscape", "square"]] as const) {
     const plan = compactPlan(Array.from({ length: n }, (_, i) => o[i % o.length])).join(" ");
-    assert.match(plan, /^(wide|half half|tall stack stack)( (wide|half half|tall stack stack))*$/, `n=${n}: ${plan}`); // only complete rows: no holes
+    assert.match(plan, /^(wide|leadtall|halfp halfp|halfl halfl|halfm halfm|tall stack stack)( (wide|leadtall|halfp halfp|halfl halfl|halfm halfm|tall stack stack))*$/, `n=${n}: ${plan}`);
     assert.equal(plan.split(" ").length, n);
   }
+});
+test("group family: all upright = tall columns, no upright = wide, otherwise the approved mixed mosaic", () => {
+  assert.equal(groupFamily(["portrait", "portrait", "portrait"]), "tall");
+  assert.equal(groupFamily(["portrait", "square", "portrait"]), "tall");
+  assert.equal(groupFamily(["landscape", "landscape", "square"]), "wide");
+  assert.equal(groupFamily(["landscape", "portrait", "landscape"]), "mixed");
+  assert.equal(groupFamily(["portrait"]), "mixed");
+});
+test("framing: each axis resolves on its own (an explicit 0 counts), then the picture's point, then the centre", () => {
+  const pic = () => ({ width: 1600, height: 900, focal: [0.3, 0.7] as [number, number] });
+  const one = (fr: Parameters<typeof buildGallery>[0]["framing"]) => buildGallery({ photos: [{ id: "a" }], pic, framing: fr })[0];
+  assert.deepEqual(one([]).focal, [0.3, 0.7], "no setting: the library point");
+  assert.deepEqual(one([{ ref: "img:a", fx: 0 }]).focal, [0, 0.7], "X alone, and 0 is a real value");
+  assert.deepEqual(one([{ ref: "img:a", fy: 1 }]).focal, [0.3, 1], "Y alone, and 1 is a real value");
+  assert.deepEqual(one([{ ref: "img:a", fx: 0.2, fy: 0.9 }]).focal, [0.2, 0.9]);
+  assert.deepEqual(buildGallery({ photos: [{ id: "a" }], pic: () => ({ width: 10, height: 10, focal: undefined as unknown as [number, number] }) })[0].focal, [0.5, 0.5], "nothing known: the centre");
+  assert.deepEqual(one([{ ref: "img:a", fx: 0 }]).explicit, { x: true, y: false });
+});
+test("surface notes tell the truth about the selected item", () => {
+  const pic = () => ({ width: 1600, height: 900, focal: [0.5, 0.5] as [number, number] });
+  const it = buildGallery({ photos: [{ id: "a" }], pic, framing: [{ ref: "img:a", fit: "fill", fx: 0, fy: 0.5 }] })[0];
+  assert.match(surfaceNote(it, "work-tile", 1), /crop the picture around the focal point/); assert.match(surfaceNote(it, "work-tile", 1), /about 44%/);
+  assert.match(surfaceNote({ ...it, fit: "auto" }, "work-tile"), /whole picture/); assert.doesNotMatch(surfaceNote({ ...it, fit: "auto" }, "work-tile"), /crop the picture/);
+  assert.match(surfaceNote(it, "tech-previews", 0.6), /side previews/);
 });
 test("wide mosaic: an upright item takes the tall slot; the lead and the page order never change", () => {
   const L = "landscape" as const, P = "portrait" as const;

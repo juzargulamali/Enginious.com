@@ -72,7 +72,7 @@ export function toImageAsset(m: MediaRow): ImageAsset | null {
 const galleryVideos = (v: unknown) => recs(v).map((x) => ({ uid: str(x.uid), title: str(x.title), video: toVideoSpec(x) })).filter((x): x is { uid: string | undefined; title: string | undefined; video: NonNullable<typeof x.video> } => !!x.video);
 const galleryOrderOf = (v: unknown): string[] | undefined => { const a = recs(v).map((r) => str(r.ref) ?? "").filter((r) => REF_RE.test(r)); return a.length ? a : undefined; };
 const galleryFramingOf = (v: unknown): Framing[] | undefined => {
-  const a = recs(v).filter((r) => REF_RE.test(str(r.ref) ?? "")).map((r) => ({ ref: String(r.ref), format: str(r.format) as Framing["format"], fit: str(r.fit) as Framing["fit"], fx: num(r.fx), fy: num(r.fy), alt: str(r.alt), caption: str(r.caption), seconds: num(r.seconds) }));
+  const a = recs(v).filter((r) => REF_RE.test(str(r.ref) ?? "")).map((r) => ({ ref: String(r.ref), poster: str(r.poster), format: str(r.format) as Framing["format"], fit: str(r.fit) as Framing["fit"], fx: num(r.fx), fy: num(r.fy), alt: str(r.alt), caption: str(r.caption), seconds: num(r.seconds) }));
   return a.length ? a : undefined;
 };
 

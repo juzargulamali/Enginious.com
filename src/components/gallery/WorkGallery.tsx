@@ -3,17 +3,16 @@
 // Project detail media: a cinematic mosaic (named layouts), All / Photos / Films filters, and the shared theatre. The same component renders the
 // CMS preview. Tiles are ONE button each (no nested controls); nothing but posters and photographs loads until a visitor opens something.
 import dynamic from "next/dynamic";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { assignSlots, compactPlan, LAYOUT_BY_SIZE, planGroups, tileFit, type GalleryItem } from "@/lib/gallery";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { assignSlots, compactPlan, groupFamily, LAYOUT_BY_SIZE, planGroups, tileFit, type GalleryItem } from "@/lib/gallery";
 import type { GalleryData } from "@/lib/gallery-data";
 import { ExpandIcon, FilmMeta, itemLabel, PlayDisc, Still } from "./media";
 
 const Theatre = dynamic(() => import("./Theatre"), { ssr: false });
 type Filter = "all" | "photo" | "film";
 const SIZES = "(max-width: 700px) 92vw, (max-width: 1200px) 60vw, 760px";
-const useIso = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-export function WorkGallery({ data, title, previewOnly = false }: { data: GalleryData; title: string; previewOnly?: boolean }) {
+export function WorkGallery({ data, title, previewOnly = false, selectedRef }: { data: GalleryData; title: string; previewOnly?: boolean; selectedRef?: string }) {
   const { items, assets } = data;
   const [filter, setFilter] = useState<Filter>("all");
   const hasBoth = items.some((i) => i.kind === "photo") && items.some((i) => i.kind === "film");
@@ -25,15 +24,6 @@ export function WorkGallery({ data, title, previewOnly = false }: { data: Galler
   const root = useRef<HTMLDivElement>(null);
   const groups = useMemo(() => { const sizes = planGroups(shown.length); return sizes.map((sz, gi) => { const from = sizes.slice(0, gi).reduce((a, c) => a + c, 0); return shown.slice(from, from + sz); }); }, [shown]);
 
-  // Automatic framing: whole picture unless the picture already matches the tile (measured here, so it follows the real layout at any width).
-  useIso(() => {
-    const el = root.current; if (!el) return;
-    const apply = () => el.querySelectorAll<HTMLElement>(".xg-tile").forEach((t) => {
-      const w = t.clientWidth, h = t.clientHeight; if (!w || !h) return;
-      t.dataset.fit = tileFit({ fit: (t.dataset.pref as "auto" | "fit" | "fill") ?? "auto", stillRatio: Number(t.dataset.r) || 1.78 }, w / h);
-    });
-    apply(); const ro = new ResizeObserver(apply); ro.observe(el); return () => ro.disconnect();
-  }, [shown]);
   useEffect(() => { if (!open && last.current) { tiles.current.get(last.current)?.focus({ preventScroll: true }); last.current = null; } }, [open]);
 
   if (items.length === 0) return null;
@@ -52,25 +42,26 @@ export function WorkGallery({ data, title, previewOnly = false }: { data: Galler
       <div className="xg-groups" data-n={items.length}>
         {groups.map((g, gi) => {
           const plan = compactPlan(g.map((i) => i.orient));
-          const slots = assignSlots(LAYOUT_BY_SIZE[g.length], g.map((i) => i.orient));
+          const family = groupFamily(g.map((i) => i.orient));
+          const slots = family === "mixed" ? assignSlots(LAYOUT_BY_SIZE[g.length], g.map((i) => i.orient)) : g.map((_, i) => i);
           return (
-            <div key={gi} className="xg-group" data-layout={LAYOUT_BY_SIZE[g.length]} data-first={gi === 0 || undefined} data-group={gi}>
-              {g.map((it, i) => <Tile key={it.ref} item={it} cell={plan[i]} slot={slots[i]} n={shown.indexOf(it) + 1} total={shown.length} data={data} title={title} eager={gi === 0 && i === 0}
+            <div key={gi} className="xg-group" data-layout={LAYOUT_BY_SIZE[g.length]} data-family={family} data-first={gi === 0 || undefined} data-group={gi}>
+              {g.map((it, i) => <Tile key={it.ref} item={it} cell={plan[i]} slot={slots[i]} n={shown.indexOf(it) + 1} total={shown.length} data={data} title={title} eager={gi === 0 && i === 0} selected={selectedRef === it.ref}
                 refCb={(el) => { if (el) tiles.current.set(it.ref, el); else tiles.current.delete(it.ref); }}
                 onOpen={(play) => { last.current = it.ref; setOpen({ ref: it.ref, play }); }} />)}
             </div>
           );
         })}
       </div>
-      {open && <Theatre items={shown} assets={assets} index={idx} title={title} playOnOpen={open.play} previewOnly={previewOnly} onIndex={(i) => { last.current = shown[i].ref; setOpen({ ref: shown[i].ref, play: false }); }} onClose={() => setOpen(null)} />}
+      {open && <Theatre items={shown} assets={assets} index={idx} title={title} playOnOpen={open.play} previewOnly={previewOnly} filmLabel="Project film" onIndex={(i) => { last.current = shown[i].ref; setOpen({ ref: shown[i].ref, play: false }); }} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-function Tile({ item, cell, slot, n, total, data, title, eager, refCb, onOpen }: { item: GalleryItem; cell: string; slot: number; n: number; total: number; data: GalleryData; title: string; eager: boolean; refCb: (el: HTMLButtonElement | null) => void; onOpen: (play: boolean) => void }) {
+function Tile({ item, cell, slot, n, total, data, title, eager, refCb, onOpen, selected }: { selected?: boolean; item: GalleryItem; cell: string; slot: number; n: number; total: number; data: GalleryData; title: string; eager: boolean; refCb: (el: HTMLButtonElement | null) => void; onOpen: (play: boolean) => void }) {
   const film = item.kind === "film";
   return (
-    <button type="button" ref={refCb} className="xg-tile" data-kind={item.kind} data-role={item.role} data-orient={item.orient} data-cell={cell} data-slot={slot} data-ref={item.ref} data-pref={item.fit} data-r={item.stillRatio.toFixed(3)} data-fit="fit" style={{ ["--sr" as string]: (film ? item.ratio : item.stillRatio).toFixed(3) }}
+    <button type="button" ref={refCb} className="xg-tile" data-kind={item.kind} data-role={item.role} data-orient={item.orient} data-cell={cell} data-slot={slot} data-ref={item.ref} data-selected={selected || undefined} data-fit={tileFit(item)} data-r={item.stillRatio.toFixed(3)} style={{ ["--sr" as string]: (film ? item.ratio : item.stillRatio).toFixed(3) }}
       aria-haspopup="dialog" aria-label={itemLabel(item, data.assets, n, total, title)} onClick={() => onOpen(film)}>
       <span className="xg-tile-media"><Still item={item} assets={data.assets} sizes={SIZES} eager={eager} /></span>
       {film ? <PlayDisc /> : <ExpandIcon />}

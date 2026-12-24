@@ -72,10 +72,30 @@ export function reusePhoto(d: Doc, ref: string): Doc {
   const nr = photoRefs(out.photos)[i + 1]; const o = out.order.filter((r) => r !== nr); const at = o.indexOf(ref); if (nr) o.splice(at + 1, 0, nr);
   return { ...out, order: o };
 }
+/** Photograph caption (rows of the Photo gallery). Films have their own title and caption below. */
 export const setCaption = (d: Doc, ref: string, caption: string): Doc => {
-  const pr = photoRefs(d.photos), fr = filmRefs(d.films);
-  return { ...d, photos: d.photos.map((r, i) => (pr[i] === ref ? { ...r, caption: caption || undefined } : r)), films: d.films.map((r, i) => (fr[i] === ref ? { ...r, title: caption || undefined } : r)) };
+  const pr = photoRefs(d.photos);
+  return { ...d, photos: d.photos.map((r, i) => (pr[i] === ref ? { ...r, caption: caption || undefined } : r)) };
 };
+/** The title of an additional video (its row). The main film has no title field: its words are the caption (per-use, see patchFraming). */
+export const setFilmTitle = (d: Doc, ref: string, title: string): Doc => {
+  const fr = filmRefs(d.films);
+  return { ...d, films: d.films.map((r, i) => (fr[i] === ref ? { ...r, title: title || undefined } : r)) };
+};
+/**
+ * Replaces the address of an additional video IN PLACE: the row keeps its place, its stable id, its order slot, its caption and its framing
+ * (format, display, focal point). A row from before stable ids gets one first, so the new address cannot change its identity.
+ */
+export function setFilmUrl(d: Doc, ref: string, url: string): Doc {
+  const fr = filmRefs(d.films);
+  return rebuild(d, { photos: keepP(d), films: d.films.map((row, i) => ({ row: fr[i] === ref ? { ...row, uid: row.uid ?? newFilmUid(), video_url: url } : row, from: i as number | null })) });
+}
+/** Poster of a film: an additional video keeps it on its row (video_poster); the main film keeps its own gallery poster in the framing, apart from the Card cover. */
+export function setFilmPoster(d: Doc, ref: string, poster: string | undefined): Doc {
+  if (ref === MAIN_FILM) return { ...d, framing: patchFraming(d.framing, MAIN_FILM, { poster }) };
+  const fr = filmRefs(d.films);
+  return { ...d, films: d.films.map((r, i) => (fr[i] === ref ? { ...r, video_poster: poster } : r)) };
+}
 export function move(order: string[], ref: string, to: number): string[] {
   const i = order.indexOf(ref); if (i < 0) return order; const o = order.slice(); o.splice(i, 1); o.splice(Math.max(0, Math.min(o.length, to)), 0, ref); return o;
 }

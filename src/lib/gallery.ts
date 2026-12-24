@@ -20,15 +20,15 @@ export type Orient = "portrait" | "landscape" | "square";
 
 export const FILM_FORMATS: { value: FilmFormat; label: string }[] = [
   { value: "auto", label: "Automatic" }, { value: "portrait", label: "Portrait 9:16" }, { value: "landscape", label: "Landscape 16:9" },
-  { value: "square", label: "Square 1:1" }, { value: "original", label: "Original (as the picture)" },
+  { value: "square", label: "Square 1:1" }, { value: "original", label: "Match poster" },
 ];
 export const FIT_OPTIONS: { value: PhotoFit; label: string }[] = [
-  { value: "auto", label: "Automatic" }, { value: "fit", label: "Fit (show the whole picture)" }, { value: "fill", label: "Fill (crop to the frame)" },
+  { value: "auto", label: "Automatic (whole picture)" }, { value: "fit", label: "Fit (whole picture)" }, { value: "fill", label: "Fill (crop to the frame)" },
 ];
 
 /** What the page knows about a picture: measured size (after the camera rotation is applied) and the focal point. */
 export interface PicInfo { width: number; height: number; focal: [number, number]; alt?: string }
-export interface Framing { ref: string; format?: FilmFormat; fit?: PhotoFit; fx?: number; fy?: number; alt?: string; caption?: string; seconds?: number }
+export interface Framing { ref: string; poster?: string; format?: FilmFormat; fit?: PhotoFit; fx?: number; fy?: number; alt?: string; caption?: string; seconds?: number }
 export interface MoreFilm { uid?: string; title?: string; video: VideoSpec }
 export interface GalleryInput {
   video?: VideoSpec;
@@ -55,7 +55,10 @@ export interface GalleryItem {
   alt?: string;
   format: FilmFormat;
   fit: PhotoFit;
-  focal?: [number, number];
+  /** Where a cropped (Fill) frame is centred: each axis is the item's own choice (0 counts), else the picture's library point, else the centre. */
+  focal: [number, number];
+  /** Which axes the editor has set for this use (the rest are inherited). */
+  explicit: { x: boolean; y: boolean };
   /** width / height of what the viewer shows (photo: measured; film: chosen format, else the provider rule). */
   ratio: number;
   orient: Orient;
@@ -102,14 +105,16 @@ export function buildGallery(inp: GalleryInput): GalleryItem[] {
     const fx = clamp01(fr?.fx), fy = clamp01(fr?.fy);
     return {
       ref, ...base, caption: fr?.caption?.trim() || base.caption, alt: fr?.alt?.trim() || pic?.alt, format, fit: fr?.fit ?? "auto",
-      focal: fx !== undefined && fy !== undefined ? [fx, fy] : pic?.focal, ratio, orient: orientOf(ratio), stillRatio,
+      focal: [fx ?? clamp01(pic?.focal?.[0]) ?? 0.5, fy ?? clamp01(pic?.focal?.[1]) ?? 0.5], explicit: { x: fx !== undefined, y: fy !== undefined }, ratio, orient: orientOf(ratio), stillRatio,
       seconds: typeof fr?.seconds === "number" && fr.seconds > 0 ? Math.round(fr.seconds) : undefined, lead: false,
     };
   };
   // main film
   const main = inp.video && parseVideoUrl(inp.video.url) ? inp.video : undefined;
   if (main) {
-    const poster = main.poster && inp.pic(main.poster) ? main.poster : undefined;
+    // the main film's poster: its own choice for this gallery (kept apart from the wide listing cover), else the Card cover / Video poster
+    const own = framing.get(MAIN_FILM)?.poster;
+    const poster = own && inp.pic(own) ? own : main.poster && inp.pic(main.poster) ? main.poster : undefined;
     const it = make(MAIN_FILM, { kind: "film", role: "main", image: poster, video: main, title: undefined, caption: undefined }, poster ? inp.pic(poster) : undefined)!;
     all.set(it.ref, it); defaults.push(it.ref);
   }
@@ -170,41 +175,65 @@ export function planGroups(n: number): number[] {
   return groups;
 }
 
-/** Automatic framing for a tile: show the whole picture unless it already (nearly) matches the frame; explicit choices win. */
-export function tileFit(item: { fit: PhotoFit; stillRatio: number }, slotRatio: number): "fit" | "fill" {
-  if (item.fit !== "auto") return item.fit;
-  return Math.abs(Math.log(item.stillRatio / slotRatio)) < 0.12 ? "fill" : "fit";
+/** Framing of a picture in a tile or preview: Automatic always shows the WHOLE picture (it never crops). Only an explicit Fill crops. */
+export function tileFit(item: { fit: PhotoFit }): "fit" | "fill" {
+  return item.fit === "fill" ? "fill" : "fit";
 }
 
-/** Plain-language explanation of what Automatic did for this item (shown in the editor). */
-export function framingNote(item: GalleryItem): string {
+/** Share of the picture that a cover-crop to a frame of this shape would hide (0 = nothing, 0.4 = 40%). */
+export const cropShare = (stillRatio: number, frameRatio: number): number => (stillRatio > frameRatio ? 1 - frameRatio / stillRatio : 1 - stillRatio / frameRatio);
+export type Surface = "work-tile" | "tech-previews";
+/** Truthful, per-item and per-surface wording for the editor: what THIS surface does with the selected item right now. */
+export function surfaceNote(item: GalleryItem, surface: Surface, frameRatio?: number): string {
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
+  const where = surface === "work-tile" ? "the gallery tile" : "the side previews and the filmstrip";
   if (item.kind === "film") {
-    if (item.format !== "auto") return `The frame is ${item.format === "original" ? "the picture's own shape" : item.format}. The film is never stretched.`;
-    if (item.video && /\/shorts\//.test(item.video.url)) return "Automatic: a YouTube Shorts link is shown upright (9:16).";
-    return "Automatic: shown 16:9. If this film is upright or square, choose its format so it is not shown small.";
+    const shape = item.format === "auto" ? (item.video && /\/shorts\//.test(item.video.url) ? "upright 9:16 (YouTube Shorts link)" : "16:9 (the shape is not known for this link)") : item.format === "original" ? "the shape of its poster" : item.format;
+    return `Frame: ${shape}. The film is never cropped or stretched, here or full screen.`;
   }
-  if (item.fit === "fit") return "Fit: the whole picture is always visible; spare room shows a quiet backdrop.";
-  if (item.fit === "fill") return "Fill: the picture is cropped to the frame around its focal point. Full screen always shows the whole picture.";
-  return "Automatic: the whole picture is shown, and it fills the frame when its shape already matches.";
+  if (item.fit === "fill") {
+    const c = frameRatio ? ` In the selected frame it hides about ${pct(cropShare(item.stillRatio, frameRatio))} of the picture.` : "";
+    return `Fill: ${where} crop the picture around the focal point (across ${pct(item.focal[0])}, down ${pct(item.focal[1])}).${c} ${surface === "work-tile" ? "" : "The main stage and "}full screen always show the whole picture.`;
+  }
+  return `${item.fit === "fit" ? "Fit" : "Automatic"}: ${where} show the whole picture, with a quiet backdrop where the shapes differ. Nothing is cropped. Full screen shows the whole picture.`;
 }
 
 export const formatDuration = (s: number): string => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 /**
- * Arrangement for narrow and medium containers (two columns): the lead is wide; an upright item sits beside two stacked details; leftovers
- * pair up; a lone leftover goes wide. Never leaves a hole. "tall" = column 1, two rows; "stack" = column 2, one row; "half" = one column; "wide" = both.
+ * Arrangement for narrow and medium containers (two columns). ORIENTATION-AWARE: an upright lead gets a tall full-width cell (never the wide
+ * 16:10 box of a landscape lead); an upright item beside two landscape ones takes the tall slot next to two stacked details; leftovers pair up
+ * with the pair's shape decided by its members (two upright = 3:4 cells, two landscape = 4:3, mixed = square); a lone leftover goes full width.
+ * Never leaves a hole. Cells: "wide" (full width, 16:10), "leadtall" (full width, 4:5), "tall" (column 1, two rows), "stack" (column 2, one row),
+ * "halfp" (3:4), "halfl" (4:3 or square when narrow), "halfm" (square).
  */
-export type Cell = "wide" | "tall" | "stack" | "half";
+export type Cell = "wide" | "leadtall" | "tall" | "stack" | "halfp" | "halfl" | "halfm";
 export function compactPlan(orients: Orient[]): Cell[] {
   const out: Cell[] = []; const n = orients.length; let i = 0;
   while (i < n) {
-    if (i === 0) { out.push("wide"); i++; continue; }
-    if (orients[i] === "portrait" && i + 2 < n + 0 && orients[i + 1] !== "portrait" && orients[i + 2] !== "portrait") { out.push("tall", "stack", "stack"); i += 3; continue; }
-    const left = n - i;
-    if (left >= 2 && !(orients[i] === "portrait" && false)) { out.push("half", "half"); i += 2; continue; }
-    out.push("wide"); i++;
+    if (i === 0) { out.push(orients[0] === "portrait" ? "leadtall" : "wide"); i++; continue; }
+    if (orients[i] === "portrait" && i + 2 < n && orients[i + 1] !== "portrait" && orients[i + 2] !== "portrait") { out.push("tall", "stack", "stack"); i += 3; continue; }
+    if (n - i >= 2) {
+      const a = orients[i], b = orients[i + 1];
+      const c: Cell = a === "portrait" && b === "portrait" ? "halfp" : a !== "portrait" && b !== "portrait" ? "halfl" : "halfm";
+      out.push(c, c); i += 2; continue;
+    }
+    out.push(orients[i] === "portrait" ? "leadtall" : "wide"); i++;
   }
   return out;
+}
+
+/**
+ * Composition family of a group on the wide mosaic. "tall": every item is upright or square (an all-portrait set): deliberate tall editorial
+ * columns, so upright pictures get generous frames instead of small islands on wide panels. "wide": no upright item: landscape-led composition.
+ * "mixed": the approved mosaic, with the tall slot given to an upright item when there is one.
+ */
+export type Family = "tall" | "wide" | "mixed";
+export function groupFamily(orients: Orient[]): Family {
+  if (orients.length < 2) return "mixed";
+  const portrait = orients.filter((o) => o === "portrait").length;
+  if (portrait === 0) return "wide";
+  return orients.every((o) => o !== "landscape") ? "tall" : "mixed";
 }
 
 /**

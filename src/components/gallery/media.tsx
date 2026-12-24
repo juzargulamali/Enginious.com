@@ -11,20 +11,21 @@ import "./gallery.css";
 export type Assets = Record<string, GalleryAsset>;
 
 /** A responsive picture from the gallery's own asset list (no site context needed: the CMS preview uses the same component). */
-export function GImg({ asset, sizes, className = "", eager = false, alt = "", style }: { asset: GalleryAsset; sizes: string; className?: string; eager?: boolean; alt?: string; style?: CSSProperties }) {
+export function GImg({ asset, sizes, className = "", eager = false, alt = "", style, focal }: { asset: GalleryAsset; sizes: string; className?: string; eager?: boolean; alt?: string; style?: CSSProperties; focal?: [number, number] }) {
+  const f = focal ?? asset.focal; // the item's own resolved point; the shared asset is never changed
   const largest = asset.widths[asset.widths.length - 1];
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img className={`xg-img ${className}`} src={`${asset.src}-${largest}.webp`} srcSet={asset.widths.map((w) => `${asset.src}-${w}.webp ${w}w`).join(", ")} sizes={sizes}
       width={asset.width} height={asset.height} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : undefined}
-      style={{ objectPosition: `${asset.focal[0] * 100}% ${asset.focal[1] * 100}%`, ...style }} />
+      style={{ objectPosition: `${f[0] * 100}% ${f[1] * 100}%`, ...style }} />
   );
 }
 
 /** The still shown for an item in a tile, pane or filmstrip: the photograph, the film's poster, a provider thumbnail, or a quiet brand backdrop. */
 export function Still({ item, assets, sizes, eager }: { item: GalleryItem; assets: Assets; sizes: string; eager?: boolean }) {
   const a = item.image ? assets[item.image] : undefined;
-  if (a) return <><GImg asset={a} sizes={sizes} eager={eager} alt="" />{a.tag && <span className="xg-tag">{a.tag}</span>}</>;
+  if (a) return <><GImg asset={a} sizes={sizes} eager={eager} alt="" focal={item.focal} />{a.tag && <span className="xg-tag">{a.tag}</span>}</>;
   const src = item.video ? parseVideoUrl(item.video.url) : null;
   return (
     <span className="xg-still-fb" aria-hidden="true">
@@ -50,13 +51,13 @@ export function itemLabel(item: GalleryItem, assets: Assets, n: number, total: n
 }
 
 /** Lower-left label of a film tile: the main film is the "Project film"; a duration appears only when the editor entered one. */
-export function FilmMeta({ item }: { item: GalleryItem }) {
+export function FilmMeta({ item, label = "Project film" }: { item: GalleryItem; label?: string }) {
   if (item.kind !== "film") return null;
   const main = item.role === "main";
   if (!main && !item.seconds) return null;
   return (
     <span className="xg-meta" aria-hidden="true">
-      {main && <><i className="xg-diamond" /><b>Project film</b></>}
+      {main && <><i className="xg-diamond" /><b>{label}</b></>}
       {main && item.seconds ? <em>|</em> : null}
       {item.seconds ? <span>{formatDuration(item.seconds)}</span> : null}
     </span>

@@ -5,7 +5,7 @@
 // until the visitor presses Play in the active panel, which opens the shared theatre. Never auto-rotates.
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import type { GalleryItem } from "@/lib/gallery";
+import { tileFit, type GalleryItem } from "@/lib/gallery";
 import type { GalleryData } from "@/lib/gallery-data";
 import { ExpandIcon, FilmMeta, itemLabel, PlayDisc, Still } from "./media";
 
@@ -20,6 +20,7 @@ export function TechStage({ data, title, previewOnly = false, startAt = 0 }: { d
   const pane = useRef<HTMLButtonElement>(null);
   const restore = useRef(false);
   const swipe = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false); // a swipe that moved the stage must not also press Play
   useEffect(() => { if (!open && restore.current) { restore.current = false; pane.current?.focus({ preventScroll: true }); } }, [open]);
   if (n === 0) return null;
   const at = Math.min(atRaw, n - 1);
@@ -30,19 +31,19 @@ export function TechStage({ data, title, previewOnly = false, startAt = 0 }: { d
   const next = n >= 3 ? items[(at + 1) % n] : n === 2 ? items[1 - at] : null;
   const nextSide = n === 2 && at === 1 ? "prev" : "next";
   const wing = (it: GalleryItem | null, side: "prev" | "next", d: number) => it && (n >= 3 || nextSide === side) ? (
-    <div className="xg-wing" data-side={side} aria-hidden="true" onClick={() => step(d)}><div className="xg-wing-shell"><Still item={it} assets={assets} sizes="30vw" /></div></div>
+    <div className="xg-wing" data-side={side} data-fit={tileFit(it)} aria-hidden="true" onClick={() => step(d)}><div className="xg-wing-shell"><Still item={it} assets={assets} sizes="30vw" /></div></div>
   ) : null;
   const total = n;
   return (
     <div className="xg xg-tech" data-count={n} data-orient={cur.orient}>
       <div className="xg-stage" style={{ ["--r" as string]: cur.ratio }}
         onPointerDown={(e) => { if (e.pointerType !== "mouse") swipe.current = { x: e.clientX, y: e.clientY }; }}
-        onPointerUp={(e) => { const s = swipe.current; swipe.current = null; if (!s || n < 2) return; const dx = e.clientX - s.x, dy = e.clientY - s.y; if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1); }}>
+        onPointerUp={(e) => { const s = swipe.current; swipe.current = null; if (!s || n < 2) return; const dx = e.clientX - s.x, dy = e.clientY - s.y; if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped.current = true; window.setTimeout(() => { swiped.current = false; }, 400); step(dx < 0 ? 1 : -1); } }}>
         {wing(prev, "prev", -1)}{wing(next, "next", 1)}
-        <button type="button" ref={pane} className="xg-pane" data-kind={cur.kind} data-orient={cur.orient} data-ref={cur.ref} aria-haspopup="dialog" key={cur.ref}
-          aria-label={itemLabel(cur, assets, at + 1, total, title)} onClick={() => { restore.current = true; setOpen({ i: at, play: cur.kind === "film" }); }}>
+        <button type="button" ref={pane} className="xg-pane" data-fit="fit" data-kind={cur.kind} data-orient={cur.orient} data-ref={cur.ref} aria-haspopup="dialog" key={cur.ref}
+          aria-label={itemLabel(cur, assets, at + 1, total, title)} onClick={() => { if (swiped.current) { swiped.current = false; return; } restore.current = true; setOpen({ i: at, play: cur.kind === "film" }); }}>
           <span className="xg-pane-shell"><Still item={cur} assets={assets} sizes="(max-width: 700px) 92vw, 72vw" eager={at === 0} /></span>
-          {cur.kind === "film" ? <PlayDisc /> : null}<ExpandIcon /><FilmMeta item={cur} />
+          {cur.kind === "film" ? <PlayDisc /> : null}<ExpandIcon /><FilmMeta item={cur} label="Technology demo" />
         </button>
         <span className="xg-ground" aria-hidden="true" />
       </div>
@@ -57,7 +58,7 @@ export function TechStage({ data, title, previewOnly = false, startAt = 0 }: { d
           <p className="xg-vh" role="status" aria-live="polite">{`Item ${at + 1} of ${n}`}</p>
         </div>
       )}
-      {open && <Theatre items={items} assets={assets} index={open.i} title={title} playOnOpen={open.play} previewOnly={previewOnly} onIndex={(i) => { setAt(i); setOpen({ i, play: false }); }} onClose={() => setOpen(null)} />}
+      {open && <Theatre items={items} assets={assets} index={open.i} title={title} playOnOpen={open.play} previewOnly={previewOnly} filmLabel="Technology demo" onIndex={(i) => { setAt(i); setOpen({ i, play: false }); }} onClose={() => setOpen(null)} />}
     </div>
   );
 }
