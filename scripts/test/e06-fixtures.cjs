@@ -127,7 +127,8 @@ if (require.main === module) (async () => {
   const p = await (await b.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
   await p.goto(BASE + "/admin/login", { waitUntil: "load" }); await p.fill("#email", "admin@test.local"); await p.fill("#password", "correct-horse-battery");
   await p.getByRole("button", { name: /sign in/i }).click(); await p.waitForURL(/\/admin\/?$/, { timeout: 20000 }).catch(() => {});
-  await adoptAll(p, BASE, ["project", "technology", "setting", "client", "solution"]);
+  const adopted = Number(require("./lib-fixtures.cjs").sql("select count(*) from content_published where type='project'")) > 0; // re-runs reuse the adopted content
+  if (!adopted) await adoptAll(p, BASE, ["project", "technology", "setting", "client", "solution"]);
   const r = await seedGalleryFixtures(p, BASE);
   await publishInEditor(p, BASE, "project", "whx"); // refreshes the public cache so the pages show the new data
   fs.writeFileSync(`${OUT}/ids.json`, JSON.stringify(r, null, 1));

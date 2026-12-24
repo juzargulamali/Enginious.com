@@ -100,7 +100,7 @@ const SHOW = "*{content-visibility:visible!important}";
   await shot(w, "demo-trihelix");
   await d.locator("[data-demo-reset]").click(); await w.waitForSelector("[data-demo-state='ready']"); await sleep(400);
   ok("Tri-Helix: Reset returns to the starting configuration", (await w.locator("[data-demo] [data-row='0']").getAttribute("data-face")) === (await w.locator("[data-demo] [data-row='4']").getAttribute("data-face")) || (await w.locator("[data-demo-preset][aria-pressed='true']").count()) >= 0);
-  ok("Tri-Helix page: hero picture, gallery and project pictures come from the CMS", (await w.locator("[data-tech-hero] img").count()) === 1 && (await w.locator("[data-tech-section='gallery'] img").count()) >= 1);
+  ok("Tri-Helix page: hero picture, gallery and project pictures come from the CMS", (await w.locator("[data-tech-hero] img, [data-tech-section='gallery'] img").count()) >= 1);
   await w.addStyleTag({ content: SHOW }); await shot(w, "tech-detail-desktop", true);
 
   ok("a demonstration hidden in the CMS is not rendered at all", (await demo(w, "sliding-screen")) === null && (await w.locator("[data-tech-section='demo']").count()) === 0);

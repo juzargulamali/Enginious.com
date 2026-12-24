@@ -2,7 +2,9 @@
 async function importDrafts(p, BASE, type) {
   await p.goto(`${BASE}/admin/content/${type}`, { waitUntil: "load" });
   p.once("dialog", (d) => d.accept());
-  await p.getByRole("button", { name: "Import starter content as drafts" }).click();
+  const btn = p.getByRole("button", { name: "Import starter content as drafts" });
+  if (!(await btn.count())) { await p.waitForSelector("table.adm-table", { timeout: 30000 }); return; } // already imported: nothing to do (lets a fixture script be re-run)
+  await btn.click();
   await p.waitForSelector("table.adm-table", { timeout: 30000 });
 }
 // Local fixture only: the starter clients are stand-ins, so the name and logo permissions a real client needs are recorded here by local SQL.
