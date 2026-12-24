@@ -108,3 +108,20 @@ test("public projection: a photograph that is not public (private, or no public 
   const c = assemble([row("project", "fair", { summary: "s", gallery: [{ image: "hid" }, { image: "ok" }, { image: "gone" }] })], new Set(["project"]) as never, [mk("hid", "private"), mk("ok", "public")]);
   const pr = c.projects[0]!; assert.deepEqual((pr.gallery ?? []).map((g) => g.id), ["ok"]); assert.deepEqual(pr.media, ["ok"]);
 });
+
+test("public projection: a photograph made private after ordering and framing leaves the order, the framing, every poster and the cover", () => {
+  const mk = (id: string, visibility: string) => ({ id, kind: "image", status: "ready", storage_path: `images/${id}/img`, width: 1600, height: 900, focal_x: 0.5, focal_y: 0.5, alt: null, caption: null, credit: null, source_url: null, licence: null, mime: "image/webp", variants: [1600], visibility }) as never;
+  const row = (type: string, slug: string, data: Record<string, unknown>): PublishedRow => ({ item_id: `id-${slug}`, type: type as never, locale: "en", slug, title: slug, data, sort_order: 0, featured: false, version: 1, published_at: "2026-01-01T00:00:00Z" });
+  const data = { summary: "s", video_url: "https://youtu.be/dQw4w9WgXcQ", video_poster: "hid", gallery: [{ image: "hid", caption: "c" }, { image: "ok" }],
+    videos: [{ uid: "fx000001", title: "F", video_url: "https://youtu.be/dQw4w9WgXcQ", video_poster: "hid" }],
+    gallery_order: [{ ref: "img:hid" }, { ref: "film:fx000001" }, { ref: "img:ok" }, { ref: "img:hid~2" }],
+    gallery_framing: [{ ref: "img:hid", fit: "fill", alt: "SECRET" }, { ref: "film:fx000001", poster: "hid", format: "portrait" }, { ref: "img:ok", fit: "fit" }] };
+  const c = assemble([row("project", "p", data), row("technology", "t", data)], new Set(["project", "technology"]) as never, [mk("hid", "private"), mk("ok", "public")]);
+  for (const rec of [c.projects[0]!, c.technologies[0]!]) {
+    assert.ok(!JSON.stringify(rec).includes("hid"), "no trace of the private id");
+    assert.deepEqual(rec.galleryOrder, ["film:fx000001", "img:ok"]);
+    assert.deepEqual(rec.galleryFraming?.map((f) => f.ref), ["film:fx000001", "img:ok"]);
+    assert.equal(rec.galleryFraming?.[0].poster, undefined); assert.equal(rec.cover, undefined); assert.equal(rec.video?.poster, undefined); assert.equal(rec.videos?.[0].video.poster, undefined);
+    assert.equal(rec.videos?.length, 1, "the film itself stays");
+  }
+});
