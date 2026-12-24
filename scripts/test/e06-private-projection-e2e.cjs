@@ -9,6 +9,11 @@ const IDS = JSON.parse(fs.readFileSync("/var/tmp/e06-media/ids.json", "utf8")).i
 let fails = 0; const ok = (c, m, d) => { console.log((c ? "PASS " : "FAIL ") + m + (!c && d !== undefined ? "  [" + String(typeof d === "string" ? d : JSON.stringify(d)).slice(0, 300) + "]" : "")); if (!c) fails++; };
 const idOf = (t, s) => sql(`select id from content_items where type='${t}' and slug='${s}'`);
 const ref = (k) => "img:" + IDS[k];
+/** Fetches one URL (redirects followed, 15 s limit). Never throws: a network error or timeout comes back as status 0 with the reason. */
+async function get(url) {
+  try { const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(15000) }); return { status: r.status, text: r.headers.get("content-type")?.startsWith("image/") ? "" : await r.text(), url: r.url }; }
+  catch (e) { return { status: 0, text: "", error: String(e && e.name || e) }; }
+}
 /** Changes visibility through the real Media screen only (it also moves the stored file). */
 async function setVisibility(b, id, want) {
   if (sql(`select visibility from media_assets where id='${id}'`) === want) return;
@@ -36,14 +41,34 @@ async function one(b, type, slug) {
   ok(await publish(p).catch(() => false), `${tag}: published while the photograph is public (the only publish in this test)`);
   const version = sql(`select version from content_published where item_id='${id}'`);
   const pageUrl = `${BASE}/${section}/${slug}`;
-  const fetchAll = async () => { const out = []; for (const x of [pageUrl, `${BASE}/${section}`, `${BASE}/`, `${BASE}/sitemap.xml`]) out.push(await (await fetch(x)).text()); return out.join("\n"); };
+  // each page is fetched and checked on its own: HTTP 200 and the page's own expected content come first, privacy is evaluated only on a page that really loaded
+  const PAGES = [
+    { name: "detail page", url: pageUrl, expect: (h) => h.includes("<html") && h.includes(slug) },
+    { name: "listing", url: `${BASE}/${section}`, expect: (h) => h.includes("<html") && h.includes(`/${section}/${slug}`) },
+    { name: "home", url: `${BASE}/`, expect: (h) => h.includes("<html") },
+    { name: "sitemap", url: `${BASE}/sitemap.xml`, expect: (h) => h.includes("<urlset") }, // indexing is closed on this stand-in, so the sitemap is a valid but empty urlset: it can only be checked for not leaking
+  ];
+  const loadPages = async (phase) => {
+    const out = {};
+    for (const pg of PAGES) {
+      const r = await get(pg.url); const loaded = r.status === 200 && pg.expect(r.text);
+      ok(r.status === 200, `${tag}: ${phase}: ${pg.name} answers HTTP 200`, r.error || r.status);
+      ok(loaded, `${tag}: ${phase}: ${pg.name} has its expected content`, r.text.slice(0, 120));
+      out[pg.name] = { ...r, loaded };
+    }
+    return out;
+  };
   // 1. the photograph is genuinely public BEFORE the change
-  const pubHtml = await fetchAll();
+  const before = await loadPages("before");
   ok(sql(`select visibility from media_assets where id='${H}'`) === "public", `${tag}: the media row is public`);
-  ok(pubHtml.includes(H) && pubHtml.includes(stem("l6")), `${tag}: the public page, listing and home carry the photograph (id and file path) while it is public`);
+  // the detail page and the listing are where the photograph is shown: each must carry it on its own; home and sitemap are recorded, not combined
+  for (const name of ["detail page", "listing"]) ok(before[name].loaded && before[name].text.includes(H) && before[name].text.includes(stem("l6")), `${tag}: before: the ${name} carries the photograph (id and file path) while it is public`);
+  for (const name of ["home", "sitemap"]) console.log(`INFO ${tag}: before: ${name} carries the photograph id: ${before[name].text.includes(H)}`);
+  const pubHtml = before["detail page"].text + "\n" + before.listing.text + "\n" + before.home.text;
   const mUrl = pubHtml.match(new RegExp("https?://[^\"'\\s\\\\]*" + stem("l6").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[^\"'\\s\\\\ ,]*\\.webp"));
   const publicFile = mUrl ? mUrl[0] : "";
-  const pf = await fetch(publicFile).catch(() => null); const pubStatus = pf ? pf.status : 0;
+  ok(!!publicFile, `${tag}: a public file address was found in the page`, publicFile);
+  const pf = await get(publicFile); const pubStatus = pf.status;
   ok(pubStatus === 200, `${tag}: its public file address answers 200 while public`, pubStatus);
   // 2. make it private through the real Media screen, with NO republish
   await p.goto(`${BASE}/admin/media/${H}`, { waitUntil: "load" }); await sleep(500);
@@ -54,19 +79,21 @@ async function one(b, type, slug) {
   ok(sql(`select version from content_published where item_id='${id}'`) === version, `${tag}: no republish happened (published version unchanged: ${version})`);
   await p.context().close();
   // 3. everything public, immediately
-  const html = await fetchAll();
-  const hit = (needle) => { const out = new Set(); let i = -1; while ((i = html.indexOf(needle, i + 1)) >= 0) { const w = html.slice(Math.max(0, i - 90), i); const m = w.match(/[\\"]*([A-Za-z]+)[\\"]*:[\\"\[{]*[^:]*$/); out.add(m ? m[1] : w.slice(-30)); } return out.size ? "in fields: " + [...out].join(", ") : null; };
-  ok(!html.includes(H), `${tag}: the private id appears nowhere in page, listing, home or sitemap (page data, cached content)`, hit(H));
-  ok(!html.includes(stem("l6")), `${tag}: nor its file path`, hit(stem("l6")));
-  for (const s of ["SECRET-CAPTION", "SECRET-ALT", "SECRET-FRAMING-CAPTION"]) ok(!html.includes(s), `${tag}: its caption/alt metadata (${s}) is not public`, hit(s));
-  const detail = await (await fetch(pageUrl)).text();
+  const after = await loadPages("after");
+  for (const pg of PAGES) {
+    const r = after[pg.name]; if (!r.loaded) { ok(false, `${tag}: after: ${pg.name} could not be checked because it did not load`); continue; }
+    ok(!r.text.includes(H), `${tag}: after: the private id is not in the ${pg.name}`, r.text.includes(H) ? "found" : undefined);
+    ok(!r.text.includes(stem("l6")), `${tag}: after: its file path is not in the ${pg.name}`);
+    for (const x of ["SECRET-CAPTION", "SECRET-ALT", "SECRET-FRAMING-CAPTION"]) ok(!r.text.includes(x), `${tag}: after: its caption/alt metadata (${x}) is not in the ${pg.name}`);
+  }
+  const detail = after["detail page"].text;
   const metas = [...detail.matchAll(/<meta[^>]+(?:og:image|twitter:image)[^>]*>/g)].map((m) => m[0]).concat([...detail.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => m[1]));
   ok(!metas.some((m) => m.includes(H) || m.includes(stem("l6"))), `${tag}: share-image meta and JSON-LD do not mention it (${metas.length} checked)`);
   ok(detail.includes(IDS.l1) && detail.includes(IDS.l2), `${tag}: the still-public photographs are intact`);
   ok(detail.includes("fxp00001") || detail.includes("fixture-media.test"), `${tag}: the film is still there`);
   // the file itself is no longer served
-  const af = await fetch(publicFile).catch(() => null); const afterStatus = af ? af.status : 0;
-  ok(afterStatus !== 200, `${tag}: the old public file address no longer serves it (was ${pubStatus}, now ${afterStatus})`, afterStatus);
+  const af = await get(publicFile); const afterStatus = af.status;
+  ok(afterStatus === 403 || afterStatus === 404, `${tag}: the former public file address answers an explicit 403 or 404 after redirects (was ${pubStatus}, now ${afterStatus}; network failures, timeouts and 5xx fail)`, af.error || `${afterStatus} ${af.url}`);
   // visitor browser: viewer, network
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } }); await routeFixtureMedia(ctx); const v = await ctx.newPage(); const net = []; v.on("request", (q) => net.push(q.url()));
   await v.goto(pageUrl, { waitUntil: "load" }); await sleep(900);
