@@ -22,10 +22,18 @@ export function GImg({ asset, sizes, className = "", eager = false, alt = "", st
   );
 }
 
+/** A soft, blurred copy of the same picture that fills the space around a whole (Fit) picture, so shape differences never leave empty panels. Decoration only: the sharp picture on top is never cropped. The same srcset and sizes make the browser fetch the same file once. */
+function Backdrop({ asset, sizes }: { asset: GalleryAsset; sizes: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className="xg-bg" aria-hidden="true" alt="" src={`${asset.src}-${asset.widths[0]}.webp`} srcSet={asset.widths.map((w) => `${asset.src}-${w}.webp ${w}w`).join(", ")} sizes={sizes} loading="lazy" decoding="async" />
+  );
+}
+
 /** The still shown for an item in a tile, pane or filmstrip: the photograph, the film's poster, a provider thumbnail, or a quiet brand backdrop. */
-export function Still({ item, assets, sizes, eager }: { item: GalleryItem; assets: Assets; sizes: string; eager?: boolean }) {
+export function Still({ item, assets, sizes, eager, backdrop = false }: { item: GalleryItem; assets: Assets; sizes: string; eager?: boolean; backdrop?: boolean }) {
   const a = item.image ? assets[item.image] : undefined;
-  if (a) return <><GImg asset={a} sizes={sizes} eager={eager} alt="" focal={item.focal} />{a.tag && <span className="xg-tag">{a.tag}</span>}</>;
+  if (a) return <>{backdrop && <Backdrop asset={a} sizes={sizes} />}<GImg asset={a} sizes={sizes} eager={eager} alt="" focal={item.focal} />{a.tag && <span className="xg-tag">{a.tag}</span>}</>;
   const src = item.video ? parseVideoUrl(item.video.url) : null;
   return (
     <span className="xg-still-fb" aria-hidden="true">

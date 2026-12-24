@@ -31,7 +31,7 @@ export function TechStage({ data, title, previewOnly = false, startAt = 0 }: { d
   const next = n >= 3 ? items[(at + 1) % n] : n === 2 ? items[1 - at] : null;
   const nextSide = n === 2 && at === 1 ? "prev" : "next";
   const wing = (it: GalleryItem | null, side: "prev" | "next", d: number) => it && (n >= 3 || nextSide === side) ? (
-    <div className="xg-wing" data-side={side} data-fit={tileFit(it)} aria-hidden="true" onClick={() => step(d)}><div className="xg-wing-shell"><Still item={it} assets={assets} sizes="30vw" /></div></div>
+    <div className="xg-wing" data-side={side} data-fit={tileFit(it)} aria-hidden="true" onClick={() => step(d)}><div className="xg-wing-shell"><Still item={it} assets={assets} sizes="30vw" backdrop /></div></div>
   ) : null;
   const total = n;
   return (
@@ -42,7 +42,7 @@ export function TechStage({ data, title, previewOnly = false, startAt = 0 }: { d
         {wing(prev, "prev", -1)}{wing(next, "next", 1)}
         <button type="button" ref={pane} className="xg-pane" data-fit="fit" data-kind={cur.kind} data-orient={cur.orient} data-ref={cur.ref} aria-haspopup="dialog" key={cur.ref}
           aria-label={itemLabel(cur, assets, at + 1, total, title)} onClick={() => { if (swiped.current) { swiped.current = false; return; } restore.current = true; setOpen({ i: at, play: cur.kind === "film" }); }}>
-          <span className="xg-pane-shell"><Still item={cur} assets={assets} sizes="(max-width: 700px) 92vw, 72vw" eager={at === 0} /></span>
+          <span className="xg-pane-shell"><Still item={cur} assets={assets} sizes="(max-width: 700px) 92vw, 72vw" eager={at === 0} backdrop /></span>
           {cur.kind === "film" ? <PlayDisc /> : null}<ExpandIcon /><FilmMeta item={cur} label="Technology demo" />
         </button>
         <span className="xg-ground" aria-hidden="true" />

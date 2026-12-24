@@ -63,7 +63,7 @@ function Tile({ item, cell, slot, n, total, data, title, eager, refCb, onOpen, s
   return (
     <button type="button" ref={refCb} className="xg-tile" data-kind={item.kind} data-role={item.role} data-orient={item.orient} data-cell={cell} data-slot={slot} data-ref={item.ref} data-selected={selected || undefined} data-fit={tileFit(item)} data-r={item.stillRatio.toFixed(3)} style={{ ["--sr" as string]: (film ? item.ratio : item.stillRatio).toFixed(3) }}
       aria-haspopup="dialog" aria-label={itemLabel(item, data.assets, n, total, title)} onClick={() => onOpen(film)}>
-      <span className="xg-tile-media"><Still item={item} assets={data.assets} sizes={SIZES} eager={eager} /></span>
+      <span className="xg-tile-media"><Still item={item} assets={data.assets} sizes={SIZES} eager={eager} backdrop /></span>
       {film ? <PlayDisc /> : <ExpandIcon />}
       <FilmMeta item={item} />
       {film && <ExpandIcon />}

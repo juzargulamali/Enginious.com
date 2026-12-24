@@ -108,9 +108,17 @@ async function seedGalleryFixtures(p, BASE) {
   await up("rot", "phone rotated", "port", 80, { rotate: true });
   sql("update media_assets set published = true, visibility = 'public'");
   const g = (...ks) => ks.map((k) => ({ image: ids[k], caption: `Caption ${k}` }));
-  const v = (k, title, extra = {}) => ({ title, video_url: typeof k === "string" && k.startsWith("http") ? k : filmUrl(k), ...extra });
+  let vn = 0; const v = (k, title, extra = {}) => ({ uid: "fx" + String(++vn).padStart(3, "0"), title, video_url: typeof k === "string" && k.startsWith("http") ? k : filmUrl(k), ...extra });
   const S = {}; // scenario name -> { type, slug, data }
-  const add = (name, type, slug, data) => { S[name] = { type, slug, data }; merge(type, slug, data); };
+  // A direct file cannot be measured without loading it, so the editor chooses the shape: stand-in films named port / sq get that format (as a person would in the CMS).
+  const FMT = (url) => (/\/port\.mp4$/.test(url) ? "portrait" : /\/sq\.mp4$/.test(url) ? "square" : undefined);
+  const add = (name, type, slug, data) => {
+    const fr = [...(data.gallery_framing ?? [])];
+    if (data.video_url && FMT(data.video_url)) fr.push({ ref: "film:main", format: FMT(data.video_url) });
+    for (const f of data.videos ?? []) if (f.uid && FMT(f.video_url)) fr.push({ ref: "film:" + f.uid, format: FMT(f.video_url) });
+    if (fr.length) data = { ...data, gallery_framing: fr };
+    S[name] = { type, slug, data }; merge(type, slug, data);
+  };
   // ---- Work
   add("w-six-mixed", "project", "whx", { video_url: filmUrl("land"), video_poster: ids.w1, gallery: g("l1", "p1", "l2", "l3", "p2"), media: [] });
   add("w-none", "project", "ifat", { media: [], gallery: [], videos: [] });
